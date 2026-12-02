@@ -1,0 +1,52 @@
+import re
+from datetime import date
+
+from app.engine import msp
+from app.language import compose
+
+# Illustrative facts (same shape the decision engine will produce)
+FACTS = {
+    "action": "move", "crop": "potato", "best_mandi": "Barabanki APMC", "compare_mandi": "Lucknow APMC",
+    "gain_per_qtl": 35, "gain_total": 1400, "hold_days": 14, "p10": 1290, "p90": 1450, "hold_cost": 60,
+    "hold_wins": 3, "msp": msp.msp_status("potato", date(2026, 11, 26)), "source": "datagov",
+    "price_date": date(2026, 11, 26), "assumed": True,
+}
+
+
+def test_hindi_text_has_engine_numbers_and_source():
+    r = compose.render(FACTS, "hi")
+    assert "बाराबंकी" in r["text"] and "लखनऊ" in r["text"]
+    assert "₹35" in r["text"] and "₹1,400" in r["text"] and "₹1,290" in r["text"]
+    assert "आलू पर MSP नहीं है" in r["text"]
+    assert "26 नवंबर 2026" in r["text"] and "अनुमानित" in r["text"]
+
+
+def test_awadhi_and_bhojpuri_are_first_class():
+    aw = compose.render(FACTS, "awadhi")["text"]
+    bh = compose.render(FACTS, "bhojpuri")["text"]
+    assert "मंडी मा" in aw and "पै MSP नाहीं है" in aw
+    assert "बेचीं" in bh and "पर MSP नइखे" in bh
+    assert "₹35" in aw and "₹35" in bh
+
+
+def test_voice_mode_speaks_numbers_as_hindi_words():
+    text = compose.render(FACTS, "bhojpuri", voice=True)["text"]
+    assert "पैंतीस रुपये" in text and "एक हज़ार चार सौ रुपये" in text
+    assert not re.search(r"\d", text)  # nothing left for the TTS to read out in English
+
+
+def test_paddy_msp_open_window_in_english():
+    facts = dict(FACTS, crop="paddy", msp=msp.msp_status("paddy", date(2026, 11, 26), district="Barabanki"))
+    text = compose.render(facts, "en")["text"]
+    assert "The MSP for Paddy is ₹2,441 a quintal" in text and "28 Feb 2027" in text
+
+
+def test_llm_rephrase_cannot_add_or_drop_numbers():
+    tmpl = "{best_mandi} में बेचें, {gain_per_qtl} ज़्यादा।"
+    assert compose.rephrase_is_safe(tmpl, "{best_mandi} मंडी में बेचिए, {gain_per_qtl} ज़्यादा मिलेगा।")
+    assert not compose.rephrase_is_safe(tmpl, "{best_mandi} में बेचें, 50 ज़्यादा।")          # invented number
+    assert not compose.rephrase_is_safe(tmpl, "{best_mandi} में बेचें।")                       # dropped figure
+    assert not compose.rephrase_is_safe(tmpl, "{best_mandi} में ५० {gain_per_qtl}")            # Devanagari digit
+
+    sneaky = compose.render(FACTS, "hi", rephrase=lambda raw, lang: raw + " 99")
+    assert sneaky["rephrased_by_llm"] is False and "99" not in sneaky["text"]

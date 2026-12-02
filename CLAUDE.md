@@ -1,0 +1,199 @@
+# CLAUDE.md — Mandi Salah (AI Kaushal Hackathon 2026)
+
+Project context for Claude Code. Keep "Status" and "Decisions" current. The full build plan lives at
+`~/.claude/plans/spicy-herding-kazoo.md`; the idea deck is in `submission/`.
+
+## What we're building
+
+An advisor that tells a UP farmer **whether to sell today, wait, store, or take the crop to a different mandi**, and why.
+- **Asking:** voice or text in **Hindi, Awadhi or Bhojpuri**, all first-class. The reply comes in the same language,
+  by text and voice. Hindi is the fallback when the dialect isn't recognised confidently, and the reply says so.
+- **Answer contents:** **net take-home per mandi** after transport and charges for the farmer's load, a 7–14 day outlook
+  as a **range with odds** (P10/P50/P90, chance that holding loses money), **MSP status from coded rules**, and the
+  **data source and date**.
+- **Channels:** a mobile web app, WhatsApp, and an IVR callback to a basic phone. After the call the answer is also sent
+  by SMS and WhatsApp.
+- **Other screens:** an officials' dashboard (arrival surges, price anomalies, distress-sale hotspots) and an evidence
+  page (backtest).
+
+**Our edge: real data plus measured proof.** We backtest the advice on real price history and report
+"₹ per quintal gained vs selling at the nearest mandi on the same day". We never invent a number.
+
+## Hackathon facts
+- **Event:** AI Kaushal Hackathon 2026 (InMobi + Govt of UP).
+- **Use case:** Farmer Market Price Intelligence – Mandi Advisory (UP Agriculture Department).
+- **Dates:** idea submitted 20 Nov 2026 · shortlist 27 Nov · finals and live demo 8–9 Dec at IIIT Lucknow
+  (confirm the format).
+- **Judging:** relevance · innovation · technical soundness with AI at the centre · a credible build with realistic data
+  assumptions.
+- **Jury:** UP IAS Principal Secretary (Planning, IT & Electronics), InMobi CTO and an engineering leader, a policy
+  expert, an IIIT Lucknow professor. No agriculture judge is listed.
+
+## Decisions (26 Nov 2026)
+- **Demo build only**, not production. Everything real: real data, real channels. Assumed values are tagged as assumptions.
+- **All services free except the Claude API**, which the user provides (`ANTHROPIC_API_KEY`).
+  Model: `CLAUDE_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is the cheaper option).
+- **Claude only does two jobs:**
+  - (a) parse the farmer's words into slots and detect the language (hi / awadhi / bhojpuri);
+  - (b) render the answer template, which uses `{placeholders}`, in that language.
+  **It never computes or writes a number.** The number guard checks every language.
+- **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
+  speech accuracy measured per language.
+- **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the
+  speech-to-text fallback. In IVR calls, Twilio's Hindi voice.
+- **Channels:**
+  - WhatsApp: Meta Cloud API test number (5 recipients; a 24h window, so the farmer messages first).
+  - IVR: Twilio trial, as a callback (no Indian numbers without KYC; there's an English trial notice at the start of
+    each call).
+  - SMS: TextBee Android gateway on a spare phone with an Indian SIM (avoids DLT registration).
+- **Hosting (decided 2 Dec 2026; replaces laptop + ngrok):**
+  - **Frontend** (Vite/React) on **Vercel** (free Hobby plan). `vercel.json` rewrites `/api/*` to the Render backend,
+    so the browser sees one origin and no CORS setup is needed. WhatsApp answer links point at the Vercel URL.
+  - **Backend** (FastAPI, WhatsApp and Twilio webhooks) on a **Render** free web service, Singapore region.
+    - It sleeps after 15 min idle and takes about a minute to wake, while Twilio times out after about 15 s. A free
+      UptimeRobot ping every 5 min keeps it awake (750 free hours a month cover one always-on service).
+    - The filesystem is wiped on restart and free plans get no disk. The price DB ships as a dated **snapshot** with
+      each deploy. Move to free Postgres only if live updates without a redeploy are needed (about half a day).
+  - **The daily collector stays on the team laptop.** It needs an Indian IP: Agmarknet blocks foreign IPs, and
+    data.gov.in from abroad is untested. Each evening: collect, refresh the snapshot, redeploy.
+  - Keys go in Render's environment settings, never in the repo. ngrok is no longer needed.
+  - The Python venv is outside OneDrive at `C:\Users\harsh\.venvs\mandi-salah`.
+- **Scope:**
+  - Potato and paddy are proven end to end; wheat, mustard and onion get prices, take-home and MSP.
+  - The demo region is about 15 mandis around Lucknow, Barabanki and Sitapur. The collector stores all UP data.
+- **UI:** explore 3 design directions (ledger / bhav board / civic clarity) as previews, then the user picks one.
+  Impeccable (`.agent/skills/impeccable`) owns visual quality.
+
+## Data sources (checked 26 Nov 2026)
+
+**Live daily prices: data.gov.in OGD resource `9ef84268-d588-465a-a308-a864a43d0070`** (key `DATAGOV_API_KEY`)
+- Today only, no arrivals, ~16k rows/day nationally.
+- The page size may be capped, so paginate by `offset += len(records)` until a page comes back empty.
+- The shared sample key is rate-limited (HTTP 429), so use your own key.
+- **Verified live 27 Nov 2026** (feed `updated_date` 2026-11-26 20:00Z): this is the live source of mandi prices.
+  It re-publishes the same Agmarknet daily data **without the captcha** that gates agmarknet.gov.in.
+  - Fields are clean lowercase: `state, district, market, commodity, variety, grade, arrival_date (dd/mm/yyyy),
+    min_price, max_price, modal_price`. `normalize()` already matches these. Rows are **per mandi**.
+  - **Filter on `filters[state.keyword]`, NOT `filters[state]`.** The analyzed `filters[state]=Uttar Pradesh`
+    returns 3111 because it pools every "*Pradesh" state (Madhya/Andhra/Himachal). `.keyword` is the exact match.
+    The collector already uses `.keyword` — do not "fix" it.
+  - **Coverage is thin per day:** 26 Nov had **371 UP rows total** (Potato 22 mandis, Paddy(Common) 80, Wheat 27,
+    Mustard 5, Onion 13; Barabanki 17, Lucknow 5, Hardoi 7, Sitapur 4). Not every mandi reports every day, and recent
+    days keep filling in. So: **run the daily collector from now on** to accumulate coverage, and the price lookup must
+    take the most recent price per mandi within a window (e.g. 7 days), not require same-day data.
+  - The sample key caps responses at 10 rows/call; the user's own key lifts that so pagination works.
+
+**Not usable for live prices:**
+- **agmarknet.gov.in** — every price/trend/dashboard call needs a captcha (`captcha`, `captcha_key`, `report_ticket`).
+  Do not bypass it. A teammate may solve it by hand to download a few reports.
+- **upmandiparishad.in** — the `.in` domain is **compromised** (serves a gambling page). Not a source.
+- **upag.gov.in** (Govt of India Unified Portal for Agricultural Statistics) — real, but a heavy login-oriented React
+  SPA that ultimately draws on the same Agmarknet data; data.gov.in already gives us the mandi rows. Backup only.
+- **enam.gov.in** — e-NAM trade dashboard (JSF app); only ~125 UP mandis, different (trade) data. Not needed.
+
+**History for the backtest and forecast: Ashoka CEDA Agri Market Data API**
+- Base: `https://api.ceda.ashoka.edu.in/v1/agmarknet`. Auth: `Authorization: Bearer <CEDA_API_KEY>`.
+- Endpoints:
+  - `GET /commodities`, `GET /geographies`
+  - `POST /markets` {commodity_id, state_id, district_id, indicator: price|quantity}
+  - `POST /prices` and `POST /quantities` {commodity_id, state_id, district_id[], market_id[], from_date, to_date}
+- UP is `census_state_id` 9.
+- Free for non-commercial use. **The UI must show "Data: CEDA Agri Market Data, Ashoka University".**
+- The quantity unit is unverified (Agmarknet reports arrivals in tonnes). Verify it against real data.
+- **Checked 27 Nov 2026 via the public dashboard (agmarknet.ceda.ashoka.edu.in, same-origin `/api/prices`):**
+  - **Data ends 30 Oct 2025.** A query for Oct–Nov 2026 returns `200 {"data": []}`, so there is no history for
+    Nov 2025 to today. data.gov.in collection fills it from now on.
+  - Data came back for potato (2019 and Oct 2025), paddy common, mustard, and onion (state-level yearly).
+  - Wheat failed 3 out of 3 times with `500 "Error accessing the prices from the database"`, each after 25 s.
+  - The server is slow: 10–60 s per query, and windows longer than about a week often give nginx 504.
+  - The dashboard returns **district-level** rows (`t, p_min, p_max, p_modal`), not one row per mandi.
+  - Commodity IDs match Agmarknet (Potato 24, Paddy common 2, Wheat 1, Mustard 12, Onion 23). There is no Paddy
+    Grade A. Census spells the district "Bara Banki".
+  - Don't bulk-pull through the dashboard. Use the keyed API, and verify that it gives mandi-level rows.
+
+**Agmarknet 2.0** (`api.agmarknet.gov.in/v1`)
+- The price reports return `TOKEN_OR_CAPTCHA_REQUIRED` (captcha-gated). **Do not try to bypass it.**
+  - The 27 Nov bundle check found every report, price-trend and dashboard call sends `captcha`, `captcha_key` and
+    `report_ticket`.
+  - Probing the homepage's default-data endpoint was blocked as unauthorized access. Don't retry it.
+- `GET /v1/daily-price-arrival/filters` is open; we use it only for master data (UP state_id 34, market and district
+  lists, commodity ids: Potato 24, Paddy(Common) 2, Paddy(Fine/Grade A) 620, Wheat 1, Mustard 12, Onion 23).
+
+**Other data**
+- mandi-api.vercel.app: unofficial and its endpoints have changed. Last resort only; never a demo dependency.
+- Geography: LGD has codes but no coordinates. Demo villages are hand-geocoded. Road distance comes from OSRM (cached);
+  haversine×1.3 is the flagged fallback.
+
+## Coding rules
+1. **The LLM never computes prices, distances, costs, forecasts or eligibility.** Deterministic Python does.
+2. Every user-facing answer includes the **source and date** of the price, and a **range or probability** for forecasts.
+3. Separate **real** data from **assumed** data (tariffs, fees, rents). Each value in `backend/data/rules/*.yaml` carries
+   `source`, `date` and `assumption: true|false`.
+4. Collectors:
+   - paginate until exhausted
+   - retry with backoff
+   - deduplicate on (date, market, commodity, variety, grade, source)
+   - keep raw responses under `backend/data/raw/`
+5. Sources fall back from live to cache. **Snapshot mode** freezes one real day so the demo survives an outage.
+6. Tests cover:
+   - the take-home math, including per-trip costing: `ceil(qty / capacity) × trip cost`
+   - unit conversions (kg / quintal / tonne / bori)
+   - MSP rules
+   - pagination
+   - **no look-ahead** in the backtest
+   - the number guard
+   - slot parsing
+7. Secrets live only in `backend/.env` (ignored by git). Never print them or put them in logs.
+8. Log every piece of advice (`advice_log`) for the audit trail and the backtest.
+9. One excellent working path beats many half-built features.
+
+## Layout
+```
+backend/   FastAPI app (app/), collectors, engine, language, channels, backtest; data/rules/*.yaml; tests/
+frontend/  Vite + React + TS + Tailwind v4 (after the design direction is picked)
+```
+
+## Run (Windows)
+```
+C:\Users\harsh\.venvs\mandi-salah\Scripts\activate
+cd backend
+python -m app.collectors.run master      # Agmarknet master data: UP mandis (no key)
+python -m app.collectors.run datagov     # today's UP prices (needs DATAGOV_API_KEY)
+python -m app.collectors.run ceda --from 2019-01-01   # history (needs CEDA_API_KEY)
+python -m pytest -q
+```
+
+## Status (26 Nov 2026)
+- [x] Plan approved
+- [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
+  - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
+- [x] Engine: units, per-trip take-home, MSP rules (official sources), district-name normaliser.
+- [x] Language: rule parser (hi / awadhi / bhojpuri / en), Claude parser with fallback, answer templates in 4
+      languages, Hindi number words for voice, placeholder guard. **Awadhi and Bhojpuri wording needs native review.**
+- [x] Design direction picked: **Panchang Calendar** (Impeccable).
+  - Contract: `.impeccable/surfaces/frontend-src-pages-answer-tsx.md`
+  - Chosen sketch: `.impeccable/mocks/decision/assigned.html`
+- [x] 50 tests passing (`python -m pytest -q`)
+- [x] data.gov.in key in; first real day stored (26 Nov 2026: 332 UP rows, 136 mandis). Collector stores each page as it
+      arrives, honours Retry-After, and redacts keys from errors (52 tests).
+- [ ] User keys: Claude, CEDA, Bhashini (requested 2 Dec: ASR, TTS, ITN, Denoiser, VAD, ALD, Transliteration)
+- [ ] User accounts for hosting: private GitHub repo (and an OK to push), Render, Vercel, UptimeRobot
+- [ ] Daily collector scheduled (Windows Task Scheduler, 18:30 IST, `scripts/collect_daily.cmd`); waiting on the
+      user's OK
+- [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
+  - `engine/lookup.py`: each mandi's latest price within 7 days, as the median across that day's rows.
+  - `engine/geo.py`: locate (Nominatim, cached; works offline from the district's mandis), road km via public OSRM
+    (cached). Straight line x1.3 is the flagged fallback.
+  - `engine/decide.py`: take-home per mandi; "move" only if the gain is at least `decision.min_move_gain_rs_per_qtl`.
+    Prices more than 40% off the nearby median get `unusual_price` / `price_check` (flagged, not dropped).
+  - `main.py`: `POST /api/ask` {text | slots, lat/lon, lang}, `GET /api/answer/{id}`, `GET /api/health`.
+    Every answer is written to `advice_log`.
+  - Geocode check: 11 mandis had matched same-named places elsewhere (Sirsa -> Haryana, 4 Maharajganj mandis 246 km
+    off). `geocode` now checks every mandi against its district centre.
+  - Devanagari names exist for the ~53 mandis within 130 km of Lucknow (team to check). Other mandis use English names
+    until Bhashini transliteration is wired in.
+  - 62 tests.
+- [ ] Next steps:
+  - frontend (Vite) in the Panchang world: answer page + dashboard + evidence
+  - CEDA backfill (needs the key), then forecast + backtest (hold/store advice waits on this)
+  - channels: WhatsApp, IVR, SMS; Render + Vercel deploy

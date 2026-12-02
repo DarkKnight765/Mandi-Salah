@@ -1,0 +1,55 @@
+# Transport, mandi charges and cold-storage rent.
+# ALL VALUES BELOW ARE PLACEHOLDER ASSUMPTIONS until the team's field quotes arrive (plan task A3, items 12-14).
+# The engine and the UI label every figure from this file as "assumed" while assumption: true.
+checked_on: 2026-11-26
+
+vehicles:
+  tractor_trolley:
+    name_hi: "ट्रैक्टर-ट्रॉली"
+    capacity_qtl: 40          # one trolley load
+    base_trip_rs: 800         # fixed charge per trip (loading wait, minimum fare)
+    per_km_rs: 30             # per km of the loaded trip, return leg priced in
+    assumption: true
+    source: "placeholder; replace with 3 transporter quotes near Lucknow"
+  pickup:
+    name_hi: "पिकअप"
+    capacity_qtl: 15
+    base_trip_rs: 500
+    per_km_rs: 18
+    assumption: true
+    source: "placeholder; replace with transporter quotes"
+  truck:
+    name_hi: "ट्रक"
+    capacity_qtl: 90
+    base_trip_rs: 1500
+    per_km_rs: 45
+    assumption: true
+    source: "placeholder; replace with transporter quotes"
+
+# deductions the farmer bears when selling in the mandi
+charges:
+  commission_pct: 2.0         # arhtiya commission, % of sale value
+  hammali_rs_per_qtl: 8       # loading/unloading labour
+  weighing_rs_per_qtl: 2
+  assumption: true
+  source: "placeholder; replace with quotes from 2 commission agents (and confirm who pays the mandi fee)"
+
+cold_storage:
+  potato:
+    rent_rs_per_qtl_month: 30
+    in_out_handling_rs_per_qtl: 15
+    weight_loss_pct_per_month: 0.5
+    assumption: true
+    source: "placeholder; replace with 2-3 cold-store quotes near Lucknow/Barabanki"
+
+# when is a farther mandi worth the trip?
+decision:
+  min_move_gain_rs_per_qtl: 20  # below this extra take-home, advise the nearest mandi (less hassle, less risk)
+  assumption: true
+  source: "placeholder judgement; tune with farmer feedback from field testing"
+
+# simple holding cost when the crop is kept at home (no cold storage)
+holding:
+  interest_pct_per_month: 1.0   # cost of waiting for the money
+  assumption: true
+  source: "placeholder"

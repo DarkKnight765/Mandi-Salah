@@ -1,0 +1,135 @@
+# Answer templates. Every number is a {placeholder} filled by code; no template contains a digit.
+# reviewed: false means a native speaker still needs to check the wording (team task: Awadhi and Bhojpuri).
+hi:
+  reviewed: false
+  action_move: "{best_mandi} मंडी में इस हफ़्ते बेचें। भाड़ा और मंडी ख़र्च काटकर {compare_mandi} से {gain_per_qtl} प्रति क्विंटल ज़्यादा मिलेगा, आपके माल पर लगभग {gain_total}।"
+  action_sell_here: "इस हफ़्ते {best_mandi} मंडी में बेचें। भाड़ा और मंडी ख़र्च काटकर यहीं सबसे ज़्यादा बचत है।"
+  action_hold: "अभी न बेचें। {hold_days} दिन रुकने में फ़ायदे की संभावना ज़्यादा है।"
+  action_store: "माल कोल्ड स्टोर में रखें। किराया काटकर भी {hold_days} दिन बाद बेचने में फ़ायदे की संभावना ज़्यादा है।"
+  outlook: "अगले {hold_days} दिन {best_mandi} में भाव लगभग {p10} से {p90} के बीच रह सकता है। रोकने का ख़र्च {hold_cost} प्रति क्विंटल है; रोकने से फ़ायदा {out_of} में से लगभग {hold_wins} बार होता है।"
+  outlook_unavailable: "भाव के अनुमान के लिए अभी पर्याप्त पुराने आँकड़े नहीं हैं, इसलिए सलाह सिर्फ़ आज के भाव पर है।"
+  msp_none: "{crop} पर MSP नहीं है।"
+  msp_open: "{crop} का MSP {msp} प्रति क्विंटल है। सरकारी ख़रीद {window_end} तक चालू है; पंजीकरण की जानकारी: fcs.up.gov.in"
+  msp_closed: "{crop} का MSP {msp} प्रति क्विंटल है, पर सरकारी ख़रीद अभी बंद है।"
+  source: "स्रोत: {source}, {price_date}।"
+  assumed_note: "भाड़ा और मंडी ख़र्च अनुमानित हैं।"
+  no_price: "पिछले {window_days} दिन में आपके आस-पास किसी मंडी से {crop} का भाव नहीं आया। कल फिर पूछें।"
+  no_location: "आपकी जगह पता नहीं चल पाई। कृपया अपना गाँव और ज़िला बताएँ।"
+  dialect_fallback: "आपकी बोली पूरी तरह पहचानी नहीं गई, इसलिए जवाब हिंदी में है।"
+
+awadhi:
+  reviewed: false
+  action_move: "{best_mandi} मंडी मा ई हफ्ता बेचौ। भाड़ा अउर मंडी खरचा काटि कै {compare_mandi} से {gain_per_qtl} फी कुंतल जादा मिली, तोहरे माल पै करीब {gain_total}।"
+  action_sell_here: "ई हफ्ता {best_mandi} मंडी मा बेचौ। भाड़ा अउर खरचा काटि कै इहीं सबसे जादा बचत है।"
+  action_hold: "अबहीं न बेचौ। {hold_days} दिन रुकै मा फायदा होए कै उम्मीद जादा है।"
+  action_store: "माल कोल्ड स्टोर मा धरौ। किराया काटि कै भी {hold_days} दिन बाद बेचै मा फायदा कै उम्मीद जादा है।"
+  outlook: "अगले {hold_days} दिन {best_mandi} मा भाव करीब {p10} से {p90} के बीच रहि सकत है। रोकै का खरचा {hold_cost} फी कुंतल है; रोकै से फायदा {out_of} मा करीब {hold_wins} दाईं होत है।"
+  outlook_unavailable: "भाव कै अंदाजा लगावै खातिर अबहीं पुरान आँकड़ा कम हैं, एहिसे सलाह आज कै भाव पै है।"
+  msp_none: "{crop} पै MSP नाहीं है।"
+  msp_open: "{crop} कै MSP {msp} फी कुंतल है। सरकारी खरीद {window_end} तक चालू है; पंजीकरण कै जानकारी: fcs.up.gov.in"
+  msp_closed: "{crop} कै MSP {msp} फी कुंतल है, मुला सरकारी खरीद अबहीं बंद है।"
+  source: "स्रोत: {source}, {price_date}।"
+  assumed_note: "भाड़ा अउर मंडी खरचा अंदाजा से जोड़ा गा है।"
+  no_price: "पिछले {window_days} दिन मा तोहरे आसपास कौनो मंडी से {crop} कै भाव नाहीं आवा। काल्हि फिर पूछौ।"
+  no_location: "तोहार जगह पता नाहीं चल पाई। आपन गाँव अउर जिला बतावौ।"
+
+bhojpuri:
+  reviewed: false
+  action_move: "एह हफ्ता {best_mandi} मंडी में बेचीं। भाड़ा आ मंडी के खरचा काट के {compare_mandi} से {gain_per_qtl} प्रति क्विंटल बेसी मिली, रउआ माल पर करीब {gain_total}।"
+  action_sell_here: "एह हफ्ता {best_mandi} मंडी में बेचीं। भाड़ा आ खरचा काट के इहे सबसे बेसी बचत बा।"
+  action_hold: "अबहीं मत बेचीं। {hold_days} दिन रुकला पर फायदा के उम्मीद बेसी बा।"
+  action_store: "माल कोल्ड स्टोर में रखीं। किराया काट के भी {hold_days} दिन बाद बेचला में फायदा के उम्मीद बेसी बा।"
+  outlook: "अगिला {hold_days} दिन {best_mandi} में भाव करीब {p10} से {p90} के बीच रह सकेला। रोके के खरचा {hold_cost} प्रति क्विंटल बा; रोकला से फायदा {out_of} में करीब {hold_wins} बेर होला।"
+  outlook_unavailable: "भाव के अंदाजा लगावे खातिर अबहीं पुरान आँकड़ा कम बा, एह से सलाह आज के भाव पर बा।"
+  msp_none: "{crop} पर MSP नइखे।"
+  msp_open: "{crop} के MSP {msp} प्रति क्विंटल बा। सरकारी खरीद {window_end} ले चालू बा; पंजीकरण के जानकारी: fcs.up.gov.in"
+  msp_closed: "{crop} के MSP {msp} प्रति क्विंटल बा, बाकिर सरकारी खरीद अबहीं बंद बा।"
+  source: "स्रोत: {source}, {price_date}।"
+  assumed_note: "भाड़ा आ मंडी के खरचा अंदाजा से जोड़ल गइल बा।"
+  no_price: "पिछला {window_days} दिन में रउआ आसपास के कवनो मंडी से {crop} के भाव ना आइल। काल्ह फेर पूछीं।"
+  no_location: "रउआ जगह के पता ना चल पावल। आपन गाँव आ जिला बताईं।"
+
+en:
+  reviewed: true
+  action_move: "Sell at {best_mandi} this week. After transport and mandi charges you get {gain_per_qtl} a quintal more than at {compare_mandi}: about {gain_total} on your load."
+  action_sell_here: "Sell at {best_mandi} this week. After transport and charges it pays you the most."
+  action_hold: "Don't sell yet. Waiting {hold_days} days is more likely to pay off."
+  action_store: "Put the crop in cold storage. Even after rent, selling in {hold_days} days is more likely to pay off."
+  outlook: "Over the next {hold_days} days the price at {best_mandi} will likely stay between {p10} and {p90}. Holding costs {hold_cost} a quintal; holding pays off about {hold_wins} times in {out_of}."
+  outlook_unavailable: "There isn't enough price history for an outlook yet, so this advice uses today's prices only."
+  msp_none: "{crop} has no MSP."
+  msp_open: "The MSP for {crop} is {msp} a quintal. Government buying runs until {window_end}; registration details: fcs.up.gov.in"
+  msp_closed: "The MSP for {crop} is {msp} a quintal, but government buying is closed now."
+  source: "Source: {source}, {price_date}."
+  assumed_note: "Transport and mandi charges are estimates."
+  no_price: "No mandi near you has reported a price for {crop} in the last {window_days} days. Please ask again tomorrow."
+  no_location: "We couldn't find your location. Please tell us your village and district."
+  dialect_fallback: "We couldn't fully recognise your dialect, so this reply is in Hindi."
+
+names:
+  crops:
+    potato: {hi: आलू, en: Potato}
+    paddy: {hi: धान, en: Paddy}
+    wheat: {hi: गेहूं, en: Wheat}
+    mustard: {hi: सरसों, en: Mustard}
+    onion: {hi: प्याज, en: Onion}
+  mandis:
+    Barabanki APMC: बाराबंकी
+    Safdarganj APMC: सफदरगंज
+    Lucknow APMC: लखनऊ
+    Banthara APMC: बंथरा
+    Sitapur APMC: सीतापुर
+    Mehmoodabad APMC: महमूदाबाद
+    Mishrit APMC: मिसरिख
+    Viswan APMC: बिसवां
+    Sidhauli APMC: सिधौली
+    Maholi APMC: महोली
+    Unnao APMC: उन्नाव
+    Hardoi APMC: हरदोई
+    Sandila APMC: संडीला
+    # added 2 Dec 2026 for every mandi within ~130 km of Lucknow; team to check spellings.
+    # Mandis outside this list fall back to the English name until Bhashini transliteration is wired in.
+    Bachranwa APMC: बछरावां
+    Jayas APMC: जायस
+    Raibareilly APMC: रायबरेली
+    Sultanpur APMC: सुल्तानपुर
+    Purwa APMC: पुरवा
+    Bangarmau APMC: बांगरमऊ
+    Baripaal APMC: बारीपाल
+    Choubepur APMC: चौबेपुर
+    Kanpur(Grain) APMC: कानपुर (अनाज)
+    Uttaripura APMC: उत्तरीपुरा
+    Jafarganj APMC: जाफरगंज
+    Rudauli APMC: रुदौली
+    Colonelganj APMC: कर्नलगंज
+    Madhoganj APMC: माधौगंज
+    Salon APMC: सलोन
+    Bindki APMC: बिंदकी
+    Jahanabad APMC: जहानाबाद
+    Bahraich APMC: बहराइच
+    Payagpur APMC: पयागपुर
+    Hargaon (Laharpur) APMC: हरगांव (लहरपुर)
+    Fatehpur APMC: फतेहपुर
+    Gonda APMC: गोंडा
+    Sandi APMC: सांडी
+    Mihipurwa APMC: मिहींपुरवा
+    Naanpara APMC: नानपारा
+    Rura APMC: रूरा
+    Kishunpur APMC: किशुनपुर
+    Risia APMC: रिसिया
+    Maigalganj APMC: मैगलगंज
+    Jhijhank APMC: झींझक
+    Pukharayan APMC: पुखरायां
+    Nawabganj APMC: नवाबगंज
+    Lalganj APMC: लालगंज
+    Lakhimpur APMC: लखीमपुर
+    Ayodhya APMC: अयोध्या
+    Kannauj APMC: कन्नौज
+    Khaga APMC: खागा
+    Golagokarnath APMC: गोला गोकर्णनाथ
+    Paliakala APMC: पलिया कलां
+    Bhinga APMC: भिनगा
+  months_hi: [जनवरी, फ़रवरी, मार्च, अप्रैल, मई, जून, जुलाई, अगस्त, सितंबर, अक्टूबर, नवंबर, दिसंबर]
+  sources:
+    datagov: {hi: एगमार्कनेट (डेटा.गव.इन), en: Agmarknet via data.gov.in}
+    ceda: {hi: सीडा एग्री मार्केट डेटा, en: CEDA Agri Market Data}

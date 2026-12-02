@@ -1,0 +1,159 @@
+"""Price lookup, distances and the decision, on a small hand-built database. Money is worked out by hand below."""
+from datetime import date, timedelta
+
+import httpx
+import pytest
+
+from app import db
+from app.engine import decide as decide_mod
+from app.engine import geo, lookup
+from app.language import compose
+from app.language.slots import Slots
+
+TODAY = date(2026, 12, 2)
+NEAR = {"lat": 26.85, "lon": 80.95}
+
+
+def price(market, district, d, modal, commodity="Potato", variety="Other", grade="FAQ"):
+    return {"date": d.isoformat(), "state": "Uttar Pradesh", "district": district, "market": market,
+            "market_id": None, "commodity": commodity, "variety": variety, "grade": grade, "min_price": None,
+            "max_price": None, "modal_price": modal, "source": "datagov", "pulled_at": "t"}
+
+
+@pytest.fixture
+def con(tmp_path):
+    c = db.connect(tmp_path / "t.db")
+    c.executemany("INSERT INTO mandis (name, district, lat, lon, geocode_source) VALUES (?, ?, ?, ?, 'test')", [
+        ("Near APMC", "Lucknow", 26.85, 80.95),
+        ("Far APMC", "Barabanki", 26.93, 81.20),
+        ("Agra APMC", "Agra", 27.18, 78.01),          # ~290 km away: outside the candidate radius
+    ])
+    db.upsert_prices(c, [
+        price("Near APMC", "Lucknow", TODAY - timedelta(days=3), 1000),
+        price("Near APMC", "Lucknow", TODAY - timedelta(days=1), 1200, variety="Desi"),
+        price("Near APMC", "Lucknow", TODAY - timedelta(days=1), 1300),       # same day: median -> 1250
+        price("Far APMC", "Barabanki", TODAY - timedelta(days=10), 9999),     # outside the 7-day window
+        price("Far APMC", "Barabanki", TODAY - timedelta(days=2), 1400),
+        price("Agra APMC", "Agra", TODAY, 5000),
+    ])
+    return c
+
+
+@pytest.fixture
+def roads(monkeypatch):
+    km = {"Near APMC": 2.0, "Far APMC": 30.0, "Agra APMC": 330.0}
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {m["market"]: (km[m["market"]], "road")
+                                                                           for m in mandis})
+    return km
+
+
+def test_latest_price_per_mandi_uses_latest_day_median_and_window(con):
+    rows = {r["market"]: r for r in lookup.latest_prices(con, "potato", None, TODAY)}
+    assert rows["Near APMC"]["modal_price"] == 1250 and rows["Near APMC"]["date"] == "2026-12-01"
+    assert rows["Far APMC"]["modal_price"] == 1400                      # the 10-day-old 9999 is ignored
+    assert lookup.latest_prices(con, "onion", None, TODAY) == []
+
+
+def test_moves_when_the_farther_mandi_pays_enough_more(con, roads):
+    s = Slots(crop="potato", quantity=40, unit="qtl", vehicle="tractor_trolley")
+    f = decide_mod.decide(con, s, today=TODAY, origin=NEAR)
+    # Near: 50,000 gross - transport 1 x (800 + 30 x 2) = 860 - commission 1,000 - handling 400 = 47,740
+    # Far:  56,000 gross - transport 1 x (800 + 30 x 30) = 1,700 - commission 1,120 - handling 400 = 52,780
+    assert (f["action"], f["best_mandi"], f["compare_mandi"]) == ("move", "Far APMC", "Near APMC")
+    assert (f["gain_per_qtl"], f["gain_total"]) == (126, 5040)
+    assert [o["market"] for o in f["options"]] == ["Far APMC", "Near APMC"]  # Agra is beyond the radius
+    assert f["price_date"] == date(2026, 11, 30) and f["source"] == "datagov" and f["vehicle_assumed"] is False
+
+
+def test_sells_at_nearest_when_the_gain_is_below_the_threshold(con, roads):
+    db.upsert_prices(con, [price("Far APMC", "Barabanki", TODAY - timedelta(days=2), 1290)])
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
+    # Far now nets 48,468 (1,211.7/qtl) vs Near 1,193.5/qtl: +18.2 is under the Rs 20 threshold
+    assert (f["action"], f["best_mandi"], f["gain_per_qtl"]) == ("sell_here", "Near APMC", 0)
+
+
+def test_cheapest_vehicle_is_assumed_and_flagged_when_none_named(con, roads):
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=10), today=TODAY, origin=NEAR)
+    near = next(o for o in f["options"] if o["market"] == "Near APMC")
+    assert near["vehicle"] == "pickup" and near["transport"] == 536           # 500 + 18 x 2, beats tractor 860
+    assert f["vehicle_assumed"] and f["assumed"]
+
+
+def test_no_recent_price_and_msp_only_answers(con, roads):
+    f = decide_mod.decide(con, Slots(crop="onion", quantity=10), today=TODAY, origin=NEAR)
+    assert f["action"] == "no_price"
+    assert "has reported a price for Onion in the last 7 days" in compose.render(f, "en")["text"]
+    m = decide_mod.decide(con, Slots(crop="paddy", intent="msp"), today=TODAY)
+    assert m["action"] == "msp_only" and "₹2,441" in compose.render(m, "hi")["text"]
+
+
+def test_road_km_is_cached_and_falls_back_to_a_flagged_estimate(con):
+    origin = {"lat": 26.85, "lon": 80.95}
+    mandis = [{"market": "Far APMC", "lat": 26.93, "lon": 81.20}]
+    ok = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"code": "Ok", "distances": [[0, 31400.0]]})))
+    assert geo.road_km(con, ok, origin, mandis) == {"Far APMC": (31.4, "road")}
+    assert geo.road_km(con, None, origin, mandis) == {"Far APMC": (31.4, "road")}      # from the cache
+
+    down = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    km, how = geo.road_km(con, down, {"lat": 27.0, "lon": 81.0}, mandis)["Far APMC"]
+    assert how == "estimate" and km == pytest.approx(geo.haversine_km(27.0, 81.0, 26.93, 81.20) * 1.3)
+
+
+def test_locate_works_offline_from_the_districts_mandis(con):
+    where = geo.locate(con, None, district="Bara Banki")               # census spelling, no network
+    assert where["how"] == "district-mandis-centre" and (where["lat"], where["lon"]) == (26.93, 81.20)
+    assert geo.haversine_km(26.85, 80.95, 26.93, 81.20) == pytest.approx(26.2, abs=0.5)
+
+
+def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.config import settings
+    from app.language import llm
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(llm, "client", lambda: None)
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    api = TestClient(main.app)
+
+    r = api.post("/api/ask", json={"text": "Hamre paas 40 kuntal aloo hai. Aaj bechi ki ruki?", **NEAR}).json()
+    assert r["status"] == "ok" and r["slots"]["language"] == "awadhi"
+    assert r["facts"]["action"] == "move" and r["answer"]["lang"] == "awadhi"
+    assert r["facts"]["best_mandi"] == "Far APMC" and "स्रोत" in r["answer"]["text"]
+    saved = api.get(f"/api/answer/{r['id']}").json()
+    assert saved["facts"]["gain_total"] == r["facts"]["gain_total"]
+
+    need = api.post("/api/ask", json={"text": "aloo bechu ya ruku?"}).json()
+    assert need["status"] == "need_more" and set(need["missing"]) == {"quantity", "location"}
+
+
+def test_mandi_geocoded_to_a_same_named_place_elsewhere_is_moved_back(con):
+    from app.collectors import geocode
+    # 'Muradabad' matched a village near Lucknow; its real district (Sambhal) is ~230 km away
+    con.execute("INSERT INTO mandis (name, district, lat, lon, geocode_source) "
+                "VALUES ('Muradabad APMC', 'Sambhal', 26.95, 80.20, 'nominatim:town-no-district')")
+
+    def nominatim(request: httpx.Request):
+        q = request.url.params["q"]
+        if q.startswith("Sambhal district"):
+            return httpx.Response(200, json=[{"lat": "28.43", "lon": "78.56"}])
+        if q.endswith("district, Uttar Pradesh") and "," not in q.split(" district")[0]:  # other centres: leave be
+            return httpx.Response(200, json=[{"lat": "26.9", "lon": "80.9"}])
+        return httpx.Response(200, json=[{"lat": "26.95", "lon": "80.20"}])   # town retry finds the wrong place again
+
+    client = httpx.Client(transport=httpx.MockTransport(nominatim))
+    assert geocode.fix_far_mandis(con, client, log=lambda *_: None, pause=0) >= 1
+    row = con.execute("SELECT lat, lon, geocode_source FROM mandis WHERE name = 'Muradabad APMC'").fetchone()
+    assert (row["lat"], row["lon"], row["geocode_source"]) == (28.43, 78.56, "nominatim:district-centre")
+
+
+def test_a_price_far_out_of_line_with_neighbours_is_flagged_not_dropped(con, roads, monkeypatch):
+    con.execute("INSERT INTO mandis (name, district, lat, lon, geocode_source) "
+                "VALUES ('Odd APMC', 'Lucknow', 26.80, 80.90, 'test')")
+    db.upsert_prices(con, [price("Odd APMC", "Lucknow", TODAY, 2500)])     # ~1.8x the 1,250-1,400 around it
+    monkeypatch.setitem(roads, "Odd APMC", 8.0)
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
+    flags = {o["market"]: o["unusual_price"] for o in f["options"]}
+    assert flags == {"Odd APMC": True, "Far APMC": False, "Near APMC": False}
+    assert f["best_mandi"] == "Odd APMC" and f["price_check"] is True    # still shown, but marked to verify

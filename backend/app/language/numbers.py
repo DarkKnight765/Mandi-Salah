@@ -1,0 +1,48 @@
+"""Indian number formatting (1,40,000) and Hindi number words for speech ("एक हज़ार दो सौ पंद्रह")."""
+import re
+
+DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+# 0-99 are irregular in Hindi, so they're listed in full
+_WORDS = ("शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस "
+          "बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस "
+          "पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस "
+          "अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ "
+          "चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर "
+          "अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे "
+          "बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split()
+assert len(_WORDS) == 100
+
+WORD_TO_NUMBER = {w: i for i, w in enumerate(_WORDS)}
+WORD_TO_NUMBER.update({"पांच": 5, "छः": 6, "छे": 6, "सौ": 100})
+
+
+def format_inr(n: float) -> str:
+    """1215 -> '1,215'; 140000 -> '1,40,000'. Rounds to whole rupees."""
+    s = str(abs(round(n)))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        head = re.sub(r"(\d)(?=(\d{2})+$)", r"\1,", head)
+        s = f"{head},{tail}"
+    return ("-" if n < 0 else "") + s
+
+
+def hindi_words(n: int) -> str:
+    """Whole numbers to Hindi words, Indian grouping (hazaar, lakh, crore)."""
+    n = int(round(n))
+    if n < 0:
+        return "माइनस " + hindi_words(-n)
+    if n < 100:
+        return _WORDS[n]
+    parts = []
+    for size, name in ((10_000_000, "करोड़"), (100_000, "लाख"), (1000, "हज़ार"), (100, "सौ")):
+        if n >= size:
+            parts.append(f"{hindi_words(n // size)} {name}")
+            n %= size
+    if n:
+        parts.append(_WORDS[n])
+    return " ".join(parts)
+
+
+def to_ascii_digits(text: str) -> str:
+    return text.translate(DEVANAGARI_DIGITS)

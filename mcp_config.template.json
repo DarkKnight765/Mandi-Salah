@@ -1,0 +1,66 @@
+{
+  "$comment": "Credentialed and database MCP servers. Copy required entries into ~/.gemini/config/mcp_config.json once credentials or local instances are active.",
+  "additionalMcpServers": {
+    "github": {
+      "$comment": "Requires GITHUB_PERSONAL_ACCESS_TOKEN. Note: @modelcontextprotocol/server-github is deprecated upstream. For personal repos, prefer GitHub CLI (`gh auth login`) or set GITHUB_PERSONAL_ACCESS_TOKEN below.",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_GITHUB_TOKEN>"
+      }
+    },
+    "postgres": {
+      "$comment": "Requires active PostgreSQL connection URL. Note: @modelcontextprotocol/server-postgres is deprecated upstream. Provide a valid connection string to activate.",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-postgres",
+        "postgresql://<username>:<password>@<host>:<port>/<database>"
+      ]
+    },
+    "mongodb": {
+      "$comment": "MongoDB MCP server by MongoDB Inc. Requires connection string via MCLI_CONNECTION_STRING or args.",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "mongodb-mcp-server"
+      ],
+      "env": {
+        "MCLI_CONNECTION_STRING": "mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>"
+      }
+    },
+    "redis": {
+      "$comment": "Requires active Redis connection URL. Provide a valid connection string to activate.",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-redis",
+        "redis://<host>:<port>"
+      ]
+    },
+    "exa": {
+      "$comment": "Exa AI search engine MCP server. Requires EXA_API_KEY from dashboard.exa.ai.",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "exa-mcp-server"
+      ],
+      "env": {
+        "EXA_API_KEY": "<YOUR_EXA_API_KEY>"
+      }
+    }
+  }
+}

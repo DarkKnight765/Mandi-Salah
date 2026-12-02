@@ -1,0 +1,70 @@
+import pytest
+
+from app.language import numbers, rules_parser
+
+
+# --- numbers ---
+
+@pytest.mark.parametrize("n,expected", [(1215, "1,215"), (140000, "1,40,000"), (35, "35"), (12345678, "1,23,45,678"),
+                                        (-1400, "-1,400"), (999.6, "1,000")])
+def test_format_inr(n, expected):
+    assert numbers.format_inr(n) == expected
+
+
+@pytest.mark.parametrize("n,expected", [
+    (0, "शून्य"), (35, "पैंतीस"), (99, "निन्यानवे"), (100, "एक सौ"),
+    (1215, "एक हज़ार दो सौ पंद्रह"), (140000, "एक लाख चालीस हज़ार"),
+])
+def test_hindi_words(n, expected):
+    assert numbers.hindi_words(n) == expected
+
+
+def test_devanagari_digits():
+    assert numbers.to_ascii_digits("४० क्विंटल") == "40 क्विंटल"
+
+
+# --- rule-based parsing in three languages ---
+
+def test_awadhi_romanized_from_the_deck():
+    s = rules_parser.parse("Hamre paas 40 kuntal aloo hai. Aaj bechi ki ruki?")
+    assert (s.language, s.crop, s.quantity, s.unit, s.intent, s.sell_within_days) == \
+           ("awadhi", "potato", 40, "qtl", "advice", 0)
+
+
+def test_bhojpuri_devanagari():
+    s = rules_parser.parse("हमरा लगे 40 क्विंटल आलू बा, आज बेचीं कि रुकीं? ट्रैक्टर से बाराबंकी ले जा सकत बानी")
+    assert s.language == "bhojpuri"
+    assert (s.crop, s.quantity, s.vehicle, s.district) == ("potato", 40, "tractor_trolley", "Barabanki")
+
+
+def test_hindi_with_number_word_and_bags():
+    s = rules_parser.parse("मेरे पास चालीस बोरी धान है, सीतापुर में बेचूं या रुकूं?")
+    assert s.language == "hi"
+    assert (s.crop, s.quantity, s.unit, s.district) == ("paddy", 40, "bag", "Sitapur")
+
+
+def test_hinglish_msp_question():
+    s = rules_parser.parse("gehun ka MSP kya hai")
+    assert s.crop == "wheat" and s.intent == "msp"
+
+
+def test_parse_query_falls_back_to_rules_without_claude(monkeypatch):
+    from app.language import llm, parse
+    monkeypatch.setattr(llm, "client", lambda: None)
+    s = parse.parse_query("Hamre paas 40 kuntal aloo hai. Aaj bechi ki ruki?")
+    assert s.parser == "rules" and s.language == "awadhi" and s.crop == "potato"
+
+
+def test_parse_query_merges_claude_output_with_rules(monkeypatch):
+    from app.language import llm, parse
+    fake = {"language": "bhojpuri", "intent": "advice", "crop": "potato", "variety": None, "quantity": 40,
+            "unit": "qtl", "village": "Haidergarh", "district": None, "vehicle": None, "sell_within_days": 0}
+    monkeypatch.setattr(llm, "structured", lambda *a, **k: fake)
+    s = parse.parse_query("हमरा लगे 40 क्विंटल आलू बा, ट्रैक्टर से बाराबंकी ले जाइब")
+    assert s.parser == "claude" and s.village == "Haidergarh"
+    assert s.district == "Barabanki" and s.vehicle == "tractor_trolley"  # filled from the rules
+
+
+def test_missing_fields_are_reported():
+    s = rules_parser.parse("aloo bechu ya ruku?")
+    assert set(s.missing()) == {"quantity", "location"}

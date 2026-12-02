@@ -1,0 +1,6 @@
+{
+  "name": "dev-ecosystem",
+  "displayName": "Dev ecosystem",
+  "version": "1.0.0",
+  "description": "Specialist subagents and MCP servers for this workspace. Skills come from .agents/skills.json, gstack and Impeccable."
+}

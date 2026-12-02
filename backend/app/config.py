@@ -1,0 +1,40 @@
+"""Settings loaded from backend/.env. Secrets never leave this object; don't log it."""
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND / ".env", extra="ignore")
+
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-opus-5-5"
+
+    datagov_api_key: str = ""
+    ceda_api_key: str = ""
+
+    bhashini_user_id: str = ""
+    bhashini_api_key: str = ""
+
+    wa_phone_number_id: str = ""
+    wa_access_token: str = ""
+    wa_app_secret: str = ""
+    wa_verify_token: str = ""
+
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+
+    textbee_api_key: str = ""
+    textbee_device_id: str = ""
+
+    public_base_url: str = ""
+    frontend_url: str = ""
+
+    data_dir: Path = BACKEND / "data"
+    db_path: Path = BACKEND / "data" / "mandi.db"
+
+
+settings = Settings()

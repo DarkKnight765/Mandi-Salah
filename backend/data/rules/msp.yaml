@@ -1,0 +1,68 @@
+# MSP and procurement rules for Uttar Pradesh. Fixed rules, never model guesses.
+# Every value carries a source and the date it was checked. "verify: true" means a second official source is still needed.
+checked_on: 2026-11-26
+
+crops:
+  paddy:
+    season: KMS 2026-27
+    msp:
+      common: 2441      # Rs per quintal
+      grade_a: 2461
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27 (13 May 2026), as published by the Government of India"
+    source_url: https://www.narendramodi.in/cabinet-approves-minimum-support-prices-msp-for-kharif-crops-for-marketing-season-2026-27
+    procurement:
+      who: "UP Food & Civil Supplies Department and state procurement agencies, at government purchase centres"
+      registration: "The farmer must register on the UP Food & Civil Supplies portal (fcs.up.gov.in) before selling at a purchase centre"
+      registration_verify: true
+      windows:
+        - region: "Eastern UP and Lucknow, Rae Bareli, Unnao"
+          start: 2026-11-01
+          end: 2027-02-28
+          districts: [Lucknow, Rae Bareli, Unnao, Barabanki, Ayodhya, Faizabad, Sultanpur, Amethi, Ambedkar Nagar,
+                      Gonda, Bahraich, Balrampur, Shravasti, Basti, Gorakhpur, Deoria, Kushinagar, Maharajganj,
+                      Varanasi, Prayagraj, Azamgarh, Jaunpur, Ghazipur, Ballia, Mau, Mirzapur, Pratapgarh]
+          source: "UP government announcement reported 30 Oct 2026 (UNI, The Week)"
+          source_url: https://www.theweek.in/wire-updates/business/2026/10/30/paddy-procurement-in-eastern-uttar-pradesh-to-start-on-nov-1.html
+          districts_verify: true
+        - region: "Western UP (including Hardoi, Sitapur, Lakhimpur Kheri)"
+          start: 2026-10-01
+          end: 2027-02-15
+          districts: [Hardoi, Sitapur, Kheri, Lakhimpur Kheri, Agra, Aligarh, Mathura, Kanpur Nagar, Kanpur Dehat,
+                      Farrukhabad, Kannauj, Etawah, Auraiya, Bareilly, Moradabad, Meerut, Saharanpur, Jhansi, Shahjahanpur]
+          source: "UP government announcement reported Oct 2026; one report gives a 12 Oct start"
+          source_url: https://www.uniindia.com/north-india/agriculture-up-paddy-procurement/208325
+          verify: true
+
+  wheat:
+    season: RMS 2027-28
+    msp:
+      default: 2610
+    source: "CCEA decision on Rabi MSP for marketing season 2027-28 (30 Sep 2026), reported by All India Radio News"
+    source_url: https://newsonair.gov.in/union-cabinet-hikes-minimum-support-prices-for-rabi-crops-for-2027-28-marketing-season/
+    procurement:
+      who: "UP state agencies at government purchase centres"
+      windows: []
+      note: "Purchase dates for the 2027 wheat season are not announced yet; government buying usually runs in spring."
+
+  mustard:
+    season: RMS 2027-28
+    msp:
+      default: 6613
+    source: "CCEA decision on Rabi MSP for marketing season 2027-28 (30 Sep 2026), reported by All India Radio News"
+    source_url: https://newsonair.gov.in/union-cabinet-hikes-minimum-support-prices-for-rabi-crops-for-2027-28-marketing-season/
+    procurement:
+      who: "Central agencies under the Price Support Scheme, when market prices fall below MSP"
+      windows: []
+      note: "No procurement dates announced for the 2027 mustard season yet."
+
+  potato:
+    msp: null
+    note: "Potato has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  onion:
+    msp: null
+    note: "Onion has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
