@@ -43,12 +43,25 @@ def latest_prices(con, crop: str, variety: str | None, on: date, window_days: in
             continue
         o = out.setdefault(r["market"], {
             "market": r["market"], "date": r["date"], "district": r["district"], "lat": r["lat"], "lon": r["lon"],
-            "geocode_source": r["geocode_source"], "source": r["source"], "_prices": [], "varieties": set()})
+            "geocode_source": r["geocode_source"], "source": r["source"], "_prices": [], "_classes": {}})
         o["_prices"].append(r["modal_price"])
-        o["varieties"].add(" ".join(x for x in (r["variety"], r["grade"]) if x))
+        o["_classes"].setdefault(price_class(r["variety"], r["grade"]), []).append(r["modal_price"])
         if r["source"] == "datagov":  # prefer the live feed's label when both sources have the day
             o["source"] = "datagov"
     for o in out.values():
         o["modal_price"] = median(o.pop("_prices"))
-        o["varieties"] = sorted(v for v in o["varieties"] if v)
+        # the same commodity can carry very different varieties (Basmati is filed under "Paddy(Common)"), so callers
+        # compare mandis on one variety-and-grade class, never on a mix
+        cl = o.pop("_classes")
+        o["classes"] = {k: median(v) for k, v in cl.items()}
+        o["class_rows"] = {k: len(v) for k, v in cl.items()}
     return list(out.values())
+
+
+def price_class(variety: str | None, grade: str | None) -> str:
+    """'Common|FAQ'. CEDA rows carry no variety, so they all share the class '|'."""
+    return f"{variety or ''}|{grade or ''}"
+
+
+def class_label(cls: str) -> str:
+    return " ".join(x for x in cls.split("|") if x)

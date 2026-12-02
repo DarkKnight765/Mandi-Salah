@@ -147,6 +147,7 @@ export interface BacktestStats {
   median_gain_per_qtl: number | null
   advice_differed: number
   mean_gain_when_differed: number | null
+  median_gain_when_differed?: number | null
   share_differed_and_won: number | null
   share_differed_and_lost: number | null
   mean_gain_per_load: number | null
@@ -163,7 +164,7 @@ export interface Evidence {
   data: string
   assumptions: string
   caveats: string[]
-  summary: { overall: BacktestStats; by_crop: Record<string, BacktestStats>; by_action: Record<string, BacktestStats>;
+  summary: { overall: BacktestStats; by_era?: Record<string, BacktestStats>; by_crop: Record<string, BacktestStats>; by_action: Record<string, BacktestStats>;
     by_district: Record<string, BacktestStats> } | null
   decisions: { crop: string; district: string; date: string; action: string; sold_at: string; sold_on: string;
     nearest: string; gain_per_qtl: number; hold_wins: number | null }[]

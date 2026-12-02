@@ -83,6 +83,20 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     take the most recent price per mandi within a window (e.g. 7 days), not require same-day data.
   - The sample key caps responses at 10 rows/call; the user's own key lifts that so pagination works.
 
+**History from the same feed: data.gov.in "Variety-wise Daily Market Prices Data of Commodity"**
+(resource `35985678-0d79-46b4-9ed6-6f13308a1d24`, checked 2 Dec 2026)
+- Agmarknet history from 2010 to yesterday, one row per mandi, variety and grade. Fields are capitalised:
+  `State, District, Market, Commodity, Commodity_Code, Variety, Grade, Arrival_Date, Min/Max/Modal_Price`.
+- **Filter on `filters[State]` here, NOT `.keyword`.** On this resource `.keyword` matches nothing. `_pages` also
+  drops any row whose state isn't UP. `filters[Arrival_Date]` takes an exact `dd/mm/yyyy` day; there is no range.
+- **The personal key returns up to 1,000 rows per request; the public sample key returns 10.** A full UP day across
+  all commodities is about 1,700 rows, so 2 requests.
+- `python -m app.collectors.run history --from 2025-10-15 --to 2026-12-01 --crops ALL` filled every day from
+  15 Oct 2025 to 2 Dec 2026: 607k rows, 165 commodities, in about 30 minutes.
+  - It runs newest day first.
+  - Done markers sit under `data/raw/datagov-history/<crop>/<date>/done`, so it resumes.
+  - It pauses 5 minutes when rate-limited.
+
 **Not usable for live prices:**
 - **agmarknet.gov.in** — every price/trend/dashboard call needs a captcha (`captcha`, `captcha_key`, `report_ticket`).
   Do not bypass it. A teammate may solve it by hand to download a few reports.
@@ -216,9 +230,19 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Two bugs were caught and fixed:
     1. Deciding on the sale day's own prices inflated the gains.
     2. A fallback sent farmers to mandis 330 km away.
-  - **Honest result on partial history (3 nearby mandis): the advice does not yet beat the nearest mandi.** When it
-    differed, the mean was about -Rs 1/qtl, and the store rule won only 25%.
-  - To do: calibrate `min_hold_win_share` on 2020-21, then report 2022-25 untouched.
+  - That partial-history run (3 nearby mandis) showed no gain. With the full history it does show one.
+  - **Calibrated on 2020-21 only** (`--calibrate`, a grid of hold × move rules): move if the gain is at least Rs 20/qtl,
+    and **never advise waiting**, since no waiting rule beat selling now. The rules are frozen in `costs.yaml` with
+    their provenance.
+  - **Like for like:** mandis are compared on one variety and grade (`price_class`). data.gov.in files Basmati and
+    Sarvati under "Paddy(Common)", and that inflated gains. A test covers this.
+  - **Final backtest, 2022 to 14 Nov 2026 (2,714 decisions, potato + paddy, 6 districts), against selling at the
+    nearest mandi:**
+    - The advice differed 1,488 times. In those cases the median was **+Rs 130/qtl** (mean +204), and it won 88%.
+    - Jan 2022 to Oct 2025 (CEDA): mean across all decisions +Rs 96/qtl, median when differed +120, won 89%.
+    - Oct 2025 to Nov 2026 (data.gov.in, variety level): mean +181, median when differed +217, won 83%.
+    - The gap between the two periods is unexplained, so both are shown.
+    - All of this rests on assumed transport costs.
 - [x] Frontend (Vite + React 19 + Tailwind 4, Panchang world), checked in Playwright at 390 and 1440 px.
   - `/`: ask.
   - `/answer/:id`: verdict, dialect switch, 14-day panchang calendar, odds strip, take-home table.

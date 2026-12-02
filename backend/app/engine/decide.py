@@ -46,6 +46,14 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         return {**base, "action": "no_price", "msp": msp_info}
 
     km = geo.road_km(con, client, origin, cands)
+    # Like for like: judge every mandi on one variety-and-grade class, the one the farmer's nearest mandi trades
+    # (of its classes, the one most nearby mandis also report). A mandi whose "Paddy(Common)" rows are Basmati is
+    # not a better offer for common paddy, so a mandi without that class drops out of the comparison.
+    nearest_p = min(cands, key=lambda p: km[p["market"]][0])
+    reach = lambda c: sum(c in p["classes"] for p in cands)
+    cls = max(nearest_p["classes"], key=lambda c: (reach(c), nearest_p["class_rows"][c], c))
+    cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls)}
+             for p in cands if cls in p["classes"]]
     fleet, ch = takehome.vehicles(), takehome.charges()
     options = []
     for p in cands:
@@ -97,6 +105,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "vehicle_assumed": not slots.vehicle,
         "distance_estimated": any(o["distance_how"] == "estimate" for o in options),
         "price_check": sell_at["unusual_price"],   # the recommended mandi's price looks out of line: verify first
+        "price_class": sell_at["price_class"],     # the variety and grade every mandi was compared on
         "options": ranked,
     }
 

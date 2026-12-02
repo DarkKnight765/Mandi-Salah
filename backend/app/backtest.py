@@ -28,17 +28,20 @@ QTY, VEHICLE = 40, "tractor_trolley"
 SALE_WINDOW = 3
 
 
-def realized(con, names: list[str], market: str, day: date) -> tuple[str, float] | None:
+def realized(con, names: list[str], market: str, day: date, cls: str) -> tuple[str, float] | None:
+    """The mandi's actual price for the compared variety-and-grade class on its first trading day in the window."""
     rows = con.execute(f"SELECT date, modal_price FROM prices WHERE market = ? AND commodity IN "
-                       f"({','.join('?' * len(names))}) AND date BETWEEN ? AND ? AND modal_price > 0 ORDER BY date",
-                       [market, *names, day.isoformat(), (day + timedelta(days=SALE_WINDOW)).isoformat()]).fetchall()
+                       f"({','.join('?' * len(names))}) AND date BETWEEN ? AND ? AND modal_price > 0 "
+                       f"AND variety || '|' || grade = ? ORDER BY date",
+                       [market, *names, day.isoformat(), (day + timedelta(days=SALE_WINDOW)).isoformat(), cls]
+                       ).fetchall()
     if not rows:
         return None
     first = rows[0]["date"]
     return first, median(r["modal_price"] for r in rows if r["date"] == first)
 
 
-def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), end=date(2025, 10, 10),
+def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), end=date(2026, 11, 14),
         step=7, log=print, overrides: dict | None = None) -> list[dict]:
     v, ch = takehome.vehicles()[VEHICLE], takehome.charges()
     out = []
@@ -54,12 +57,15 @@ def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), e
                     opts = {o["market"]: o for o in f["options"]}
                     near, pick = opts[f["compare_mandi"]], opts[f["best_mandi"]]
                     wait = f.get("hold_days", 0) if f["action"] in ("hold", "store") else 0
-                    base = realized(con, names, near["market"], t)
-                    sold = realized(con, names, pick["market"], t + timedelta(days=wait))
+                    cls = next(c for c in opts[f["compare_mandi"]]["classes"]
+                               if lookup.class_label(c) == near["price_class"])
+                    base = realized(con, names, near["market"], t, cls)
+                    sold = realized(con, names, pick["market"], t + timedelta(days=wait), cls)
                     if base and sold:
                         net = lambda p, o: takehome.net_take_home(p, QTY, v, o["road_km"], ch)["net_per_qtl"]
                         strat = net(sold[1], pick) - (f["hold_cost"] if wait else 0)
                         out.append({"crop": crop, "district": district, "date": t.isoformat(), "action": f["action"],
+                                    "price_class": near["price_class"],
                                     "sold_at": pick["market"], "sold_on": sold[0], "nearest": near["market"],
                                     "gain_per_qtl": round(strat - net(base[1], near), 1),
                                     "hold_wins": f.get("hold_wins")})
@@ -76,11 +82,20 @@ def summarize(rows: list[dict]) -> dict:
                 "median_gain_per_qtl": round(median(g), 1) if g else None,
                 "advice_differed": len(acted),  # sell_here at the nearest mandi is the baseline itself
                 "mean_gain_when_differed": round(mean(acted), 1) if acted else None,
+                "median_gain_when_differed": round(median(acted), 1) if acted else None,
                 "share_differed_and_won": round(sum(x > 0 for x in acted) / len(acted), 2) if acted else None,
                 "share_differed_and_lost": round(sum(x < 0 for x in acted) / len(acted), 2) if acted else None,
                 "mean_gain_per_load": round(mean(g) * QTY) if g else None}
     by = lambda key: {k: stats([r for r in rows if r[key] == k]) for k in sorted({r[key] for r in rows})}
-    return {"overall": stats(rows), "by_crop": by("crop"), "by_action": by("action"), "by_district": by("district")}
+    era = lambda r: ERAS[0] if r["date"] < ERA_SPLIT else ERAS[1]
+    by_era = {e: stats([r for r in rows if era(r) == e]) for e in ERAS if any(era(r) == e for r in rows)}
+    return {"overall": stats(rows), "by_era": by_era, "by_crop": by("crop"), "by_action": by("action"),
+            "by_district": by("district")}
+
+
+# history comes from two sources: CEDA up to Oct 2025 (one row per mandi-day), then data.gov.in's variety-level feed
+ERA_SPLIT = "2025-10-15"
+ERAS = ("Jan 2022 - Oct 2025 (CEDA history)", "Oct 2025 - Nov 2026 (data.gov.in, variety level)")
 
 
 CALIBRATION = (date(2020, 1, 1), date(2021, 12, 31))   # tuned here; 2022 onwards is reported untouched
@@ -106,7 +121,8 @@ def calibrate(con, client, step=14, log=print) -> tuple[dict, list[dict]]:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.backtest")
     p.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2022, 1, 1))
-    p.add_argument("--to", dest="end", type=date.fromisoformat, default=date(2025, 10, 10))
+    # last sale day the data can judge: the latest history (1 Dec 2026) minus a 14-day hold and the 3-day sale window
+    p.add_argument("--to", dest="end", type=date.fromisoformat, default=date(2026, 11, 14))
     p.add_argument("--step", type=int, default=7)
     p.add_argument("--calibrate", action="store_true", help="tune the decision rules on 2020-21 and print them")
     a = p.parse_args(argv)
@@ -122,7 +138,8 @@ def main(argv=None) -> int:
         "generated_at": db.now_utc(), "period": [a.start.isoformat(), a.end.isoformat()], "step_days": a.step,
         "crops": CROPS, "districts": DISTRICTS, "load": {"qty_qtl": QTY, "vehicle": VEHICLE},
         "baseline": "sell at the nearest mandi (by road) on the same day",
-        "data": "Price history: CEDA Agri Market Data, Ashoka University (Agmarknet), 2019 to Oct 2025",
+        "data": "Agmarknet prices: CEDA Agri Market Data, Ashoka University (2019 to Oct 2025) and data.gov.in's "
+                "variety-wise daily market prices (Oct 2025 onward)",
         "assumptions": "Transport, mandi charges and storage costs are placeholders from costs.yaml, applied to "
                        "both sides; the result shows the value of the advice, not of the cost figures.",
         "caveats": [
@@ -132,7 +149,12 @@ def main(argv=None) -> int:
             "fetch the higher mandi's modal price, so gains from moving are an upper bound.",
             "Only mandis within 100 km of the district centre are considered; days without a recent nearby price "
             "are skipped, not guessed.",
-            "CEDA history ends on 30 Oct 2025, so the backtest stops there.",
+            "Calibration used 2020-21 only; the reported years (2022 onward) were never used to choose a rule.",
+            "Decisions from different districts can share the same mandis, so they are not fully independent.",
+            "Mandis are compared on one variety and grade at a time (Basmati filed under common paddy is not a "
+            "better offer for common paddy).",
+            "The later period (data.gov.in, variety level) shows larger gains than Jan 2022 - Oct 2025 (CEDA). Both are "
+            "shown; the longer, earlier period is the more conservative estimate.",
         ],
         "summary": summarize(rows) if rows else None, "decisions": rows,
     }

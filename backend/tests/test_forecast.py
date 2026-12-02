@@ -11,6 +11,7 @@ from app.language.slots import Slots
 
 ON = date(2025, 11, 20)
 NEAR = {"lat": 26.85, "lon": 80.95}
+WAIT6 = {"min_hold_win_share": 0.6}   # the waiting mechanism under test; the frozen config (costs.yaml) never waits
 
 
 def rows(market, start, end, price_of):
@@ -31,8 +32,10 @@ def doy(d: date) -> int:
 def make(tmp_path, monkeypatch):
     monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {m["market"]: (5.0, "road") for m in mandis})
 
+    count = iter(range(100))
+
     def build(price_of):
-        con = db.connect(tmp_path / f"f{id(price_of)}.db")
+        con = db.connect(tmp_path / f"f{next(count)}.db")   # a counter: object ids can be reused within a test
         con.execute("INSERT INTO mandis (name, district, lat, lon) VALUES ('Near APMC', 'Lucknow', 26.85, 80.95)")
         db.upsert_prices(con, rows("Near APMC", date(2021, 1, 1), date(2025, 12, 31), price_of))
         return con
@@ -41,7 +44,8 @@ def make(tmp_path, monkeypatch):
 
 def test_waiting_is_advised_only_when_past_seasons_say_it_pays(make):
     rising = make(lambda d: 1000 + 5 * doy(d))        # +70 per fortnight every year
-    f = decide_mod.decide(rising, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR)
+    f = decide_mod.decide(rising, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
     # store cost for 14 days: rent 30 x 14/30 = 14, in/out 15, weight loss 0.23% of ~2,620 = 6 -> ~35 a quintal;
     # gain = 70 x 0.98 commission - 29 - loss > Rs 20 in every past case
     assert f["action"] == "store" and f["hold_wins"] == 10 and f["hold_days"] == 14
@@ -50,7 +54,8 @@ def test_waiting_is_advised_only_when_past_seasons_say_it_pays(make):
     assert "cold storage" in text and "10 times in 10" in text and "There isn't enough" not in text
 
     falling = make(lambda d: 3000 - 5 * doy(d))
-    f = decide_mod.decide(falling, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR)
+    f = decide_mod.decide(falling, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
     assert f["action"] == "sell_here" and f["hold_wins"] == 0
 
 
@@ -98,7 +103,8 @@ def test_backtest_credits_the_advice_with_the_realized_gap_over_the_nearest_mand
 
 def test_calendar_cells_follow_the_outlook_and_mark_the_sell_window(make):
     con = make(lambda d: 1000 + 5 * doy(d))
-    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR)
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
     cal = f["calendar"]
     assert len(cal["days"]) == 14 and cal["days"][0]["date"] == "2025-11-21"
     assert all(d["p10"] <= d["p50"] <= d["p90"] for d in cal["days"])
@@ -132,10 +138,10 @@ def test_backtest_decision_cannot_see_the_sale_day_price(tmp_path, monkeypatch):
     assert [(r["action"], r["gain_per_qtl"]) for r in out] == [("sell_here", 0.0)]
 
 
-def test_rule_overrides_change_the_advice_without_touching_the_rules_file(make):
-    con = make(lambda d: 1000 + 5 * doy(d))
+def test_frozen_rule_never_advises_waiting_but_still_shows_the_odds(make):
+    con = make(lambda d: 1000 + 5 * doy(d))    # a season where waiting would have paid every time
     s = Slots(crop="potato", quantity=40, vehicle="tractor_trolley")
-    assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "store"
-    never_wait = decide_mod.decide(con, s, today=ON, origin=NEAR, rule_overrides={"min_hold_win_share": 1.01})
-    assert never_wait["action"] == "sell_here"
-    assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "store"     # the file's rule still applies
+    frozen = decide_mod.decide(con, s, today=ON, origin=NEAR)
+    assert frozen["action"] == "sell_here" and frozen["hold_wins"] == 10 and frozen["calendar"]  # odds shown, not acted on
+    assert decide_mod.decide(con, s, today=ON, origin=NEAR, rule_overrides=WAIT6)["action"] == "store"
+    assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "sell_here"   # overrides never leak into the file's rule

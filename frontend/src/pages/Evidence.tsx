@@ -9,14 +9,14 @@ const copy = {
   en: {
     h1: 'Does the advice pay?',
     lead: 'We replay the engine on past dates using only the prices known the day before, then compare what the farmer actually takes home with selling at the nearest mandi that same day.',
-    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{s.advice_differed} of {s.decisions}</b> decisions) it took home <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> on average and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
-    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{s.advice_differed} of {s.decisions}</b> decisions) it averaged <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
+    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) the farmer took home <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> more in the typical case (median; average {signed(s.mean_gain_when_differed ?? 0)}) and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
+    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) it averaged <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
     chart: 'Gain per quintal versus the nearest mandi, each time the advice differed',
     gained: 'took home more', lost: 'took home less', decisions: 'decisions', table: 'Show the counts as a table',
     range: 'Gain, ₹ a quintal', count: 'Decisions',
     byAction: 'By kind of advice', action: { move: 'Go to another mandi', hold: 'Wait at home', store: 'Cold-store' } as Record<string, string>,
-    kind: 'Advice', n: 'Times given', winRate: 'Came out ahead', avg: 'Average gain',
-    byPlace: 'By crop and district', place: 'Crop · district', all: 'All decisions', differed: 'Differed',
+    kind: 'Advice', period: 'Period', n: 'Times given', winRate: 'Came out ahead', avg: 'Average gain',
+    byPlace: 'By crop and district', byEra: 'By data period', place: 'Crop · district', all: 'All decisions', differed: 'Differed',
     recent: 'Latest decisions replayed', date: 'Decided', sold: 'Sold at', nearest: 'Nearest', gain: '₹/qtl',
     method: 'How this was measured', caveats: 'What this does not show', loading: 'Loading the backtest…',
     missing: 'The backtest has not been run yet.',
@@ -24,14 +24,14 @@ const copy = {
   hi: {
     h1: 'क्या सलाह से फ़ायदा होता है?',
     lead: 'हम पुरानी तारीख़ों पर सलाह फिर से चलाते हैं, सिर्फ़ एक दिन पहले तक के भाव से, और फिर किसान के असल हाथ में आए पैसे की तुलना उसी दिन सबसे पास की मंडी में बेचने से करते हैं।',
-    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{s.decisions} में से {s.advice_differed}</b> बार), औसतन <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> ज़्यादा मिला और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
-    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{s.decisions} में से {s.advice_differed}</b> बार), औसत <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
+    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), आम तौर पर <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> ज़्यादा मिला (मध्य; औसत {signed(s.mean_gain_when_differed ?? 0)}) और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
+    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), औसत <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
     chart: 'सलाह अलग होने पर, सबसे पास की मंडी के मुक़ाबले प्रति क्विंटल फ़र्क',
     gained: 'ज़्यादा मिला', lost: 'कम मिला', decisions: 'फ़ैसले', table: 'गिनती तालिका में देखें',
     range: 'फ़र्क, ₹ प्रति क्विंटल', count: 'फ़ैसले',
     byAction: 'सलाह के हिसाब से', action: { move: 'दूसरी मंडी', hold: 'घर पर रुकें', store: 'कोल्ड स्टोर' } as Record<string, string>,
-    kind: 'सलाह', n: 'कितनी बार', winRate: 'फ़ायदा हुआ', avg: 'औसत फ़र्क',
-    byPlace: 'फ़सल और ज़िले के हिसाब से', place: 'फ़सल · ज़िला', all: 'सभी फ़ैसले', differed: 'अलग सलाह',
+    kind: 'सलाह', period: 'अवधि', n: 'कितनी बार', winRate: 'फ़ायदा हुआ', avg: 'औसत फ़र्क',
+    byPlace: 'फ़सल और ज़िले के हिसाब से', byEra: 'आँकड़ों की अवधि के हिसाब से', place: 'फ़सल · ज़िला', all: 'सभी फ़ैसले', differed: 'अलग सलाह',
     recent: 'हाल के दोहराए गए फ़ैसले', date: 'फ़ैसला', sold: 'कहाँ बेचा', nearest: 'सबसे पास', gain: '₹/क्विं.',
     method: 'कैसे मापा', caveats: 'यह क्या नहीं दिखाता', loading: 'बैकटेस्ट आ रहा है…',
     missing: 'बैकटेस्ट अभी नहीं चला।',
@@ -40,13 +40,17 @@ const copy = {
 
 function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
   const c = copy[lang]
-  const lo = Math.min(0, ...gains), hi = Math.max(0, ...gains)
+  // the axis spans the 2nd to 98th percentile; the rare extremes beyond it are counted in the two end bins
+  const sorted = [...gains].sort((a, b) => a - b)
+  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
+  const lo = Math.min(0, q(0.02)), hi = Math.max(0, q(0.98))
   const step = [5, 10, 20, 25, 50, 100, 200].find((s) => (hi - lo) / s <= 16) ?? 500
   const start = Math.floor(lo / step) * step
   const end = Math.max(Math.ceil(hi / step) * step, start + step)
   const bins: { from: number; to: number; n: number }[] = []
   for (let x = start; x < end; x += step) bins.push({ from: x, to: x + step, n: 0 })
-  for (const g of gains) bins[Math.min(bins.length - 1, Math.floor((g - start) / step))].n++
+  for (const g of gains) bins[Math.max(0, Math.min(bins.length - 1, Math.floor((g - start) / step)))].n++
+  const below = gains.filter((g) => g < start).length, above = gains.filter((g) => g >= end).length
   const top = Math.max(...bins.map((b) => b.n), 1)
   const mag = 10 ** Math.floor(Math.log10(top))
   const yMax = [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= top) ?? top
@@ -65,9 +69,9 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
       <figcaption className="pb-2 text-[0.95rem] font-bold">{c.chart}</figcaption>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-2 text-sm">
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />
-          {c.gained}: <b>{gains.length - lostN}</b> {c.decisions}</li>
+          {c.gained}: <b>{num(gains.length - lostN)}</b> {c.decisions}</li>
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-muted" />
-          {c.lost}: <b>{lostN}</b> {c.decisions}</li>
+          {c.lost}: <b>{num(lostN)}</b> {c.decisions}</li>
       </ul>
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img"
            aria-label={`${c.chart}: ${gains.length - lostN} ${c.gained}, ${lostN} ${c.lost}`}>
@@ -80,7 +84,8 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
         {bins.map((b, i) => {
           const h = (H - T - B) * (b.n / yMax)
           const x = L + i * slot + (slot - bw) / 2
-          const label = `${signed(b.from)} to ${signed(b.to)} ₹: ${b.n} ${c.decisions}`
+          const edge = i === 0 && below ? `${signed(b.to)} ₹ or less` : i === bins.length - 1 && above ? `${signed(b.from)} ₹ or more` : null
+          const label = `${edge ?? `${signed(b.from)} to ${signed(b.to)} ₹`}: ${b.n} ${c.decisions}`
           return (
             <g key={b.from}>
               {b.n > 0 && (
@@ -110,8 +115,10 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
         </summary>
         <table className="mt-2 border-collapse">
           <thead><tr className="border-b-2 border-ink text-xs text-muted"><th className="pr-6 text-left">{c.range}</th><th className="text-right">{c.count}</th></tr></thead>
-          <tbody>{bins.filter((b) => b.n).map((b) => (
-            <tr key={b.from} className="border-b border-rule"><td className="py-1 pr-6">{signed(b.from)} … {signed(b.to)}</td><td className="py-1 text-right">{b.n}</td></tr>
+          <tbody>{bins.map((b, i) => b.n > 0 && (
+            <tr key={b.from} className="border-b border-rule"><td className="py-1 pr-6">
+              {i === 0 && below ? `≤ ${signed(b.to)}` : i === bins.length - 1 && above ? `≥ ${signed(b.from)}` : `${signed(b.from)} … ${signed(b.to)}`}
+            </td><td className="py-1 text-right">{num(b.n)}</td></tr>
           ))}</tbody>
         </table>
       </details>
@@ -123,7 +130,7 @@ function StatRow({ label, s }: { label: string; s: BacktestStats }) {
   return (
     <tr className="border-b border-rule">
       <th scope="row" className="py-2 pr-3 text-left font-semibold">{label}</th>
-      <td className="py-2 text-right">{s.advice_differed} <span className="text-xs text-muted">/ {s.decisions}</span></td>
+      <td className="py-2 text-right">{num(s.advice_differed)} <span className="text-xs text-muted">/ {num(s.decisions)}</span></td>
       <td className="py-2 text-right">{s.share_differed_and_won === null ? '—' : `${Math.round(100 * s.share_differed_and_won)}%`}</td>
       <td className="py-2 text-right font-semibold">{s.mean_gain_when_differed === null ? '—' : signed(s.mean_gain_when_differed)}</td>
     </tr>
@@ -169,6 +176,17 @@ export default function Evidence() {
           {d.all_gains_when_differed?.length ? <Histogram gains={d.all_gains_when_differed} lang={lang} /> : null}
         </section>
         <section className="flex flex-col gap-6">
+          {d.summary.by_era && (
+            <div className="border-t-2 border-ink pt-2">
+              <h2 className="pb-2 text-[0.95rem] font-bold">{c.byEra}</h2>
+              <table className="w-full border-collapse text-[0.95rem]">
+                {statHead(c.period)}
+                <tbody>
+                  {Object.entries(d.summary.by_era).map(([k, v]) => <StatRow key={k} label={k} s={v} />)}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="border-t-2 border-ink pt-2">
             <h2 className="pb-2 text-[0.95rem] font-bold">{c.byAction}</h2>
             <table className="w-full border-collapse text-[0.95rem]">

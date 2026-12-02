@@ -6,7 +6,10 @@
 """
 import argparse
 import sys
-from datetime import date
+import time
+from datetime import date, timedelta
+
+import httpx
 
 from .. import db
 from ..config import settings
@@ -47,6 +50,42 @@ def cmd_datagov(con) -> int:
     return n
 
 
+def cmd_history(con, start: date, end: date, crops) -> int:
+    """Fill past days from data.gov.in's variety-wise dataset, newest first (the live window and the latest season
+    matter most). A finished crop-day leaves a `done` marker under data/raw/datagov-history, so a rerun resumes."""
+    names = {ceda.market_key(r["name"]): r["name"] for r in con.execute("SELECT name FROM mandis")}
+    root = settings.data_dir / "raw" / "datagov-history"
+    total, day = 0, end
+
+    def save(page):  # older rows name mandis without "APMC": store them under Agmarknet's names
+        for r in page:
+            r["market"] = names.get(ceda.market_key(r["market"]), r["market"])
+        db.upsert_prices(con, page)
+
+    with make_client() as client:
+        while day >= start:
+            for crop in crops:
+                d = root / crop / day.isoformat()
+                if (d / "done").exists():
+                    continue
+                for attempt in range(6):  # a long unattended run rides out rate limits instead of dying
+                    try:
+                        rows = datagov.history_day(client, settings.datagov_api_key, None if crop == "ALL" else crop,
+                                                   day, raw_dir=d, save=save)
+                        break
+                    except httpx.HTTPStatusError as e:
+                        if e.response.status_code != 429 or attempt == 5:
+                            raise
+                        print(f"history {crop} {day}: rate limited, pausing 5 min", flush=True)
+                        time.sleep(300)
+                (d / "done").write_text(str(len(rows)), encoding="utf-8")
+                total += len(rows)
+                print(f"history {crop} {day}: {len(rows)} rows", flush=True)
+            day -= timedelta(days=1)
+    print(f"history: {total} rows stored")
+    return total
+
+
 def cmd_ceda(con, start: date, end: date, crops, districts, quantities: bool) -> int:
     # raw responses double as the resume point: a rerun reuses them instead of spending the 40-an-hour quota
     client = ceda.CedaClient(settings.ceda_api_key, raw_dir=settings.data_dir / "raw" / "ceda")
@@ -74,6 +113,11 @@ def main(argv=None) -> int:
     sub.add_parser("master")
     sub.add_parser("geocode")
     sub.add_parser("datagov")
+    h = sub.add_parser("history", help="past days from data.gov.in's variety-wise dataset (fills the gap after CEDA)")
+    h.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2025, 10, 15))
+    h.add_argument("--to", dest="end", type=date.fromisoformat, default=date.today() - timedelta(days=1))
+    h.add_argument("--crops", nargs="*", default=["ALL"],
+                   help='commodity names as data.gov.in spells them, or ALL for every commodity (default)')
     c = sub.add_parser("ceda")
     c.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2019, 1, 1))
     # CEDA's data ended 30 Oct 2025 (checked 2 Dec 2026); pass --to if it starts updating again
@@ -90,6 +134,8 @@ def main(argv=None) -> int:
             n = cmd_master(con)
         elif args.cmd == "geocode":
             n = cmd_geocode(con)
+        elif args.cmd == "history":
+            n = cmd_history(con, args.start, args.end, args.crops)
         elif args.cmd == "datagov":
             n = cmd_datagov(con)
         else:

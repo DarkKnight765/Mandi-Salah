@@ -57,10 +57,12 @@ def test_latest_price_per_mandi_uses_latest_day_median_and_window(con):
 def test_moves_when_the_farther_mandi_pays_enough_more(con, roads):
     s = Slots(crop="potato", quantity=40, unit="qtl", vehicle="tractor_trolley")
     f = decide_mod.decide(con, s, today=TODAY, origin=NEAR)
-    # Near: 50,000 gross - transport 1 x (800 + 30 x 2) = 860 - commission 1,000 - handling 400 = 47,740
-    # Far:  56,000 gross - transport 1 x (800 + 30 x 30) = 1,700 - commission 1,120 - handling 400 = 52,780
+    # Like for like: Near trades "Desi FAQ" (1,200) and "Other FAQ" (1,300); Far reports "Other FAQ", so both are
+    # compared on Other FAQ.
+    # Near: 52,000 gross - transport 1 x (800 + 30 x 2) = 860 - commission 1,040 - handling 400 = 49,700 (1,242.5/qtl)
+    # Far:  56,000 gross - transport 1 x (800 + 30 x 30) = 1,700 - commission 1,120 - handling 400 = 52,780 (1,319.5/qtl)
     assert (f["action"], f["best_mandi"], f["compare_mandi"]) == ("move", "Far APMC", "Near APMC")
-    assert (f["gain_per_qtl"], f["gain_total"]) == (126, 5040)
+    assert (f["gain_per_qtl"], f["gain_total"], f["price_class"]) == (77, 3080, "Other FAQ")
     assert [o["market"] for o in f["options"]] == ["Far APMC", "Near APMC"]  # Agra is beyond the radius
     assert f["price_date"] == date(2026, 11, 30) and f["source"] == "datagov" and f["vehicle_assumed"] is False
 
@@ -68,7 +70,7 @@ def test_moves_when_the_farther_mandi_pays_enough_more(con, roads):
 def test_sells_at_nearest_when_the_gain_is_below_the_threshold(con, roads):
     db.upsert_prices(con, [price("Far APMC", "Barabanki", TODAY - timedelta(days=2), 1290)])
     f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
-    # Far now nets 48,468 (1,211.7/qtl) vs Near 1,193.5/qtl: +18.2 is under the Rs 20 threshold
+    # Far now nets 48,468 (1,211.7/qtl), below Near's 1,242.5/qtl on the same class: Near is best, no move
     assert (f["action"], f["best_mandi"], f["gain_per_qtl"]) == ("sell_here", "Near APMC", 0)
 
 
@@ -165,3 +167,12 @@ def test_only_far_away_mandis_means_no_price_not_a_long_haul(con, roads):
     con.execute("DELETE FROM prices WHERE market != 'Agra APMC'")    # only Agra (~290 km) has a price
     f = decide_mod.decide(con, Slots(crop="potato", quantity=40), today=TODAY, origin=NEAR)
     assert f["action"] == "no_price" and "options" not in f
+
+
+def test_a_pricier_variety_filed_under_the_same_commodity_is_not_a_better_offer(con, roads):
+    # Far reports only Basmati under the same commodity name; the farmer's nearest mandi trades common grain
+    con.execute("DELETE FROM prices WHERE market = 'Far APMC'")
+    db.upsert_prices(con, [price("Far APMC", "Barabanki", TODAY - timedelta(days=1), 3300, variety="Basmati")])
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
+    assert (f["action"], f["best_mandi"]) == ("sell_here", "Near APMC")
+    assert [o["market"] for o in f["options"]] == ["Near APMC"]      # Far drops out: no like-for-like price
