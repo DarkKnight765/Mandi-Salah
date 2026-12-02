@@ -1,0 +1,205 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import Calendar from '../components/Calendar'
+import TakeHome from '../components/TakeHome'
+import { getAnswer, type Advice, type AnswerLang, type Facts } from '../lib/api'
+import { cropName, day, mandiName, num, rupees, useUi, vehicleName, type UiLang } from '../lib/i18n'
+
+const DIALECTS: [AnswerLang, string][] = [['hi', 'हिंदी'], ['awadhi', 'अवधी'], ['bhojpuri', 'भोजपुरी'], ['en', 'English']]
+
+function headline(f: Facts, m: (s?: string) => string, lang: UiLang) {
+  const em = (s: string) => <em className="not-italic text-panchang">{s}</em>
+  const n = f.hold_days ?? 14
+  const crop = cropName(f.crop, lang)
+  if (lang === 'hi') {
+    switch (f.action) {
+      case 'move': case 'sell_here': return <>{em(m(f.best_mandi))} में इस हफ़्ते बेचें</>
+      case 'hold': return <>{n} दिन रुकें, फिर {em(m(f.best_mandi))} में बेचें</>
+      case 'store': return <>कोल्ड स्टोर में रखें, {n} दिन बाद {em(m(f.best_mandi))} में बेचें</>
+      case 'no_price': return <>आस-पास {crop} का हाल का भाव नहीं आया</>
+      case 'no_location': return <>अपना गाँव या ज़िला बताएँ</>
+      default: return <>{crop} का MSP</>
+    }
+  }
+  switch (f.action) {
+    case 'move': case 'sell_here': return <>Sell at {em(m(f.best_mandi))} this week</>
+    case 'hold': return <>Wait {n} days, then sell at {em(m(f.best_mandi))}</>
+    case 'store': return <>Cold-store it, sell at {em(m(f.best_mandi))} in {n} days</>
+    case 'no_price': return <>No mandi near you reported {crop} this week</>
+    case 'no_location': return <>Tell us your village or district</>
+    default: return <>MSP for {crop}</>
+  }
+}
+
+function why(f: Facts, m: (s?: string) => string, lang: UiLang) {
+  const q = f.qty_qtl ? num(f.qty_qtl) : ''
+  const b = (s: string) => <b className="font-semibold text-ink">{s}</b>
+  if (f.action === 'move' && f.gain_per_qtl) {
+    return lang === 'hi'
+      ? <>भाड़ा और ख़र्च काटकर {m(f.compare_mandi)} से {b(`${rupees(f.gain_per_qtl)} प्रति क्विंटल ज़्यादा`)}: आपके {q} क्विंटल पर लगभग {b(rupees(f.gain_total ?? 0))}।</>
+      : <>You keep {b(`${rupees(f.gain_per_qtl)} more a quintal`)} than at {m(f.compare_mandi)} after transport and charges: about {b(rupees(f.gain_total ?? 0))} on your {q} quintals.</>
+  }
+  if (f.action === 'sell_here') {
+    return lang === 'hi'
+      ? <>{m(f.best_mandi)} सबसे पास की मंडी है जहाँ हाल का भाव आया है। भाड़ा काटकर कोई दूसरी मंडी इतना ज़्यादा नहीं देती कि वहाँ जाना फ़ायदेमंद हो।</>
+      : <>{m(f.best_mandi)} is the nearest mandi with a recent price. After transport, no other mandi pays enough more to be worth the trip.</>
+  }
+  if ((f.action === 'hold' || f.action === 'store') && f.hold_wins !== undefined) {
+    return lang === 'hi'
+      ? <>इस मौसम में पहले {b(`10 में से ${f.hold_wins} बार`)} रुकना फ़ायदेमंद रहा, {b(rupees(f.hold_cost ?? 0))} प्रति क्विंटल रोकने का ख़र्च काटकर भी।</>
+      : <>At this time of year, waiting paid off {b(`${f.hold_wins} times in 10`)} before, even after holding costs of {b(rupees(f.hold_cost ?? 0))} a quintal.</>
+  }
+  return null
+}
+
+function Odds({ f, lang }: { f: Facts; lang: UiLang }) {
+  if (f.hold_wins === undefined || !f.hold_days) return null
+  const wins = f.hold_wins
+  const by = f.calendar?.days.at(-1)?.date
+  return (
+    <section aria-label={lang === 'hi' ? 'रुकने की संभावना' : 'Odds of waiting'}
+             className="border-2 border-marigold bg-marigold-wash px-3 py-2.5 text-[0.92rem] leading-snug">
+      <div className="mb-2 flex gap-1" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={`size-4 border-2 ${i < wins ? 'border-ink bg-ink' : 'border-ink/60 bg-paper'}`} />
+        ))}
+      </div>
+      {lang === 'hi' ? (
+        <p>{f.hold_days} दिन रोकने का ख़र्च <b>{rupees(f.hold_cost ?? 0)} प्रति क्विंटल</b>।{by && <> {day(by, lang)} तक भाव लगभग <b>{rupees(f.p10 ?? 0)}–{num(f.p90 ?? 0)}</b>।</>} पहले <b>10 में से {wins} बार</b> रुकना फ़ायदेमंद रहा ({f.outlook_samples} पुराने मौके{f.outlook_pooled ? ', आस-पास की मंडियों से' : ''})।</p>
+      ) : (
+        <p>Holding {f.hold_days} days costs <b>{rupees(f.hold_cost ?? 0)} a quintal</b>.{by && <> By {day(by, lang)} the price is likely <b>{rupees(f.p10 ?? 0)}–{num(f.p90 ?? 0)}</b>.</>} Waiting paid off <b>{wins} times in 10</b> before ({f.outlook_samples} past cases{f.outlook_pooled ? ', pooled across nearby mandis' : ''}).</p>
+      )}
+    </section>
+  )
+}
+
+export default function Answer() {
+  const { id = '' } = useParams()
+  const { lang, t } = useUi()
+  const [data, setData] = useState<Advice | null>(null)
+  const [error, setError] = useState('')
+  const [switching, setSwitching] = useState<AnswerLang | null>(null)
+
+  useEffect(() => {
+    let live = true
+    getAnswer(id).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message))
+    return () => { live = false }
+  }, [id])
+
+  const switchDialect = (l: AnswerLang) => {
+    if (!data || l === data.answer.lang) return
+    setSwitching(l)
+    getAnswer(id, l)
+      .then((d) => setData((cur) => (cur ? { ...cur, answer: d.answer } : d)))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSwitching(null))
+  }
+
+  if (error && !data) {
+    return <main className="mx-auto max-w-2xl px-4 py-10"><p className="text-lg">{t.notFound}</p>
+      <p className="mt-1 text-sm text-muted">{error}</p><Link to="/" className="mt-4 inline-block font-semibold">{t.askAgain}</Link></main>
+  }
+  if (!data) return <main className="mx-auto max-w-2xl px-4 py-10 text-muted" aria-busy="true">{t.loading}</main>
+
+  const f = data.facts
+  const m = (s?: string) => (s ? mandiName(s, lang, data.names_hi) : '')
+  const s = data.slots
+  const asked = [
+    cropName(f.crop, lang),
+    f.qty_qtl ? `${num(f.qty_qtl)} ${lang === 'hi' ? 'क्विंटल' : 'qtl'}` : null,
+    s.vehicle ? vehicleName(s.vehicle, lang) : f.options?.length ? `${vehicleName(f.options[0].vehicle, lang)} (${t.assumed})` : null,
+    s.village || s.district || f.origin?.label,
+  ].filter(Boolean)
+
+  const answerLang = data.answer.lang === 'en' ? 'en' : 'hi'
+  // the dialect line echoes only the action clause; the figures are stated once, in the line below it
+  const lead = (data.answer.part_texts?.[0] ?? data.answer.text).split(/(?<=[।.])\s/)[0]
+
+  const table = f.options?.length
+    ? <TakeHome options={f.options} pick={f.best_mandi ?? ''} namesHi={data.names_hi} today={f.today} /> : null
+
+  const sources = (
+    <>
+      {f.msp.has_msp ? (
+        <p><b className="font-semibold text-ink">{t.msp} {rupees(f.msp.msp_rs_per_qtl ?? 0)}</b> {t.perQtl}
+          {f.msp.window?.end && (lang === 'hi'
+            ? ` · सरकारी ख़रीद ${f.msp.procurement_open ? `${day(f.msp.window.end, lang, true)} तक चालू` : 'अभी बंद'}`
+            : ` · government buying ${f.msp.procurement_open ? `open until ${day(f.msp.window.end, lang, true)}` : 'closed now'}`)}
+          {f.msp.source_url && <> · <a href={f.msp.source_url} target="_blank" rel="noreferrer">{lang === 'hi' ? 'स्रोत' : 'source'}</a></>}
+        </p>
+      ) : f.msp.known ? <p>{t.noMsp(cropName(f.crop, lang))}</p> : null}
+      {f.price_date && <p>{t.source}: <b className="font-semibold text-ink">Agmarknet via data.gov.in, {day(f.price_date, lang, true)}</b></p>}
+      {f.assumed && <p>{t.costs}: <span className="font-semibold text-assumed">{t.assumed}</span></p>}
+      {f.calendar && <p>{t.history}: CEDA Agri Market Data, Ashoka University</p>}
+      <Link to="/" className="mt-3 inline-block text-sm font-semibold text-ink">{t.askAgain}</Link>
+    </>
+  )
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 pb-10">
+      <p className="border-b border-rule py-2 text-sm text-muted">
+        {t.youAsked}: <b className="font-semibold text-ink">{asked.join(' · ')}</b> · {t.realData}
+        {data.query && <span className="mt-0.5 hidden truncate italic sm:block">“{data.query}”</span>}
+      </p>
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+        <div>
+          <section aria-labelledby="ans-h" className="pt-4 pb-4">
+            <h1 className="font-display text-[2.125rem] leading-[1.05] text-balance lg:text-[2.75rem]">{headline(f, m, lang)}</h1>
+            <h2 id="ans-h" className="sr-only">{t.inYourLanguage}</h2>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p lang={answerLang} className="text-[1.15rem] leading-snug font-semibold">{lead}</p>
+              <div role="group" aria-label={t.inYourLanguage} className="flex border-[1.5px] border-ink">
+                {DIALECTS.map(([l, label]) => (
+                  <button key={l} type="button" aria-pressed={data.answer.lang === l} disabled={switching !== null}
+                          onClick={() => switchDialect(l)}
+                          className={`min-h-10 px-2.5 text-sm font-semibold transition-colors disabled:cursor-wait ${
+                            data.answer.lang === l ? 'bg-ink text-white' : 'hover:bg-paper-dim'}`}>
+                    {switching === l ? '…' : label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {why(f, m, lang) && <p className="mt-2 max-w-[60ch] text-[0.95rem] leading-snug text-muted">{why(f, m, lang)}</p>}
+            {f.price_date && (
+              <p className="mt-1 text-xs text-muted">
+                Agmarknet via data.gov.in, {day(f.price_date, lang, true)}
+                {f.assumed && <> · {lang === 'hi' ? 'ख़र्च' : 'costs'} <span className="font-semibold text-assumed">{t.assumed}</span></>}
+              </p>
+            )}
+            {f.price_check && (
+              <p role="note" className="mt-3 border-2 border-marigold bg-marigold-wash px-3 py-2 text-sm font-medium">{t.checkPriceNote}</p>
+            )}
+            {data.answer.part_texts?.length ? (
+              <details className="group mt-1">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                  <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0 transition-transform group-open:rotate-90">
+                    <path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
+                  </svg>
+                  {t.fullAnswer}
+                </summary>
+                <p lang={answerLang} className="pb-1 text-[1.05rem] leading-relaxed">{data.answer.text}</p>
+              </details>
+            ) : null}
+            {!data.answer.wording_reviewed && data.answer.lang !== 'hi' && data.answer.lang !== 'en' && (
+              <p className="text-xs text-muted">{t.reviewPending}</p>
+            )}
+          </section>
+          {/* desktop: the take-home table, the direct proof of the gain sentence, sits under it; the phone keeps it
+              after the calendar (rendered there instead, below) */}
+          {table && <div className="hidden lg:block">{table}</div>}
+        </div>
+
+        <div className="flex flex-col gap-4 lg:pt-4">
+          {f.calendar
+            ? <Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} />
+            : f.options?.length ? <p className="border-t-2 border-ink pt-2 text-sm text-muted">{t.noOutlook}</p> : null}
+          <Odds f={f} lang={lang} />
+          {table && <div className="lg:hidden">{table}</div>}
+        </div>
+      </div>
+
+      <footer className="mt-6 border-t border-rule pt-3 text-xs leading-relaxed text-muted">{sources}</footer>
+    </main>
+  )
+}

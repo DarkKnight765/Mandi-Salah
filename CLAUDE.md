@@ -83,6 +83,20 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     take the most recent price per mandi within a window (e.g. 7 days), not require same-day data.
   - The sample key caps responses at 10 rows/call; the user's own key lifts that so pagination works.
 
+**History from the same feed: data.gov.in "Variety-wise Daily Market Prices Data of Commodity"**
+(resource `35985678-0d79-46b4-9ed6-6f13308a1d24`, checked 2 Dec 2026)
+- Agmarknet history from 2010 to yesterday, one row per mandi, variety and grade. Fields are capitalised:
+  `State, District, Market, Commodity, Commodity_Code, Variety, Grade, Arrival_Date, Min/Max/Modal_Price`.
+- **Filter on `filters[State]` here, NOT `.keyword`.** On this resource `.keyword` matches nothing. `_pages` also
+  drops any row whose state isn't UP. `filters[Arrival_Date]` takes an exact `dd/mm/yyyy` day; there is no range.
+- **The personal key returns up to 1,000 rows per request; the public sample key returns 10.** A full UP day across
+  all commodities is about 1,700 rows, so 2 requests.
+- `python -m app.collectors.run history --from 2025-10-15 --to 2026-12-01 --crops ALL` filled every day from
+  15 Oct 2025 to 2 Dec 2026: 607k rows, 165 commodities, in about 30 minutes.
+  - It runs newest day first.
+  - Done markers sit under `data/raw/datagov-history/<crop>/<date>/done`, so it resumes.
+  - It pauses 5 minutes when rate-limited.
+
 **Not usable for live prices:**
 - **agmarknet.gov.in** — every price/trend/dashboard call needs a captcha (`captcha`, `captcha_key`, `report_ticket`).
   Do not bypass it. A teammate may solve it by hand to download a few reports.
@@ -159,11 +173,21 @@ C:\Users\harsh\.venvs\mandi-salah\Scripts\activate
 cd backend
 python -m app.collectors.run master      # Agmarknet master data: UP mandis (no key)
 python -m app.collectors.run datagov     # today's UP prices (needs DATAGOV_API_KEY)
-python -m app.collectors.run ceda --from 2019-01-01   # history (needs CEDA_API_KEY)
+python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # history; 40 calls/hour, resumable
+python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
+python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
+python -m uvicorn app.main:app --port 8000
 python -m pytest -q
+cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
 ```
+- `frontend/node_modules` is a junction to `C:\Users\harsh\.node_modules\mandi-salah-frontend`, so OneDrive doesn't
+  sync it.
+- Deploy:
+  - `render.yaml`: the API on Render's free plan, Singapore region.
+  - `frontend/vercel.json`: rewrites `/api` to Render. Change the host there if Render gives the service a different
+    URL.
 
-## Status (26 Nov 2026)
+## Status (updated 2 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -193,7 +217,41 @@ python -m pytest -q
   - Devanagari names exist for the ~53 mandis within 130 km of Lucknow (team to check). Other mandis use English names
     until Bhashini transliteration is wired in.
   - 62 tests.
+- [x] (2 Dec) The CEDA key works.
+  - Responses come wrapped in an `output` object.
+  - Mandi names lack "APMC"; they are mapped to the Agmarknet names.
+  - The quota is **40 requests an hour**. The collector batches districts, caches raw responses under data/raw/ceda
+    (so a rerun costs no quota), paces itself and waits out 429s.
+- [x] Outlook (`engine/forecast.py`): empirical P10/P50/P90 of same-season price moves, day by day for the calendar.
+  - Hold/store is advised when waiting won in at least `min_hold_win_share` of past cases.
+  - A no-look-ahead test is included.
+- [x] Backtest (`app/backtest.py`) runs the real `decide()` week by week. It decides with prices up to t-1 and values
+      the sale at t.
+  - Two bugs were caught and fixed:
+    1. Deciding on the sale day's own prices inflated the gains.
+    2. A fallback sent farmers to mandis 330 km away.
+  - That partial-history run (3 nearby mandis) showed no gain. With the full history it does show one.
+  - **Calibrated on 2020-21 only** (`--calibrate`, a grid of hold × move rules): move if the gain is at least Rs 20/qtl,
+    and **never advise waiting**, since no waiting rule beat selling now. The rules are frozen in `costs.yaml` with
+    their provenance.
+  - **Like for like:** mandis are compared on one variety and grade (`price_class`). data.gov.in files Basmati and
+    Sarvati under "Paddy(Common)", and that inflated gains. A test covers this.
+  - **Final backtest, 2022 to 14 Nov 2026 (2,714 decisions, potato + paddy, 6 districts), against selling at the
+    nearest mandi:**
+    - The advice differed 1,488 times. In those cases the median was **+Rs 130/qtl** (mean +204), and it won 88%.
+    - Jan 2022 to Oct 2025 (CEDA): mean across all decisions +Rs 96/qtl, median when differed +120, won 89%.
+    - Oct 2025 to Nov 2026 (data.gov.in, variety level): mean +181, median when differed +217, won 83%.
+    - The gap between the two periods is unexplained, so both are shown.
+    - All of this rests on assumed transport costs.
+- [x] Frontend (Vite + React 19 + Tailwind 4, Panchang world), checked in Playwright at 390 and 1440 px.
+  - `/`: ask.
+  - `/answer/:id`: verdict, dialect switch, 14-day panchang calendar, odds strip, take-home table.
+  - `/dashboard`: paddy sold below MSP while buying is open, prices out of line with nearby mandis, reporting
+    coverage.
+  - `/evidence`: backtest histogram, tables, caveats.
+  - WCAG AA contrast checked. 72 tests.
 - [ ] Next steps:
-  - frontend (Vite) in the Panchang world: answer page + dashboard + evidence
-  - CEDA backfill (needs the key), then forecast + backtest (hold/store advice waits on this)
-  - channels: WhatsApp, IVR, SMS; Render + Vercel deploy
+  - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
+  - DESIGN.md and the Impeccable finish review.
+  - Channels: WhatsApp, IVR, SMS (need keys).
+  - Deploy to Render + Vercel (needs accounts).

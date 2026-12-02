@@ -50,3 +50,8 @@ def test_llm_rephrase_cannot_add_or_drop_numbers():
 
     sneaky = compose.render(FACTS, "hi", rephrase=lambda raw, lang: raw + " 99")
     assert sneaky["rephrased_by_llm"] is False and "99" not in sneaky["text"]
+
+
+def test_part_texts_lead_with_the_action_sentence():
+    r = compose.render(FACTS, "awadhi")
+    assert r["part_texts"][0].startswith("बाराबंकी मंडी मा") and " ".join(r["part_texts"]) == r["text"]

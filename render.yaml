@@ -1,0 +1,29 @@
+# Render Blueprint: the Mandi Salah API as a free web service (Singapore, the nearest region to India).
+# Prices come from backend/data/snapshot.db, which the laptop refreshes after its daily pull (python -m app.snapshot)
+# and pushes with each deploy. Render's free disk is wiped on restart, so nothing here is written to keep.
+# Secrets (sync: false) are typed into the Render dashboard when the Blueprint is created, never into this file.
+services:
+  - type: web
+    name: mandi-salah
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: DB_PATH
+        value: data/snapshot.db
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: BHASHINI_USER_ID
+        sync: false
+      - key: BHASHINI_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false

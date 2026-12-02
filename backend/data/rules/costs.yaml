@@ -45,8 +45,13 @@ cold_storage:
 # when is a farther mandi worth the trip?
 decision:
   min_move_gain_rs_per_qtl: 20  # below this extra take-home, advise the nearest mandi (less hassle, less risk)
-  assumption: true
-  source: "placeholder judgement; tune with farmer feedback from field testing"
+  min_hold_win_share: 1.01      # i.e. never advise waiting: on the calibration years no waiting rule beat selling now
+                                # (mean Rs/qtl vs nearest mandi: wait at 6/10 +48.6, 8/10 +53.8, 9/10 +54.45, never +54.46)
+                                # The outlook and its odds are still shown to the farmer, as information.
+  assumption: false
+  source: "calibrated 2 Dec 2026 with `python -m app.backtest --calibrate` on 2020-21 decisions only (potato and paddy,
+    6 districts around Lucknow, fortnightly); grid hold 0.6-1.01 x move 20/50/100/never; the reported backtest years
+    (2022 onward) were not used. Rests on the assumed transport and mandi charges above."
 
 # simple holding cost when the crop is kept at home (no cold storage)
 holding:

@@ -1,0 +1,259 @@
+import { useEffect, useState } from 'react'
+import { getEvidence, type BacktestStats, type Evidence as Data } from '../lib/api'
+import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
+
+// gains print in panchang red (the story), losses in muted ink (context): design tokens, square bars (Square Cell Rule)
+const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0')
+
+const copy = {
+  en: {
+    h1: 'Does the advice pay?',
+    lead: 'We replay the engine on past dates using only the prices known the day before, then compare what the farmer actually takes home with selling at the nearest mandi that same day.',
+    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) the farmer took home <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> more in the typical case (median; average {signed(s.mean_gain_when_differed ?? 0)}) and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
+    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) it averaged <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
+    chart: 'Gain per quintal versus the nearest mandi, each time the advice differed',
+    gained: 'took home more', lost: 'took home less', decisions: 'decisions', table: 'Show the counts as a table',
+    range: 'Gain, ₹ a quintal', count: 'Decisions',
+    byAction: 'By kind of advice', action: { move: 'Go to another mandi', hold: 'Wait at home', store: 'Cold-store' } as Record<string, string>,
+    kind: 'Advice', period: 'Period', n: 'Times given', winRate: 'Came out ahead', avg: 'Average gain',
+    byPlace: 'By crop and district', byEra: 'By data period', place: 'Crop · district', all: 'All decisions', differed: 'Differed',
+    recent: 'Latest decisions replayed', date: 'Decided', sold: 'Sold at', nearest: 'Nearest', gain: '₹/qtl',
+    method: 'How this was measured', caveats: 'What this does not show', loading: 'Loading the backtest…',
+    missing: 'The backtest has not been run yet.',
+  },
+  hi: {
+    h1: 'क्या सलाह से फ़ायदा होता है?',
+    lead: 'हम पुरानी तारीख़ों पर सलाह फिर से चलाते हैं, सिर्फ़ एक दिन पहले तक के भाव से, और फिर किसान के असल हाथ में आए पैसे की तुलना उसी दिन सबसे पास की मंडी में बेचने से करते हैं।',
+    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), आम तौर पर <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> ज़्यादा मिला (मध्य; औसत {signed(s.mean_gain_when_differed ?? 0)}) और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
+    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), औसत <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
+    chart: 'सलाह अलग होने पर, सबसे पास की मंडी के मुक़ाबले प्रति क्विंटल फ़र्क',
+    gained: 'ज़्यादा मिला', lost: 'कम मिला', decisions: 'फ़ैसले', table: 'गिनती तालिका में देखें',
+    range: 'फ़र्क, ₹ प्रति क्विंटल', count: 'फ़ैसले',
+    byAction: 'सलाह के हिसाब से', action: { move: 'दूसरी मंडी', hold: 'घर पर रुकें', store: 'कोल्ड स्टोर' } as Record<string, string>,
+    kind: 'सलाह', period: 'अवधि', n: 'कितनी बार', winRate: 'फ़ायदा हुआ', avg: 'औसत फ़र्क',
+    byPlace: 'फ़सल और ज़िले के हिसाब से', byEra: 'आँकड़ों की अवधि के हिसाब से', place: 'फ़सल · ज़िला', all: 'सभी फ़ैसले', differed: 'अलग सलाह',
+    recent: 'हाल के दोहराए गए फ़ैसले', date: 'फ़ैसला', sold: 'कहाँ बेचा', nearest: 'सबसे पास', gain: '₹/क्विं.',
+    method: 'कैसे मापा', caveats: 'यह क्या नहीं दिखाता', loading: 'बैकटेस्ट आ रहा है…',
+    missing: 'बैकटेस्ट अभी नहीं चला।',
+  },
+}
+
+function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
+  const c = copy[lang]
+  // the axis spans the 2nd to 98th percentile; the rare extremes beyond it are counted in the two end bins
+  const sorted = [...gains].sort((a, b) => a - b)
+  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
+  const lo = Math.min(0, q(0.02)), hi = Math.max(0, q(0.98))
+  const step = [5, 10, 20, 25, 50, 100, 200].find((s) => (hi - lo) / s <= 16) ?? 500
+  const start = Math.floor(lo / step) * step
+  const end = Math.max(Math.ceil(hi / step) * step, start + step)
+  const bins: { from: number; to: number; n: number }[] = []
+  for (let x = start; x < end; x += step) bins.push({ from: x, to: x + step, n: 0 })
+  for (const g of gains) bins[Math.max(0, Math.min(bins.length - 1, Math.floor((g - start) / step)))].n++
+  const below = gains.filter((g) => g < start).length, above = gains.filter((g) => g >= end).length
+  const top = Math.max(...bins.map((b) => b.n), 1)
+  const mag = 10 ** Math.floor(Math.log10(top))
+  const yMax = [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= top) ?? top
+  const ticks = [0, yMax / 2, yMax]
+
+  const W = 640, H = 240, L = 40, R = 8, T = 12, B = 34
+  const slot = (W - L - R) / bins.length
+  const bw = Math.min(24, slot - 2)
+  const y = (n: number) => T + (H - T - B) * (1 - n / yMax)
+  const xOf = (v: number) => L + ((v - start) / step) * slot
+  const labelEvery = Math.ceil(bins.length / 8)
+  const lostN = gains.filter((g) => g < 0).length
+
+  return (
+    <figure className="m-0">
+      <figcaption className="pb-2 text-[0.95rem] font-bold">{c.chart}</figcaption>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-2 text-sm">
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />
+          {c.gained}: <b>{num(gains.length - lostN)}</b> {c.decisions}</li>
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-muted" />
+          {c.lost}: <b>{num(lostN)}</b> {c.decisions}</li>
+      </ul>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img"
+           aria-label={`${c.chart}: ${gains.length - lostN} ${c.gained}, ${lostN} ${c.lost}`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="stroke-rule" strokeWidth={1} />
+            <text x={L - 6} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} className="fill-muted">{num(t)}</text>
+          </g>
+        ))}
+        {bins.map((b, i) => {
+          const h = (H - T - B) * (b.n / yMax)
+          const x = L + i * slot + (slot - bw) / 2
+          const edge = i === 0 && below ? `${signed(b.to)} ₹ or less` : i === bins.length - 1 && above ? `${signed(b.from)} ₹ or more` : null
+          const label = `${edge ?? `${signed(b.from)} to ${signed(b.to)} ₹`}: ${b.n} ${c.decisions}`
+          return (
+            <g key={b.from}>
+              {b.n > 0 && (
+                <rect x={x} y={H - B - h} width={bw} height={h} className={b.from >= 0 ? 'fill-panchang' : 'fill-muted'} />
+              )}
+              <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0}
+                    aria-label={label} className="outline-none focus-visible:fill-ink/10 hover:fill-ink/5">
+                <title>{label}</title>
+              </rect>
+            </g>
+          )
+        })}
+        <line x1={L} x2={W - R} y1={H - B} y2={H - B} className="stroke-ink" strokeWidth={1} />
+        <line x1={xOf(0)} x2={xOf(0)} y1={T - 4} y2={H - B + 4} className="stroke-ink" strokeWidth={1.5} />
+        {bins.map((b, i) => (i % labelEvery === 0 || b.from === 0) && (
+          <text key={b.from} x={L + i * slot} y={H - B + 16} textAnchor="middle" fontSize={11}
+                fontWeight={b.from === 0 ? 700 : 400} className={b.from === 0 ? 'fill-ink' : 'fill-muted'}>{signed(b.from)}</text>
+        ))}
+        <text x={W - R} y={H - 4} textAnchor="end" fontSize={11} className="fill-muted">{c.range}</text>
+      </svg>
+      <details className="group mt-2 text-sm">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+          <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0 transition-transform group-open:rotate-90">
+            <path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
+          </svg>
+          {c.table}
+        </summary>
+        <table className="mt-2 border-collapse">
+          <thead><tr className="border-b-2 border-ink text-xs text-muted"><th className="pr-6 text-left">{c.range}</th><th className="text-right">{c.count}</th></tr></thead>
+          <tbody>{bins.map((b, i) => b.n > 0 && (
+            <tr key={b.from} className="border-b border-rule"><td className="py-1 pr-6">
+              {i === 0 && below ? `≤ ${signed(b.to)}` : i === bins.length - 1 && above ? `≥ ${signed(b.from)}` : `${signed(b.from)} … ${signed(b.to)}`}
+            </td><td className="py-1 text-right">{num(b.n)}</td></tr>
+          ))}</tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}
+
+function StatRow({ label, s }: { label: string; s: BacktestStats }) {
+  return (
+    <tr className="border-b border-rule">
+      <th scope="row" className="py-2 pr-3 text-left font-semibold">{label}</th>
+      <td className="py-2 text-right">{num(s.advice_differed)} <span className="text-xs text-muted">/ {num(s.decisions)}</span></td>
+      <td className="py-2 text-right">{s.share_differed_and_won === null ? '—' : `${Math.round(100 * s.share_differed_and_won)}%`}</td>
+      <td className="py-2 text-right font-semibold">{s.mean_gain_when_differed === null ? '—' : signed(s.mean_gain_when_differed)}</td>
+    </tr>
+  )
+}
+
+export default function Evidence() {
+  const { lang } = useUi()
+  const c = copy[lang]
+  const [d, setD] = useState<Data | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { getEvidence().then(setD).catch((e: Error) => setError(e.message)) }, [])
+
+  if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p>{c.missing}</p><p className="text-sm text-muted">{error}</p></main>
+  if (!d || !d.summary) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
+
+  const s = d.summary.overall
+  const paid = (s.mean_gain_when_differed ?? 0) > 0 && (s.share_differed_and_won ?? 0) > 0.5
+  const th = 'pb-1.5 text-xs font-bold text-muted'
+  const statHead = (first: string) => (
+    <thead><tr className="border-b-2 border-ink">
+      <th scope="col" className={`${th} text-left`}>{first}</th>
+      <th scope="col" className={`${th} text-right`}>{c.differed}</th>
+      <th scope="col" className={`${th} text-right`}>{c.winRate}</th>
+      <th scope="col" className={`${th} text-right`}>{c.avg}</th>
+    </tr></thead>
+  )
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
+      <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{c.h1}</h1>
+      <p className="mt-2 max-w-[66ch] text-muted">{c.lead}</p>
+
+      <section className="mt-5 border-t-2 border-ink pt-3">
+        <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">{paid ? c.won(s) : c.notYet(s)}</p>
+        <p className="mt-1 text-sm text-muted">
+          {Object.keys(d.summary.by_crop).map((k) => cropName(k, lang)).join(', ')} · {Object.keys(d.summary.by_district).join(', ')} · {day(d.period[0], lang, true)} – {day(d.period[1], lang, true)} · {d.load.qty_qtl} {lang === 'hi' ? 'क्विंटल' : 'quintals'}
+        </p>
+      </section>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="border-t-2 border-ink pt-2">
+          {d.all_gains_when_differed?.length ? <Histogram gains={d.all_gains_when_differed} lang={lang} /> : null}
+        </section>
+        <section className="flex flex-col gap-6">
+          {d.summary.by_era && (
+            <div className="border-t-2 border-ink pt-2">
+              <h2 className="pb-2 text-[0.95rem] font-bold">{c.byEra}</h2>
+              <table className="w-full border-collapse text-[0.95rem]">
+                {statHead(c.period)}
+                <tbody>
+                  {Object.entries(d.summary.by_era).map(([k, v]) => <StatRow key={k} label={k} s={v} />)}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="border-t-2 border-ink pt-2">
+            <h2 className="pb-2 text-[0.95rem] font-bold">{c.byAction}</h2>
+            <table className="w-full border-collapse text-[0.95rem]">
+              {statHead(c.kind)}
+              <tbody>
+                {Object.entries(d.summary.by_action).filter(([a]) => a !== 'sell_here').map(([a, v]) => (
+                  <StatRow key={a} label={c.action[a] ?? a} s={v} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t-2 border-ink pt-2">
+            <h2 className="pb-2 text-[0.95rem] font-bold">{c.byPlace}</h2>
+            <table className="w-full border-collapse text-[0.95rem]">
+              {statHead(c.place)}
+              <tbody>
+                {Object.entries(d.summary.by_crop).map(([k, v]) => <StatRow key={k} label={cropName(k, lang)} s={v} />)}
+                {Object.entries(d.summary.by_district).map(([k, v]) => <StatRow key={k} label={k} s={v} />)}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section className="mt-8 border-t-2 border-ink pt-2">
+        <h2 className="pb-2 text-[0.95rem] font-bold">{c.recent}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] border-collapse text-[0.95rem]">
+            <thead><tr className="border-b-2 border-ink">
+              {[c.date, c.kind, c.sold, c.nearest, c.gain].map((h, i) => (
+                <th key={h} scope="col" className={`${th} ${i === 4 ? 'text-right' : 'text-left'}`}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {d.decisions.slice(-15).reverse().map((r) => (
+                <tr key={`${r.date}-${r.district}-${r.crop}`} className="border-b border-rule">
+                  <td className="py-2 pr-3">{day(r.date, lang, true)} <span className="text-xs text-muted">{cropName(r.crop, lang)} · {r.district}</span></td>
+                  <td className="py-2 pr-3">{r.action === 'sell_here' ? (lang === 'hi' ? 'पास की मंडी' : 'Nearest') : c.action[r.action] ?? r.action}</td>
+                  <td className="py-2 pr-3">{mandiName(r.sold_at, 'en', {})} <span className="text-xs text-muted">{day(r.sold_on, lang)}</span></td>
+                  <td className="py-2 pr-3 text-muted">{mandiName(r.nearest, 'en', {})}</td>
+                  <td className={`py-2 text-right font-semibold ${r.gain_per_qtl < 0 ? 'text-muted' : ''}`}>{signed(r.gain_per_qtl)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        <section className="border-t-2 border-ink pt-2 text-sm">
+          <h2 className="pb-2 text-[0.95rem] font-bold">{c.method}</h2>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">
+            <li>{lang === 'hi' ? 'तुलना' : 'Baseline'}: {d.baseline}.</li>
+            <li>{d.data}.</li>
+            <li>{d.assumptions}</li>
+            <li>{lang === 'hi' ? `हर ${d.step_days} दिन पर एक फ़ैसला, ${d.load.qty_qtl} क्विंटल, ट्रैक्टर-ट्रॉली।` : `One decision every ${d.step_days} days per crop and district, ${d.load.qty_qtl} quintals by tractor-trolley.`}</li>
+          </ul>
+        </section>
+        <section className="border-t-2 border-ink pt-2 text-sm">
+          <h2 className="pb-2 text-[0.95rem] font-bold">{c.caveats}</h2>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">{d.caveats.map((x) => <li key={x}>{x}</li>)}</ul>
+        </section>
+      </div>
+
+      <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">
+        Data: CEDA Agri Market Data, Ashoka University · {lang === 'hi' ? 'तैयार' : 'Generated'} {day(d.generated_at.slice(0, 10), lang, true)}
+      </footer>
+    </main>
+  )
+}

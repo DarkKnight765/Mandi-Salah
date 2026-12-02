@@ -1,0 +1,147 @@
+"""Outlook and hold/store advice on synthetic history, plus the no-look-ahead guarantee."""
+from datetime import date, timedelta
+
+import pytest
+
+from app import db
+from app.engine import decide as decide_mod
+from app.engine import forecast, geo
+from app.language import compose
+from app.language.slots import Slots
+
+ON = date(2025, 11, 20)
+NEAR = {"lat": 26.85, "lon": 80.95}
+WAIT6 = {"min_hold_win_share": 0.6}   # the waiting mechanism under test; the frozen config (costs.yaml) never waits
+
+
+def rows(market, start, end, price_of):
+    d, out = start, []
+    while d <= end:
+        out.append({"date": d.isoformat(), "state": "Uttar Pradesh", "district": "Lucknow", "market": market,
+                    "market_id": None, "commodity": "Potato", "variety": "", "grade": "", "min_price": None,
+                    "max_price": None, "modal_price": price_of(d), "source": "ceda", "pulled_at": "t"})
+        d += timedelta(days=1)
+    return out
+
+
+def doy(d: date) -> int:
+    return d.timetuple().tm_yday
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {m["market"]: (5.0, "road") for m in mandis})
+
+    count = iter(range(100))
+
+    def build(price_of):
+        con = db.connect(tmp_path / f"f{next(count)}.db")   # a counter: object ids can be reused within a test
+        con.execute("INSERT INTO mandis (name, district, lat, lon) VALUES ('Near APMC', 'Lucknow', 26.85, 80.95)")
+        db.upsert_prices(con, rows("Near APMC", date(2021, 1, 1), date(2025, 12, 31), price_of))
+        return con
+    return build
+
+
+def test_waiting_is_advised_only_when_past_seasons_say_it_pays(make):
+    rising = make(lambda d: 1000 + 5 * doy(d))        # +70 per fortnight every year
+    f = decide_mod.decide(rising, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
+    # store cost for 14 days: rent 30 x 14/30 = 14, in/out 15, weight loss 0.23% of ~2,620 = 6 -> ~35 a quintal;
+    # gain = 70 x 0.98 commission - 29 - loss > Rs 20 in every past case
+    assert f["action"] == "store" and f["hold_wins"] == 10 and f["hold_days"] == 14
+    assert f["p10"] <= f["p50"] <= f["p90"] and f["outlook_pooled"] is False
+    text = compose.render(f, "en")["text"]
+    assert "cold storage" in text and "10 times in 10" in text and "There isn't enough" not in text
+
+    falling = make(lambda d: 3000 - 5 * doy(d))
+    f = decide_mod.decide(falling, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
+    assert f["action"] == "sell_here" and f["hold_wins"] == 0
+
+
+def test_no_look_ahead_future_prices_cannot_change_a_past_decision(make):
+    con = make(lambda d: 1000 + 5 * doy(d))
+    s = Slots(crop="potato", quantity=40, vehicle="tractor_trolley")
+    before = decide_mod.decide(con, s, today=ON, origin=NEAR)
+    # corrupt everything after the decision date, wildly
+    con.execute("UPDATE prices SET modal_price = modal_price * 7 WHERE date > ?", (ON.isoformat(),))
+    con.commit()
+    after = decide_mod.decide(con, s, today=ON, origin=NEAR)
+    assert before == after
+
+
+def test_outlook_pairs_must_finish_by_the_decision_date(make):
+    con = make(lambda d: 1000 + 5 * doy(d))
+    s = forecast._load(con, ["Potato"], ON, "Near APMC")["Near APMC"]
+    r = forecast.changes(s, ON, 14)
+    assert len(r) >= forecast.MIN_SAMPLES
+    # a spike on the decision day itself may only enter as the END of the pair that starts 14 days earlier
+    con.execute("UPDATE prices SET modal_price = 2000 WHERE date = ?", (ON.isoformat(),))
+    s2 = forecast._load(con, ["Potato"], ON, "Near APMC")["Near APMC"]
+    assert len(forecast.changes(s2, ON, 14)) == len(r)
+
+
+def test_backtest_credits_the_advice_with_the_realized_gap_over_the_nearest_mandi(tmp_path, monkeypatch):
+    from app import backtest
+    km = {"Near APMC": 2.0, "Far APMC": 30.0}
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {m["market"]: (km[m["market"]], "road")
+                                                                           for m in mandis})
+    monkeypatch.setattr(geo, "locate", lambda con, client, village=None, district=None: NEAR)
+    con = db.connect(tmp_path / "bt.db")
+    con.executemany("INSERT INTO mandis (name, district, lat, lon) VALUES (?, 'Lucknow', ?, ?)",
+                    [("Near APMC", 26.85, 80.95), ("Far APMC", 26.93, 81.20)])
+    db.upsert_prices(con, rows("Near APMC", date(2021, 1, 1), date(2025, 12, 31), lambda d: 1250))
+    db.upsert_prices(con, rows("Far APMC", date(2021, 1, 1), date(2025, 12, 31), lambda d: 1400))
+    out = backtest.run(con, None, crops=["potato"], districts=["Lucknow"], start=date(2025, 1, 6),
+                       end=date(2025, 1, 27), log=lambda *_: None)
+    # flat prices: never worth waiting; Far nets Rs 1,319.5 vs Near Rs 1,193.5 a quintal (worked in test_decide)
+    assert len(out) == 4 and {r["action"] for r in out} == {"move"}
+    assert {r["gain_per_qtl"] for r in out} == {126.0}
+    s = backtest.summarize(out)["overall"]
+    assert s["mean_gain_per_qtl"] == 126.0 and s["share_differed_and_won"] == 1.0 and s["mean_gain_per_load"] == 5040
+
+
+def test_calendar_cells_follow_the_outlook_and_mark_the_sell_window(make):
+    con = make(lambda d: 1000 + 5 * doy(d))
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides=WAIT6)
+    cal = f["calendar"]
+    assert len(cal["days"]) == 14 and cal["days"][0]["date"] == "2025-11-21"
+    assert all(d["p10"] <= d["p50"] <= d["p90"] for d in cal["days"])
+    assert cal["days"][-1]["p50"] > cal["days"][0]["p50"]                  # the rising season shows on the grid
+    assert cal["sell_window"] == ["2025-12-04"]                            # store: sell on day 14
+    assert [r["date"] for r in cal["recent"]][-1] == "2025-11-20" and len(cal["recent"]) == 8
+
+    flat = make(lambda d: 1250)
+    f = decide_mod.decide(flat, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR)
+    # 20 Nov 2025 is a Thursday: sell this week means Thursday to Sunday
+    assert f["action"] == "sell_here" and f["calendar"]["sell_window"] == [
+        "2025-11-20", "2025-11-21", "2025-11-22", "2025-11-23"]
+
+
+def test_backtest_decision_cannot_see_the_sale_day_price(tmp_path, monkeypatch):
+    from app import backtest
+    km = {"Near APMC": 2.0, "Far APMC": 30.0}
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {m["market"]: (km[m["market"]], "road")
+                                                                           for m in mandis})
+    monkeypatch.setattr(geo, "locate", lambda con, client, village=None, district=None: NEAR)
+    con = db.connect(tmp_path / "leak.db")
+    con.executemany("INSERT INTO mandis (name, district, lat, lon) VALUES (?, 'Lucknow', ?, ?)",
+                    [("Near APMC", 26.85, 80.95), ("Far APMC", 26.93, 81.20)])
+    sale_day = date(2025, 1, 6)
+    db.upsert_prices(con, rows("Near APMC", date(2021, 1, 1), date(2025, 12, 31), lambda d: 1250))
+    db.upsert_prices(con, rows("Far APMC", date(2021, 1, 1), date(2025, 12, 31),
+                               lambda d: 3000 if d == sale_day else 1250))    # a spike only on the sale day
+    out = backtest.run(con, None, crops=["potato"], districts=["Lucknow"], start=sale_day, end=sale_day,
+                       log=lambda *_: None)
+    # deciding with the day before's prices, the spike is invisible: sell at the nearest, no gain booked
+    assert [(r["action"], r["gain_per_qtl"]) for r in out] == [("sell_here", 0.0)]
+
+
+def test_frozen_rule_never_advises_waiting_but_still_shows_the_odds(make):
+    con = make(lambda d: 1000 + 5 * doy(d))    # a season where waiting would have paid every time
+    s = Slots(crop="potato", quantity=40, vehicle="tractor_trolley")
+    frozen = decide_mod.decide(con, s, today=ON, origin=NEAR)
+    assert frozen["action"] == "sell_here" and frozen["hold_wins"] == 10 and frozen["calendar"]  # odds shown, not acted on
+    assert decide_mod.decide(con, s, today=ON, origin=NEAR, rule_overrides=WAIT6)["action"] == "store"
+    assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "sell_here"   # overrides never leak into the file's rule
