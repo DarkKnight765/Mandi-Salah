@@ -159,11 +159,21 @@ C:\Users\harsh\.venvs\mandi-salah\Scripts\activate
 cd backend
 python -m app.collectors.run master      # Agmarknet master data: UP mandis (no key)
 python -m app.collectors.run datagov     # today's UP prices (needs DATAGOV_API_KEY)
-python -m app.collectors.run ceda --from 2019-01-01   # history (needs CEDA_API_KEY)
+python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # history; 40 calls/hour, resumable
+python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
+python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
+python -m uvicorn app.main:app --port 8000
 python -m pytest -q
+cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
 ```
+- `frontend/node_modules` is a junction to `C:\Users\harsh\.node_modules\mandi-salah-frontend`, so OneDrive doesn't
+  sync it.
+- Deploy:
+  - `render.yaml`: the API on Render's free plan, Singapore region.
+  - `frontend/vercel.json`: rewrites `/api` to Render. Change the host there if Render gives the service a different
+    URL.
 
-## Status (26 Nov 2026)
+## Status (updated 2 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -193,7 +203,31 @@ python -m pytest -q
   - Devanagari names exist for the ~53 mandis within 130 km of Lucknow (team to check). Other mandis use English names
     until Bhashini transliteration is wired in.
   - 62 tests.
+- [x] (2 Dec) The CEDA key works.
+  - Responses come wrapped in an `output` object.
+  - Mandi names lack "APMC"; they are mapped to the Agmarknet names.
+  - The quota is **40 requests an hour**. The collector batches districts, caches raw responses under data/raw/ceda
+    (so a rerun costs no quota), paces itself and waits out 429s.
+- [x] Outlook (`engine/forecast.py`): empirical P10/P50/P90 of same-season price moves, day by day for the calendar.
+  - Hold/store is advised when waiting won in at least `min_hold_win_share` of past cases.
+  - A no-look-ahead test is included.
+- [x] Backtest (`app/backtest.py`) runs the real `decide()` week by week. It decides with prices up to t-1 and values
+      the sale at t.
+  - Two bugs were caught and fixed:
+    1. Deciding on the sale day's own prices inflated the gains.
+    2. A fallback sent farmers to mandis 330 km away.
+  - **Honest result on partial history (3 nearby mandis): the advice does not yet beat the nearest mandi.** When it
+    differed, the mean was about -Rs 1/qtl, and the store rule won only 25%.
+  - To do: calibrate `min_hold_win_share` on 2020-21, then report 2022-25 untouched.
+- [x] Frontend (Vite + React 19 + Tailwind 4, Panchang world), checked in Playwright at 390 and 1440 px.
+  - `/`: ask.
+  - `/answer/:id`: verdict, dialect switch, 14-day panchang calendar, odds strip, take-home table.
+  - `/dashboard`: paddy sold below MSP while buying is open, prices out of line with nearby mandis, reporting
+    coverage.
+  - `/evidence`: backtest histogram, tables, caveats.
+  - WCAG AA contrast checked. 72 tests.
 - [ ] Next steps:
-  - frontend (Vite) in the Panchang world: answer page + dashboard + evidence
-  - CEDA backfill (needs the key), then forecast + backtest (hold/store advice waits on this)
-  - channels: WhatsApp, IVR, SMS; Render + Vercel deploy
+  - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
+  - DESIGN.md and the Impeccable finish review.
+  - Channels: WhatsApp, IVR, SMS (need keys).
+  - Deploy to Render + Vercel (needs accounts).

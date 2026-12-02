@@ -124,8 +124,11 @@ def render(facts: dict, lang: str, voice: bool = False, rephrase=None, dialect_f
         candidate = rephrase(raw, lang)
         if candidate and rephrase_is_safe(raw, candidate):
             raw, used_llm = candidate, True
-    text = fill(raw, values_for(facts, lang), lang, voice)
+    vals = values_for(facts, lang)
+    text = fill(raw, vals, lang, voice)
     if dialect_fallback and lang == "hi":
         text = templates()["hi"]["dialect_fallback"] + " " + text
-    return {"lang": lang, "text": text, "parts": keys, "rephrased_by_llm": used_llm,
+    # each template part on its own (the page leads with the action sentence); a rephrase merges them, so none then
+    part_texts = [] if used_llm else [fill(tset[k], vals, lang, voice) for k in keys]
+    return {"lang": lang, "text": text, "parts": keys, "part_texts": part_texts, "rephrased_by_llm": used_llm,
             "wording_reviewed": bool(tset.get("reviewed"))}

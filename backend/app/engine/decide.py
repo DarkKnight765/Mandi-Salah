@@ -2,12 +2,13 @@
 
 Steps: locate the farmer -> each nearby mandi's latest price -> road km -> net take-home for the load -> rank.
 "Move" only when the best mandi beats the nearest by at least the configured gain; otherwise sell at the nearest.
-Hold/store advice needs the forecast (not built yet), so outlook is reported as unavailable until then.
+Then: would waiting HORIZON days beat selling now? (forecast.py, from past price moves at this mandi and season.)
 """
+import math
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
-from . import geo, lookup, msp, rules, takehome, units
+from . import forecast, geo, lookup, msp, rules, takehome, units
 
 IST = timezone(timedelta(hours=5, minutes=30))
 RADIUS_KM = 100        # straight line; farther mandis are rarely worth the trip
@@ -19,8 +20,9 @@ def today_ist() -> date:
     return datetime.now(IST).date()
 
 
-def decide(con, slots, *, today: date, origin: dict | None = None, client=None) -> dict:
-    """slots must have crop and quantity. origin: {lat, lon, label, how}, else located from village/district."""
+def decide(con, slots, *, today: date, origin: dict | None = None, client=None, rule_overrides: dict | None = None) -> dict:
+    """slots must have crop and quantity. origin: {lat, lon, label, how}, else located from village/district.
+    rule_overrides: trial values for the `decision` rules, used only by the backtest's calibration."""
     if slots.intent == "msp":
         return {"crop": slots.crop, "action": "msp_only", "today": today.isoformat(),
                 "msp": msp.msp_status(slots.crop, today, slots.variety, slots.district)}
@@ -36,7 +38,8 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None) 
     for p in prices:
         p["straight_km"] = geo.haversine_km(origin["lat"], origin["lon"], p["lat"], p["lon"])
     prices.sort(key=lambda p: p["straight_km"])
-    cands = [p for p in prices if p["straight_km"] <= RADIUS_KM][:MAX_CANDIDATES] or prices[:3]
+    # nothing within reach is "no recent price near you", never a far-off mandi the farmer would not drive to
+    cands = [p for p in prices if p["straight_km"] <= RADIUS_KM][:MAX_CANDIDATES]
     district = district or (cands[0]["district"] if cands else None)
     msp_info = msp.msp_status(slots.crop, today, slots.variety, district)
     if not cands:
@@ -59,13 +62,30 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None) 
     ranked = takehome.rank(options)
     best, nearest = ranked[0], min(options, key=lambda o: o["road_km"])
     gain_q = best["net_per_qtl"] - nearest["net_per_qtl"]
-    min_gain = rules.load("costs")["decision"]["min_move_gain_rs_per_qtl"]
+    rule = {**rules.load("costs")["decision"], **(rule_overrides or {})}
+    min_gain = rule["min_move_gain_rs_per_qtl"]
     move = best is not nearest and gain_q >= min_gain
     sell_at = best if move else nearest
+    action = "move" if move else "sell_here"
+
+    # wait or sell now? judged at the mandi we'd sell at, from how its price moved at this time of year before
+    outlook = {}
+    out = forecast.outlook(con, slots.crop, slots.variety, sell_at["market"], today)
+    if out:
+        econ = forecast.hold_economics(out, sell_at["modal_price"], slots.crop)
+        outlook = {"hold_days": out["horizon"], "p10": round(econ["p10"]), "p50": round(econ["p50"]),
+                   "p90": round(econ["p90"]), "hold_cost": round(econ["hold_cost"]),
+                   "hold_wins": round(10 * econ["p_win"]), "hold_loses_pct": round(100 * (1 - econ["p_win"])),
+                   "hold_median_gain": round(econ["median_gain"]), "outlook_samples": out["n"],
+                   "outlook_pooled": out["pooled"]}
+        if econ["p_win"] >= rule["min_hold_win_share"] and econ["median_gain"] >= min_gain:
+            action = econ["mode"]
+        outlook["calendar"] = calendar(con, slots, sell_at, today, action, out["horizon"])
 
     return {
         **base,
-        "action": "move" if move else "sell_here",
+        **outlook,
+        "action": action,
         "best_mandi": sell_at["market"],
         "compare_mandi": nearest["market"],
         "gain_per_qtl": round(gain_q) if move else 0,
@@ -78,4 +98,32 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None) 
         "distance_estimated": any(o["distance_how"] == "estimate" for o in options),
         "price_check": sell_at["unusual_price"],   # the recommended mandi's price looks out of line: verify first
         "options": ranked,
+    }
+
+
+def calendar(con, slots, sell_at: dict, today: date, action: str, horizon: int) -> dict | None:
+    """Cells for the outlook calendar: actual prices for the past week, likely prices for the next `horizon` days
+    (P10/P50/P90 applied to the latest price), and the days to sell on."""
+    steps = forecast.path(con, slots.crop, slots.variety, sell_at["market"], today, horizon)
+    if not steps:
+        return None
+    anchor = sell_at["modal_price"]
+    names = lookup.commodity_names(slots.crop, slots.variety)
+    past = con.execute(f"SELECT date, modal_price FROM prices WHERE market = ? AND commodity IN "
+                       f"({','.join('?' * len(names))}) AND date BETWEEN ? AND ? AND modal_price > 0",
+                       [sell_at["market"], *names, (today - timedelta(days=7)).isoformat(), today.isoformat()])
+    recent: dict[str, list[float]] = {}
+    for r in past:
+        recent.setdefault(r["date"], []).append(r["modal_price"])
+    if action in ("hold", "store"):
+        window = [today + timedelta(days=horizon)]
+    else:  # sell this week: today through the coming Sunday
+        window = [today + timedelta(days=i) for i in range(0, 7 - today.weekday())]
+    return {
+        "market": sell_at["market"], "anchor_price": anchor, "anchor_date": sell_at["date"],
+        "recent": [{"date": d, "price": round(median(v))} for d, v in sorted(recent.items())],
+        "days": [{"date": (today + timedelta(days=s["h"])).isoformat(), "p10": round(anchor * math.exp(s["q10"])),
+                  "p50": round(anchor * math.exp(s["q50"])), "p90": round(anchor * math.exp(s["q90"])),
+                  "samples": s["n"]} for s in steps],
+        "sell_window": [d.isoformat() for d in window],
     }

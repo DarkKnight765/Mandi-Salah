@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "@fontsource/rozha-one/400.css";
+@import "@fontsource/hind/400.css";
+@import "@fontsource/hind/500.css";
+@import "@fontsource/hind/600.css";
+@import "@fontsource/hind/700.css";
+
+/* Panchang Calendar world: two-colour almanac print (see .impeccable/surfaces/frontend-src-pages-answer-tsx.md) */
+@theme {
+  --color-paper: #fbfaf6;      /* newsprint ground */
+  --color-paper-dim: #f1ede3;  /* days already gone */
+  --color-ink: #161412;        /* almanac black */
+  --color-panchang: #c1121f;   /* sell window, Sundays, masthead */
+  --color-panchang-deep: #a30f1a; /* pressed / hover state of red actions (white on it 7.95:1) */
+  --color-marigold: #f2a900;   /* odds and caution only */
+  --color-marigold-wash: #fbf1d6;
+  --color-rule: #d9d4c7;       /* hairlines */
+  --color-muted: #625c51;      /* secondary text, >= 4.5:1 on paper and on paper-dim */
+  --color-assumed: #7d5100;    /* the "assumed" tag */
+  --font-display: "Rozha One", "Noto Serif Devanagari", serif;
+  --font-sans: "Hind", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-ink) var(--color-paper);
+  }
+  body { min-height: 100dvh; }
+  ::selection { background: var(--color-marigold); color: var(--color-ink); }
+  input, textarea, select { caret-color: var(--color-panchang); }
+  :focus-visible { outline: 2.5px solid var(--color-ink); outline-offset: 2px; }
+  a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+}

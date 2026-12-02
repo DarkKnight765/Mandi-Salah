@@ -45,6 +45,8 @@ cold_storage:
 # when is a farther mandi worth the trip?
 decision:
   min_move_gain_rs_per_qtl: 20  # below this extra take-home, advise the nearest mandi (less hassle, less risk)
+  min_hold_win_share: 0.6       # advise waiting only if waiting beat selling now in at least 6 of 10 past cases
+                                # (and the typical gain also clears min_move_gain_rs_per_qtl)
   assumption: true
   source: "placeholder judgement; tune with farmer feedback from field testing"
 

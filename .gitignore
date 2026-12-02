@@ -12,6 +12,7 @@ __pycache__/
 backend/data/raw/
 backend/data/*.db
 backend/data/*.db-*
+!backend/data/snapshot.db
 
 # node
 node_modules/
@@ -20,3 +21,6 @@ frontend/dist/
 # os / editors
 .DS_Store
 Thumbs.db
+
+# browser test screenshots
+.playwright-mcp/

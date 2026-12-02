@@ -4,11 +4,12 @@ Run: uvicorn app.main:app --reload   (from backend/)
 """
 import json
 import uuid
+from datetime import date
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ValidationError
 
-from . import db
+from . import dashboard, db
 from .collectors.http import make_client
 from .config import settings
 from .engine.decide import decide, today_ist
@@ -61,13 +62,46 @@ def ask(body: AskIn):
                  json.dumps(record, ensure_ascii=False),
                  settings.claude_model if slots.parser == "claude" else "rules"))
     con.commit()
-    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record}
+    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(facts)}
 
 
 @app.get("/api/answer/{advice_id}")
-def get_answer(advice_id: str):
+def get_answer(advice_id: str, lang: str | None = None):
+    """lang re-renders the saved answer in another language from the same facts (the dialect switch)."""
     row = db.connect().execute("SELECT * FROM advice_log WHERE id = ?", (advice_id,)).fetchone()
     if not row:
         raise HTTPException(404, "no such answer")
+    rec = json.loads(row["recommendation_json"])
+    if lang and lang in compose.LANGS and lang != rec["answer"]["lang"]:
+        facts = dict(rec["facts"])
+        if facts.get("price_date"):
+            facts["price_date"] = date.fromisoformat(facts["price_date"])
+        rec["answer"] = compose.render(facts, lang)
     return {"id": row["id"], "ts": row["ts"], "channel": row["channel"], "query": row["farmer_query"],
-            "slots": json.loads(row["slots_json"]), **json.loads(row["recommendation_json"])}
+            "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec["facts"])}
+
+
+def names_hi(facts: dict) -> dict[str, str]:
+    """Devanagari names for every mandi on the page, for the Hindi interface."""
+    markets = {o["market"] for o in facts.get("options") or []} | {facts.get("best_mandi"), facts.get("compare_mandi")}
+    return {m: compose.mandi_name(m, "hi") for m in markets if m}
+
+
+@app.get("/api/evidence")
+def evidence():
+    path = settings.data_dir / "evidence.json"
+    if not path.exists():
+        raise HTTPException(404, "backtest not run yet: python -m app.backtest")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    rows = sorted(report.get("decisions", []), key=lambda r: r["date"])
+    # the histogram needs every gain where the advice differed; the table only a recent sample
+    report["all_gains_when_differed"] = [r["gain_per_qtl"] for r in rows if r["action"] != "sell_here"]
+    report["decisions"] = rows[-40:]
+    return report
+
+
+@app.get("/api/dashboard")
+def dashboard_view(days: int = 7):
+    d = dashboard.build(db.connect(), today_ist(), max(1, min(days, 31)))
+    d["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in d["below_msp"] + d["unusual"]}
+    return d

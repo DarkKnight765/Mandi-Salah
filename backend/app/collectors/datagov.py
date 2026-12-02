@@ -68,7 +68,7 @@ def normalize(rec: dict, pulled_at: str) -> dict | None:
 
 
 def fetch(client: httpx.Client, api_key: str, *, state: str = "Uttar Pradesh", page_size: int = 1000,
-          raw_dir: Path | None = None, sleep=None, pause: float = 2.0, save=None) -> list[dict]:
+          raw_dir: Path | None = None, sleep=None, pause: float = 3.0, save=None) -> list[dict]:
     """Return all of today's records for `state`, deduplicated on the price primary key.
 
     save: optional callable(rows) run after every page, so pages already fetched survive a later failure
@@ -86,7 +86,8 @@ def fetch(client: httpx.Client, api_key: str, *, state: str = "Uttar Pradesh", p
             wait(pause)
         params = {"api-key": api_key, "format": "json", "offset": offset, "limit": page_size,
                   "filters[state.keyword]": state}
-        resp = request_with_retry(client, "GET", URL, params=params, timeout=60, **retry_kw)
+        # unattended daily run: be patient with the rate limit (about 2 min of backoff) before giving up
+        resp = request_with_retry(client, "GET", URL, params=params, timeout=60, max_retries=6, **retry_kw)
         resp.raise_for_status()
         data = resp.json()
         records = data.get("records") or []

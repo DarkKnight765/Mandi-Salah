@@ -123,6 +123,8 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
     assert r["facts"]["best_mandi"] == "Far APMC" and "स्रोत" in r["answer"]["text"]
     saved = api.get(f"/api/answer/{r['id']}").json()
     assert saved["facts"]["gain_total"] == r["facts"]["gain_total"]
+    bh = api.get(f"/api/answer/{r['id']}?lang=bhojpuri").json()["answer"]          # the dialect switch
+    assert bh["lang"] == "bhojpuri" and "बेचीं" in bh["text"] and "30 नवंबर 2026" in bh["text"]
 
     need = api.post("/api/ask", json={"text": "aloo bechu ya ruku?"}).json()
     assert need["status"] == "need_more" and set(need["missing"]) == {"quantity", "location"}
@@ -157,3 +159,9 @@ def test_a_price_far_out_of_line_with_neighbours_is_flagged_not_dropped(con, roa
     flags = {o["market"]: o["unusual_price"] for o in f["options"]}
     assert flags == {"Odd APMC": True, "Far APMC": False, "Near APMC": False}
     assert f["best_mandi"] == "Odd APMC" and f["price_check"] is True    # still shown, but marked to verify
+
+
+def test_only_far_away_mandis_means_no_price_not_a_long_haul(con, roads):
+    con.execute("DELETE FROM prices WHERE market != 'Agra APMC'")    # only Agra (~290 km) has a price
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40), today=TODAY, origin=NEAR)
+    assert f["action"] == "no_price" and "options" not in f

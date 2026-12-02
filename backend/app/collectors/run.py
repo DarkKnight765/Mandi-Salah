@@ -47,12 +47,14 @@ def cmd_datagov(con) -> int:
     return n
 
 
-def cmd_ceda(con, start: date, end: date, crops, districts) -> int:
-    client = ceda.CedaClient(settings.ceda_api_key)
+def cmd_ceda(con, start: date, end: date, crops, districts, quantities: bool) -> int:
+    # raw responses double as the resume point: a rerun reuses them instead of spending the 40-an-hour quota
+    client = ceda.CedaClient(settings.ceda_api_key, raw_dir=settings.data_dir / "raw" / "ceda")
     # store CEDA history under Agmarknet's mandi names, so it joins to coordinates and to data.gov.in rows
     names = {ceda.market_key(r["name"]): r["name"] for r in con.execute("SELECT name FROM mandis")}
     total = 0
-    for kind, rows in ceda.backfill(client, start, end, crops, districts):
+    kinds = ("quantities",) if quantities else ("prices",)
+    for kind, rows in ceda.backfill(client, start, end, crops, districts, kinds=kinds):
         for r in rows:
             r["market"] = names.get(ceda.market_key(r["market"]), r["market"])
         if kind == "prices":
@@ -74,9 +76,11 @@ def main(argv=None) -> int:
     sub.add_parser("datagov")
     c = sub.add_parser("ceda")
     c.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2019, 1, 1))
-    c.add_argument("--to", dest="end", type=date.fromisoformat, default=date.today())
+    # CEDA's data ended 30 Oct 2025 (checked 2 Dec 2026); pass --to if it starts updating again
+    c.add_argument("--to", dest="end", type=date.fromisoformat, default=date(2025, 12, 31))
     c.add_argument("--crops", nargs="*", choices=list(ceda.COMMODITIES))
     c.add_argument("--districts", nargs="*")
+    c.add_argument("--quantities", action="store_true", help="fetch arrivals instead of prices")
     args = p.parse_args(argv)
 
     con = db.connect()
@@ -89,7 +93,7 @@ def main(argv=None) -> int:
         elif args.cmd == "datagov":
             n = cmd_datagov(con)
         else:
-            n = cmd_ceda(con, args.start, args.end, args.crops, args.districts)
+            n = cmd_ceda(con, args.start, args.end, args.crops, args.districts, args.quantities)
     except Exception as e:  # recorded in fetch_log so a failed scheduled run is visible later
         msg = redact(f"{type(e).__name__}: {e}")
         db.log_fetch(con, args.cmd, started, 0, "error", msg[:500])

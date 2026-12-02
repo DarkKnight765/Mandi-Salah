@@ -1,0 +1,79 @@
+// Interface strings (English first, Hindi toggle). The farmer's answer itself comes from the backend templates.
+import { createContext, useContext } from 'react'
+
+export type UiLang = 'en' | 'hi'
+
+const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
+const CROPS: Record<string, [string, string]> = {
+  potato: ['Potato', 'आलू'], paddy: ['Paddy', 'धान'], wheat: ['Wheat', 'गेहूं'], mustard: ['Mustard', 'सरसों'],
+  onion: ['Onion', 'प्याज'],
+}
+const VEHICLES: Record<string, [string, string]> = {
+  tractor_trolley: ['tractor-trolley', 'ट्रैक्टर-ट्रॉली'], pickup: ['pickup', 'पिकअप'], truck: ['truck', 'ट्रक'],
+}
+
+export const T = {
+  en: {
+    youAsked: 'You asked', realData: 'real prices',
+    inYourLanguage: 'The answer in your language', fullAnswer: 'Full answer, as sent on WhatsApp',
+    reviewPending: 'Awadhi and Bhojpuri wording is awaiting review by a native speaker.',
+    weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    nextDays: (n: number, m: string) => `Next ${n} days at ${m}`,
+    likely: 'likely price, ₹ a quintal',
+    sellWindow: 'sell window', today: 'today', actual: 'actual price', range: 'range on day',
+    noOutlook: 'Not enough price history here for an outlook yet, so this advice uses current prices only.',
+    mandi: 'Mandi', price: 'Price', takeHome: 'Take-home', perQtl: 'a quintal', km: 'km', est: 'estimated',
+    checkPrice: 'check this price', assumed: 'assumed', checkPriceNote:
+      'This mandi’s price is far out of line with its neighbours. It may be a data-entry slip: confirm it before you travel.',
+    source: 'Price', costs: 'Transport and mandi charges', history: 'Outlook history',
+    msp: 'MSP', noMsp: (c: string) => `${c} has no MSP.`,
+    askAgain: 'Ask another question', loading: 'Working it out…', notFound: 'We could not find this answer.',
+  },
+  hi: {
+    youAsked: 'आपका सवाल', realData: 'असल भाव',
+    inYourLanguage: 'आपकी बोली में जवाब', fullAnswer: 'पूरा जवाब, जैसा WhatsApp पर भेजा',
+    reviewPending: 'अवधी और भोजपुरी के शब्दों की जाँच अभी बाकी है।',
+    weekdays: ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि'],
+    nextDays: (n: number, m: string) => `${m} में अगले ${n} दिन`,
+    likely: 'संभावित भाव, ₹ प्रति क्विंटल',
+    sellWindow: 'बेचने के दिन', today: 'आज', actual: 'असल भाव', range: 'दायरा, दिन',
+    noOutlook: 'यहाँ अनुमान के लिए अभी पर्याप्त पुराने भाव नहीं हैं, इसलिए सलाह आज के भाव पर है।',
+    mandi: 'मंडी', price: 'भाव', takeHome: 'हाथ में', perQtl: 'प्रति क्विंटल', km: 'किमी', est: 'अनुमानित',
+    checkPrice: 'भाव जाँचें', assumed: 'अनुमानित', checkPriceNote:
+      'इस मंडी का भाव आस-पास की मंडियों से बहुत अलग है। यह लिखने की गलती हो सकती है: जाने से पहले पक्का कर लें।',
+    source: 'भाव', costs: 'भाड़ा और मंडी ख़र्च', history: 'पुराने भाव',
+    msp: 'MSP', noMsp: (c: string) => `${c} पर MSP नहीं है।`,
+    askAgain: 'नया सवाल पूछें', loading: 'हिसाब लग रहा है…', notFound: 'यह जवाब नहीं मिला।',
+  },
+} as const
+
+export type Strings = (typeof T)['en'] | (typeof T)['hi']
+
+export const UiLangContext = createContext<{ lang: UiLang; setLang: (l: UiLang) => void }>({
+  lang: 'en', setLang: () => {},
+})
+export const useUi = () => {
+  const { lang, setLang } = useContext(UiLangContext)
+  return { lang, setLang, t: T[lang] as Strings }
+}
+
+const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
+export const rupees = (n: number) => `₹${inr.format(Math.round(n))}`
+export const num = (n: number) => inr.format(Math.round(n))
+
+export function day(iso: string, lang: UiLang, withYear = false) {
+  const [y, m, d] = iso.split('-').map(Number)
+  if (lang === 'hi') return `${d} ${MONTHS_HI[m - 1]}${withYear ? ` ${y}` : ''}`
+  const mon = new Date(Date.UTC(y, m - 1, d)).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })
+  return `${d} ${mon}${withYear ? ` ${y}` : ''}`
+}
+
+export const cropName = (crop: string, lang: UiLang) => (CROPS[crop] ?? [crop, crop])[lang === 'hi' ? 1 : 0]
+export const vehicleName = (v: string, lang: UiLang) => (VEHICLES[v] ?? [v, v])[lang === 'hi' ? 1 : 0]
+export const mandiName = (m: string, lang: UiLang, namesHi: Record<string, string>) =>
+  lang === 'hi' && namesHi[m] ? namesHi[m] : m.replace(/\s*APMC$/, '')
+
+export function monthName(month: number, lang: UiLang, short = false) {
+  if (lang === 'hi') return MONTHS_HI[month - 1]
+  return new Date(Date.UTC(2026, month - 1, 1)).toLocaleString('en-GB', { month: short ? 'short' : 'long', timeZone: 'UTC' })
+}
