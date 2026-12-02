@@ -4,15 +4,17 @@ Run: uvicorn app.main:app --reload   (from backend/)
 """
 import json
 import uuid
-from datetime import date
+from datetime import date, timedelta
+from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ValidationError
 
 from . import dashboard, db
 from .collectors.http import make_client
 from .config import settings
-from .engine.decide import decide, today_ist
+from .engine import lookup, rules
+from .engine.decide import decide, outlook_at, today_ist
 from .language import compose, llm, parse
 from .language.slots import Slots
 
@@ -87,6 +89,46 @@ def names_hi(facts: dict) -> dict[str, str]:
     return {m: compose.mandi_name(m, "hi") for m in markets if m}
 
 
+@app.get("/api/mandi/{market}")
+def mandi_view(market: str, crop: Literal["paddy", "wheat", "mustard", "potato", "onion"] = "paddy",
+               qty: float = Query(40, gt=0, le=5000)):
+    """One mandi, opened from the officials' map: its prices this fortnight, this week's flags, and the plan for a
+    farmer's load sold here (take-home, outlook) against what nearby mandis would pay after transport."""
+    con = db.connect()
+    m = con.execute("SELECT name, district, lat, lon FROM mandis WHERE name = ?", (market,)).fetchone()
+    if not m or m["lat"] is None:
+        raise HTTPException(404, "no such mandi")
+    today = today_ist()
+    names = [n for k, ns in lookup.COMMODITY_NAMES.items() if k.split(":")[0] == crop for n in ns]
+    prices = [dict(r) for r in con.execute(
+        f"SELECT date, variety, grade, min_price, max_price, modal_price FROM prices WHERE market = ? AND commodity IN "
+        f"({','.join('?' * len(names))}) AND date >= ? AND modal_price > 0 ORDER BY date DESC, variety, grade",
+        [market, *names, (today - timedelta(days=13)).isoformat()])]
+    week = dashboard.build(con, today, 7, crop)
+    flags = {k: [x for x in week[k] if x["market"] == market] for k in ("below_msp", "low", "unusual")}
+
+    slots = Slots(crop=crop, quantity=qty, unit="qtl", district=m["district"])
+    origin = {"lat": m["lat"], "lon": m["lon"], "label": market, "how": "mandi"}
+    # no live OSRM call here (it can take 20 s and more): road km comes from the cache that `collectors.run roads`
+    # fills, else the flagged straight-line estimate
+    advice = decide(con, slots, today=today, origin=origin, client=None, baseline=market)
+    here = next((o for o in advice.get("options") or [] if o["market"] == market), None)
+    plan = advice
+    if here and advice["best_mandi"] != market:
+        # another mandi pays more; the plan for selling here still needs the outlook at this mandi
+        action, outlook = outlook_at(con, slots, here, today, rules.load("costs")["decision"])
+        plan = {"today": advice["today"], "action": action, "best_mandi": market, **outlook}
+    record = json.loads(json.dumps({"facts": advice}, default=str, ensure_ascii=False))
+    con.execute("INSERT INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex[:12], db.now_utc(), "mandi_page", None, slots.model_dump_json(),
+                 json.dumps(record, ensure_ascii=False), "rules"))
+    con.commit()
+    shown = {market} | {o["market"] for o in advice.get("options") or []}
+    return {"mandi": dict(m), "crop": crop, "qty_qtl": qty, "today": today.isoformat(), "prices": prices,
+            "flags": flags, "here": here, "advice": advice, "plan": plan if here else None,
+            "msp": advice.get("msp"), "names_hi": {x: compose.mandi_name(x, "hi") for x in shown}}
+
+
 @app.get("/api/evidence")
 def evidence():
     path = settings.data_dir / "evidence.json"
@@ -101,7 +143,10 @@ def evidence():
 
 
 @app.get("/api/dashboard")
-def dashboard_view(days: int = 7):
-    d = dashboard.build(db.connect(), today_ist(), max(1, min(days, 31)))
-    d["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in d["below_msp"] + d["unusual"]}
+def dashboard_view(days: int = 7, crop: Literal["paddy", "wheat", "mustard", "potato", "onion"] = "paddy"):
+    con = db.connect()
+    d = dashboard.build(con, today_ist(), max(1, min(days, 31)), crop)
+    d["arrivals"] = dashboard.arrivals(con, today_ist())
+    hot = [h for a in d["arrivals"].values() for h in a["hot_mandis"]]
+    d["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in d["below_msp"] + d["low"] + d["unusual"] + d["map"] + hot}
     return d

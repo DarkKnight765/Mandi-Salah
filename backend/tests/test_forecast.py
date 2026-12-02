@@ -145,3 +145,11 @@ def test_frozen_rule_never_advises_waiting_but_still_shows_the_odds(make):
     assert frozen["action"] == "sell_here" and frozen["hold_wins"] == 10 and frozen["calendar"]  # odds shown, not acted on
     assert decide_mod.decide(con, s, today=ON, origin=NEAR, rule_overrides=WAIT6)["action"] == "store"
     assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "sell_here"   # overrides never leak into the file's rule
+
+
+def test_a_longer_hold_horizon_is_judged_but_the_calendar_still_shows_fourteen_days(make):
+    con = make(lambda d: 1000 + 5 * doy(d))
+    f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=ON, origin=NEAR,
+                          rule_overrides={"min_hold_win_share": 0.6, "hold_horizon_days": 30})
+    assert f["action"] == "store" and f["hold_days"] == 30 and f["sell_on"] == "2025-12-20"
+    assert len(f["calendar"]["days"]) == 14 and f["calendar"]["sell_window"] == []   # the sale day is past the grid

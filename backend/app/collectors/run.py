@@ -3,6 +3,7 @@
     python -m app.collectors.run master                 # UP mandi list from Agmarknet (no key)
     python -m app.collectors.run datagov                # today's UP prices (DATAGOV_API_KEY)
     python -m app.collectors.run ceda --from 2019-01-01 # history for the demo districts (CEDA_API_KEY)
+    python -m app.collectors.run roads                  # road km between neighbouring mandis (public OSRM), cached
 """
 import argparse
 import sys
@@ -107,12 +108,36 @@ def cmd_ceda(con, start: date, end: date, crops, districts, quantities: bool) ->
     return total
 
 
+def cmd_roads(con) -> int:
+    """Road km from every mandi to its nearest neighbours within the advice radius, cached in road_km, so the mandi
+    page answers at once instead of waiting on the public OSRM server. Resumable: cached pairs are skipped."""
+    from ..engine import geo
+    from ..engine.decide import RADIUS_KM
+    mandis = [dict(r) for r in con.execute("SELECT name AS market, lat, lon FROM mandis WHERE lat IS NOT NULL")]
+    done = 0
+    with make_client(30) as client:
+        for i, o in enumerate(mandis, 1):
+            near = sorted((geo.haversine_km(o["lat"], o["lon"], m["lat"], m["lon"]), m["market"], m) for m in mandis)
+            near = [m for d, _, m in near if d <= RADIUS_KM][:90]      # itself first (0 km); OSRM's demo caps tables
+            key = f"{o['lat']:.3f},{o['lon']:.3f}"
+            cached = {r[0] for r in con.execute("SELECT market FROM road_km WHERE origin = ?", (key,))}
+            if all(m["market"] in cached for m in near):
+                continue
+            geo.road_km(con, client, o, near)
+            done += 1
+            if i % 25 == 0:
+                print(f"roads: {i}/{len(mandis)} mandis", flush=True)
+            time.sleep(1)                                              # be polite to the public server
+    return done
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.collectors.run")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("master")
     sub.add_parser("geocode")
     sub.add_parser("datagov")
+    sub.add_parser("roads")
     h = sub.add_parser("history", help="past days from data.gov.in's variety-wise dataset (fills the gap after CEDA)")
     h.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2025, 10, 15))
     h.add_argument("--to", dest="end", type=date.fromisoformat, default=date.today() - timedelta(days=1))
@@ -138,6 +163,8 @@ def main(argv=None) -> int:
             n = cmd_history(con, args.start, args.end, args.crops)
         elif args.cmd == "datagov":
             n = cmd_datagov(con)
+        elif args.cmd == "roads":
+            n = cmd_roads(con)
         else:
             n = cmd_ceda(con, args.start, args.end, args.crops, args.districts, args.quantities)
     except Exception as e:  # recorded in fetch_log so a failed scheduled run is visible later

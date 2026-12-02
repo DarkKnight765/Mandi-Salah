@@ -36,3 +36,13 @@
   :focus-visible { outline: 2.5px solid var(--color-ink); outline-offset: 2px; }
   a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 }
+
+/* MapLibre's own furniture, brought into the print world: square, hairline, no shadow */
+.maplibregl-popup-content { border-radius: 0; border: 1.5px solid var(--color-ink); box-shadow: none;
+  background: var(--color-paper); color: var(--color-ink); font: 400 0.875rem/1.35 var(--font-sans); padding: 8px 10px; }
+.maplibregl-popup-tip { display: none; }
+.maplibregl-popup { pointer-events: none; }   /* the hover card never steals the hover from its marker */
+.map-hint { margin-top: 4px; font-size: 0.75rem; color: var(--color-muted); }
+.maplibregl-ctrl-group { border-radius: 0 !important; box-shadow: none !important; border: 1.5px solid var(--color-ink); }
+.maplibregl-ctrl-group button { width: 36px; height: 36px; }
+.maplibregl-ctrl-attrib { font-family: var(--font-sans); }

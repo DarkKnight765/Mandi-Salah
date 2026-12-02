@@ -23,52 +23,51 @@ GAP_FILL_DAYS = 3                  # weekends and mandi holidays
 MAX_ABS_LOG = math.log(3)          # a 3x move in two weeks is a data slip, not a market move
 
 
-def _series(rows) -> dict[str, pd.Series]:
-    by: dict[str, dict] = {}
-    for market, d, p in rows:
-        by.setdefault(market, {}).setdefault(d, []).append(p)
-    out = {}
-    for market, days in by.items():
-        s = pd.Series({pd.Timestamp(d): float(np.median(v)) for d, v in days.items()}).sort_index()
-        out[market] = s.asfreq("D")
-    return out
+def _frame(rows) -> pd.DataFrame:
+    """Daily median price per mandi: one column per mandi, one row per calendar day (days without a price are NaN)."""
+    if not rows:
+        return pd.DataFrame(dtype=float)
+    df = pd.DataFrame(rows, columns=["market", "date", "price"])
+    wide = df.groupby(["date", "market"])["price"].median().unstack()
+    wide.index = pd.to_datetime(wide.index)
+    return wide.asfreq("D")
 
 
-def _load(con, names: list[str], on: date, market: str | None) -> dict[str, pd.Series]:
+def _load(con, names: list[str], on: date, market: str | None) -> pd.DataFrame:
     sql = (f"SELECT market, date, modal_price FROM prices WHERE commodity IN ({','.join('?' * len(names))}) "
            f"AND date <= ? AND modal_price > 0" + (" AND market = ?" if market else ""))
-    return _series(con.execute(sql, [*names, on.isoformat(), *([market] if market else [])]).fetchall())
+    return _frame(con.execute(sql, [*names, on.isoformat(), *([market] if market else [])]).fetchall())
 
 
-def changes(s: pd.Series, on: date, horizon: int) -> np.ndarray:
-    """Log price changes over `horizon` days, from same-season days whose outcome was known by `on`."""
+def changes(s: pd.Series | pd.DataFrame, on: date, horizon: int) -> np.ndarray:
+    """Log price changes over `horizon` days, from same-season days whose outcome was known by `on`.
+    Works on one mandi's series or on every mandi's at once (one column each)."""
     if s.empty:
         return np.array([])
-    fwd = s.ffill(limit=GAP_FILL_DAYS).shift(-horizon)
+    # fill weekend/holiday gaps, but never past a mandi's last price (a mandi that stopped reporting has no outcome)
+    fwd = s.ffill(limit=GAP_FILL_DAYS).where(s.bfill().notna()).shift(-horizon)
     r = np.log(fwd / s)
-    r = r[r.index <= pd.Timestamp(on - timedelta(days=horizon))].dropna()
+    r = r[r.index <= pd.Timestamp(on - timedelta(days=horizon))]
     dist = np.abs(r.index.day_of_year - on.timetuple().tm_yday)
-    r = r[np.minimum(dist, 365 - dist) <= SEASON_DAYS]
-    return r[np.abs(r) <= MAX_ABS_LOG].to_numpy()
+    v = r[np.minimum(dist, 365 - dist) <= SEASON_DAYS].to_numpy(dtype=float).ravel()
+    v = v[~np.isnan(v)]
+    return v[np.abs(v) <= MAX_ABS_LOG]
 
 
-def _history(con, crop, variety, market, on, horizon) -> tuple[list[pd.Series], bool]:
+def history(con, crop, variety, market, on, horizon) -> tuple[pd.DataFrame, bool]:
     """This mandi's series if it has enough same-season cases, else every mandi's (pooled)."""
     names = commodity_names(crop, variety)
-    own = _load(con, names, on, market).get(market, pd.Series(dtype=float))
+    own = _load(con, names, on, market)
     if len(changes(own, on, horizon)) >= MIN_SAMPLES:
-        return [own], False
-    return list(_load(con, names, on, None).values()), True
+        return own, False
+    return _load(con, names, on, None), True
 
 
-def _all_changes(series: list[pd.Series], on: date, horizon: int) -> np.ndarray:
-    parts = [changes(s, on, horizon) for s in series]
-    return np.concatenate(parts) if parts else np.array([])
-
-
-def outlook(con, crop: str, variety: str | None, market: str, on: date, horizon: int = HORIZON) -> dict | None:
-    series, pooled = _history(con, crop, variety, market, on, horizon)
-    r = _all_changes(series, on, horizon)
+def outlook(con, crop: str, variety: str | None, market: str, on: date, horizon: int = HORIZON,
+            hist: tuple[pd.DataFrame, bool] | None = None) -> dict | None:
+    """hist: history() for the same mandi, date and horizon, when the caller already loaded it."""
+    series, pooled = hist or history(con, crop, variety, market, on, horizon)
+    r = changes(series, on, horizon)
     if len(r) < MIN_SAMPLES:
         return None
     q10, q50, q90 = np.quantile(r, [0.1, 0.5, 0.9])
@@ -76,12 +75,13 @@ def outlook(con, crop: str, variety: str | None, market: str, on: date, horizon:
             "q90": float(q90), "returns": r}
 
 
-def path(con, crop: str, variety: str | None, market: str, on: date, days: int = HORIZON) -> list[dict] | None:
+def path(con, crop: str, variety: str | None, market: str, on: date, days: int = HORIZON,
+         hist: tuple[pd.DataFrame, bool] | None = None) -> list[dict] | None:
     """The same method for each day 1..days ahead: the outlook calendar's cells."""
-    series, _ = _history(con, crop, variety, market, on, days)
+    series, _ = hist or history(con, crop, variety, market, on, days)
     out = []
     for h in range(1, days + 1):
-        r = _all_changes(series, on, h)
+        r = changes(series, on, h)
         if len(r) < MIN_SAMPLES:
             return None
         q10, q50, q90 = np.quantile(r, [0.1, 0.5, 0.9])

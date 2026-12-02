@@ -20,7 +20,15 @@ QUERY_FIXES = {
     "Mehmoodabad APMC": "Mahmudabad, Sitapur, Uttar Pradesh",
     "Tikonia APMC": "Tikunia, Lakhimpur Kheri, Uttar Pradesh",
     "Bishalpur APMC": "Bisalpur, Pilibhit, Uttar Pradesh",
+    # found 2 Dec 2026: these had matched places near Lucknow (e.g. a "Sultanpur" village 21 km away)
+    "Raibareilly APMC": "Rae Bareli, Uttar Pradesh",
+    "Jayas APMC": "Jais, Amethi, Uttar Pradesh",
+    "Bachranwa APMC": "Bachhrawan, Uttar Pradesh",
+    "Sultanpur APMC": "Sultanpur, Sultanpur district, Uttar Pradesh",
+    "Golagokarnath APMC": "Gola Gokarannath, Uttar Pradesh",
+    "Paliakala APMC": "Palia Kalan, Uttar Pradesh",
 }
+FALLBACK_MAX_KM = 15   # a "district fallback" point is the district centre by definition; farther means a wrong match
 
 
 # Agmarknet district spellings -> names OpenStreetMap knows
@@ -71,7 +79,7 @@ def geocode_missing(con, client: httpx.Client, log=print, pause: float = 1.1) ->
             hit = lookup(client, query)
             time.sleep(pause)
             if hit:
-                con.execute("UPDATE mandis SET lat=?, lon=?, geocode_source=? WHERE name=?", (*hit, how, r["name"]))
+                move_mandi(con, r["name"], hit, how)
                 con.commit()
                 done += 1
                 break
@@ -105,9 +113,19 @@ def fix_far_mandis(con, client: httpx.Client, log=print, pause: float = 1.1) -> 
         return None
 
     fixed = 0
-    for r in con.execute("SELECT name, district, lat, lon FROM mandis WHERE lat IS NOT NULL ORDER BY district").fetchall():
+    rows = con.execute("SELECT name, district, lat, lon, geocode_source FROM mandis WHERE lat IS NOT NULL "
+                       "ORDER BY district").fetchall()
+    for r in rows:
         c = centre(r["district"])
-        if not c or haversine_km(*c, r["lat"], r["lon"]) <= MAX_FROM_DISTRICT_KM:
+        if not c:
+            continue
+        off = haversine_km(*c, r["lat"], r["lon"])
+        if r["geocode_source"] == "nominatim:district-fallback" and off > FALLBACK_MAX_KM:
+            log(f"  {r['name']} ({r['district']}): district fallback {off:.0f} km from the centre -> centre")
+            move_mandi(con, r["name"], c, "nominatim:district-centre")
+            fixed += 1
+            continue
+        if off <= MAX_FROM_DISTRICT_KM:
             continue
         district = DISTRICT_QUERY.get(r["district"], r["district"])
         hit = lookup(client, f"{town_name(r['name'])}, {district} district, Uttar Pradesh")
@@ -116,8 +134,14 @@ def fix_far_mandis(con, client: httpx.Client, log=print, pause: float = 1.1) -> 
             new, how = hit, "nominatim:town-in-district"
         else:
             new, how = c, "nominatim:district-centre"
-        log(f"  {r['name']} ({r['district']}): {haversine_km(*c, r['lat'], r['lon']):.0f} km off -> {how}")
-        con.execute("UPDATE mandis SET lat = ?, lon = ?, geocode_source = ? WHERE name = ?", (*new, how, r["name"]))
-        con.commit()
+        log(f"  {r['name']} ({r['district']}): {off:.0f} km off -> {how}")
+        move_mandi(con, r["name"], new, how)
         fixed += 1
     return fixed
+
+
+def move_mandi(con, name: str, point, how: str) -> None:
+    """New coordinates for a mandi, and drop the road distances cached for its old position."""
+    con.execute("UPDATE mandis SET lat = ?, lon = ?, geocode_source = ? WHERE name = ?", (*point, how, name))
+    con.execute("DELETE FROM road_km WHERE market = ?", (name,))
+    con.commit()

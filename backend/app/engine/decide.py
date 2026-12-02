@@ -20,9 +20,11 @@ def today_ist() -> date:
     return datetime.now(IST).date()
 
 
-def decide(con, slots, *, today: date, origin: dict | None = None, client=None, rule_overrides: dict | None = None) -> dict:
+def decide(con, slots, *, today: date, origin: dict | None = None, client=None, rule_overrides: dict | None = None,
+           baseline: str | None = None) -> dict:
     """slots must have crop and quantity. origin: {lat, lon, label, how}, else located from village/district.
-    rule_overrides: trial values for the `decision` rules, used only by the backtest's calibration."""
+    rule_overrides: trial values for the `decision` rules, used only by the backtest's calibration.
+    baseline: the mandi every other is compared against (default: the nearest one), e.g. the mandi an official opened."""
     if slots.intent == "msp":
         return {"crop": slots.crop, "action": "msp_only", "today": today.isoformat(),
                 "msp": msp.msp_status(slots.crop, today, slots.variety, slots.district)}
@@ -49,7 +51,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     # Like for like: judge every mandi on one variety-and-grade class, the one the farmer's nearest mandi trades
     # (of its classes, the one most nearby mandis also report). A mandi whose "Paddy(Common)" rows are Basmati is
     # not a better offer for common paddy, so a mandi without that class drops out of the comparison.
-    nearest_p = min(cands, key=lambda p: km[p["market"]][0])
+    nearest_p = next((p for p in cands if p["market"] == baseline), None) or min(cands, key=lambda p: km[p["market"]][0])
     reach = lambda c: sum(c in p["classes"] for p in cands)
     cls = max(nearest_p["classes"], key=lambda c: (reach(c), nearest_p["class_rows"][c], c))
     cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls)}
@@ -68,7 +70,10 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     for o in options:
         o["unusual_price"] = len(options) >= 3 and abs(o["modal_price"] / mid - 1) > UNUSUAL
     ranked = takehome.rank(options)
-    best, nearest = ranked[0], min(options, key=lambda o: o["road_km"])
+    nearest = next((o for o in options if o["market"] == baseline), None) or min(options, key=lambda o: o["road_km"])
+    # never send a farmer on a trip on a price that looks like a slip: a flagged mandi stays in the table, marked
+    # "check this price", but is never the recommendation (the nearest mandi stays the baseline either way)
+    best = next(o for o in ranked if not o["unusual_price"] or o is nearest)
     gain_q = best["net_per_qtl"] - nearest["net_per_qtl"]
     rule = {**rules.load("costs")["decision"], **(rule_overrides or {})}
     min_gain = rule["min_move_gain_rs_per_qtl"]
@@ -76,19 +81,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     sell_at = best if move else nearest
     action = "move" if move else "sell_here"
 
-    # wait or sell now? judged at the mandi we'd sell at, from how its price moved at this time of year before
-    outlook = {}
-    out = forecast.outlook(con, slots.crop, slots.variety, sell_at["market"], today)
-    if out:
-        econ = forecast.hold_economics(out, sell_at["modal_price"], slots.crop)
-        outlook = {"hold_days": out["horizon"], "p10": round(econ["p10"]), "p50": round(econ["p50"]),
-                   "p90": round(econ["p90"]), "hold_cost": round(econ["hold_cost"]),
-                   "hold_wins": round(10 * econ["p_win"]), "hold_loses_pct": round(100 * (1 - econ["p_win"])),
-                   "hold_median_gain": round(econ["median_gain"]), "outlook_samples": out["n"],
-                   "outlook_pooled": out["pooled"]}
-        if econ["p_win"] >= rule["min_hold_win_share"] and econ["median_gain"] >= min_gain:
-            action = econ["mode"]
-        outlook["calendar"] = calendar(con, slots, sell_at, today, action, out["horizon"])
+    action, outlook = outlook_at(con, slots, sell_at, today, rule, action)
 
     return {
         **base,
@@ -110,10 +103,36 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     }
 
 
-def calendar(con, slots, sell_at: dict, today: date, action: str, horizon: int) -> dict | None:
-    """Cells for the outlook calendar: actual prices for the past week, likely prices for the next `horizon` days
-    (P10/P50/P90 applied to the latest price), and the days to sell on."""
-    steps = forecast.path(con, slots.crop, slots.variety, sell_at["market"], today, horizon)
+def outlook_at(con, slots, sell_at: dict, today: date, rule: dict, action: str = "sell_here") -> tuple[str, dict]:
+    """Wait or sell now, judged at the mandi the load is sold at, from how its price moved at this time of year
+    before. Returns the action (unchanged, or hold/store when waiting has paid often enough) and the outlook."""
+    min_gain = rule["min_move_gain_rs_per_qtl"]
+    # potato storage is a decision over weeks to months, so the waiting horizon is a calibrated rule, not fixed
+    hold_days = int(rule.get("hold_horizon_days", forecast.HORIZON))
+    hist = forecast.history(con, slots.crop, slots.variety, sell_at["market"], today, hold_days)
+    out = forecast.outlook(con, slots.crop, slots.variety, sell_at["market"], today, horizon=hold_days, hist=hist)
+    if not out:
+        return action, {}
+    econ = forecast.hold_economics(out, sell_at["modal_price"], slots.crop)
+    outlook = {"hold_days": out["horizon"], "p10": round(econ["p10"]), "p50": round(econ["p50"]),
+               "p90": round(econ["p90"]), "hold_cost": round(econ["hold_cost"]),
+               "hold_wins": round(10 * econ["p_win"]), "hold_loses_pct": round(100 * (1 - econ["p_win"])),
+               "hold_median_gain": round(econ["median_gain"]), "outlook_samples": out["n"],
+               "outlook_pooled": out["pooled"]}
+    if econ["p_win"] >= rule["min_hold_win_share"] and econ["median_gain"] >= min_gain:
+        action = econ["mode"]
+    # the calendar runs on the same history when its horizon matches (it does with today's rules)
+    outlook["calendar"] = calendar(con, slots, sell_at, today, action, out["horizon"],
+                                   hist if hold_days == forecast.HORIZON else None)
+    outlook["sell_on"] = (today + timedelta(days=out["horizon"])).isoformat() if action in ("hold", "store") else None
+    return action, outlook
+
+
+def calendar(con, slots, sell_at: dict, today: date, action: str, hold_days: int, hist=None) -> dict | None:
+    """Cells for the outlook calendar: actual prices for the past week, likely prices for the next 14 days
+    (P10/P50/P90 applied to the latest price), and the days to sell on (none on the grid when the advised sale
+    day lies beyond it; the answer then names the date)."""
+    steps = forecast.path(con, slots.crop, slots.variety, sell_at["market"], today, forecast.HORIZON, hist=hist)
     if not steps:
         return None
     anchor = sell_at["modal_price"]
@@ -125,7 +144,7 @@ def calendar(con, slots, sell_at: dict, today: date, action: str, horizon: int) 
     for r in past:
         recent.setdefault(r["date"], []).append(r["modal_price"])
     if action in ("hold", "store"):
-        window = [today + timedelta(days=horizon)]
+        window = [today + timedelta(days=hold_days)] if hold_days <= forecast.HORIZON else []
     else:  # sell this week: today through the coming Sunday
         window = [today + timedelta(days=i) for i in range(0, 7 - today.weekday())]
     return {

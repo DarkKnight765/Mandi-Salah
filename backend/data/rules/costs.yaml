@@ -48,6 +48,7 @@ decision:
   min_hold_win_share: 1.01      # i.e. never advise waiting: on the calibration years no waiting rule beat selling now
                                 # (mean Rs/qtl vs nearest mandi: wait at 6/10 +48.6, 8/10 +53.8, 9/10 +54.45, never +54.46)
                                 # The outlook and its odds are still shown to the farmer, as information.
+  hold_horizon_days: 14         # how far ahead waiting is judged (the calendar always shows 14 days)
   assumption: false
   source: "calibrated 2 Dec 2026 with `python -m app.backtest --calibrate` on 2020-21 decisions only (potato and paddy,
     6 districts around Lucknow, fortnightly); grid hold 0.6-1.01 x move 20/50/100/never; the reported backtest years
