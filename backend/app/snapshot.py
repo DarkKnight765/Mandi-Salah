@@ -33,7 +33,6 @@ def main() -> int:
                      OR min(abs(CAST(strftime('%j', date) AS INTEGER) - ?),
                             365 - abs(CAST(strftime('%j', date) AS INTEGER) - ?)) > 45)""",
                  [cutoff, *ours, doy, doy])
-    snap.execute("DELETE FROM quantities")   # arrivals aren't used by the deployed app yet
     snap.commit()
     snap.execute("VACUUM")
     latest = snap.execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]

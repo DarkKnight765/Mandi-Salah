@@ -8,6 +8,7 @@ import Answer from './pages/Answer'
 import Ask from './pages/Ask'
 import Dashboard from './pages/Dashboard'
 import Evidence from './pages/Evidence'
+import Mandi from './pages/Mandi'
 
 function readLang(): UiLang {
   try {
@@ -33,6 +34,7 @@ function App() {
           <Route path="answer/:id" element={<Answer />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="evidence" element={<Evidence />} />
+          <Route path="mandi/:market" element={<Mandi />} />
         </Routes>
       </BrowserRouter>
     </UiLangContext.Provider>

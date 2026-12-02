@@ -63,6 +63,20 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - The demo region is about 15 mandis around Lucknow, Barabanki and Sitapur. The collector stores all UP data.
 - **UI:** explore 3 design directions (ledger / bhav board / civic clarity) as previews, then the user picks one.
   Impeccable (`.agent/skills/impeccable`) owns visual quality.
+- **Keep in scope (user, 3 Dec 2026). Do not drop these:**
+  - **Map on the officials' dashboard.** Built: MapLibre with OpenFreeMap tiles, square markers.
+    - Red marks paddy sold below MSP while buying is open; marker size is the shortfall.
+    - Marigold marks a price to check.
+    - An ink outline marks any other mandi that reported.
+    - It loads lazily; `setWorkerUrl` is required with Vite.
+  - **Hold/store advice.** The engine keeps it and calibration decides whether it fires: the hold share
+    (6–9 in 10, or never) × the horizon (14/30/60 days; potato storage is a months-long decision), tuned on 2020-21.
+    The outlook calendar and odds always show.
+  - **Arrival surges.** No free live arrival source exists: data.gov.in is prices only, Agmarknet arrivals are
+    captcha-gated, and APIs are paid. So the dashboard shows an **arrival season from CEDA history** (2019 to Oct 2025):
+    - A 52-week strip relative to a typical week, because CEDA's unit is unpublished.
+    - Mandis that usually surge at this time of year.
+    - It is labelled as history. Live arrivals would need a paid source or an official API.
 
 ## Data sources (checked 26 Nov 2026)
 
@@ -174,6 +188,7 @@ cd backend
 python -m app.collectors.run master      # Agmarknet master data: UP mandis (no key)
 python -m app.collectors.run datagov     # today's UP prices (needs DATAGOV_API_KEY)
 python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # history; 40 calls/hour, resumable
+python -m app.collectors.run roads       # road km between neighbouring mandis (public OSRM), cached
 python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
 python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
 python -m uvicorn app.main:app --port 8000
@@ -250,6 +265,22 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     coverage.
   - `/evidence`: backtest histogram, tables, caveats.
   - WCAG AA contrast checked. 72 tests.
+- [x] (3 Dec) Dashboard covers 5 crops (`/dashboard?crop=paddy|wheat|mustard|potato|onion`).
+  - Below-MSP is listed only while buying is open (paddy now). Wheat and mustard have only next season's (RMS 2027-28)
+    MSP and no purchase dates, so they get a context line, not a distress list.
+  - **Low-price hotspots** for every crop: 20–40% below the median of at least 3 mandis within 100 km the same day,
+    same commodity, variety and grade. "Prices to check" (>40% off) is like-for-like too now.
+  - Last 7 days: paddy 69 hotspots, potato 31, onion 19, mustard 6, wheat 0 (its prices sit tightly together).
+  - `scripts/collect_daily.cmd` now retries twice, 10 min apart. The 2 Dec 19:05 run failed on a 429 while the history
+    backfill shared the key; a manual pull saved the day.
+- [x] (3 Dec) Map: hovering a mandi shows a card (latest price, why it is marked); clicking opens `/mandi/:name?crop=&qty=`.
+  - The page shows the take-home for the farmer's load sold there, what nearby mandis pay after transport (the engine
+    with that mandi as the baseline: `decide(..., baseline=)`), the 14-day outlook and odds there, 14 days of prices
+    and this week's flags. Mandi names in the dashboard tables link to it too.
+  - It never calls OSRM live: `python -m app.collectors.run roads` caches road km from every mandi to its nearest 90
+    within 100 km (done for all 251; about 6,100 pairs). `snapshot.py` keeps road_km and now keeps arrivals too.
+  - The forecast is vectorised (one daily-median table for all mandis, each horizon in one operation) and loads its
+    history once per answer: outputs checked identical on 5 real cases, and a mandi page takes 0.4-2.6 s instead of up to 55 s.
 - [ ] Next steps:
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - DESIGN.md and the Impeccable finish review.

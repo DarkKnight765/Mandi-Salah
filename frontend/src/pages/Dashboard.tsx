@@ -1,155 +1,268 @@
-import { useEffect, useState } from 'react'
-import { getDashboard, type Dashboard as Data } from '../lib/api'
-import { day, mandiName, num, rupees, useUi } from '../lib/i18n'
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import ArrivalSeason from '../components/ArrivalSeason'
+import CropSwitch from '../components/CropSwitch'
+import { CROPS, getDashboard, type Dashboard as Data } from '../lib/api'
+import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+
+const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
+
+const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b))
+type Msp = Data['msp']
 
 const copy = {
   en: {
     h1: 'Mandi watch, Uttar Pradesh',
     lead: (d: Data) => `Agmarknet prices via data.gov.in for the last ${d.days} days, latest ${d.latest_price_date ? day(d.latest_price_date, 'en', true) : '—'}.`,
-    headline: (s: Data['msp_summary'][string], msp: number) => <>
-      <b>{s.below} of {s.sales}</b> paddy sales ({Math.round((100 * s.below) / Math.max(1, s.sales))}%) in <b>{s.mandis_below} mandis</b> cleared
-      below the {rupees(msp)} MSP while government buying was open. The typical shortfall was <b>{rupees(s.median_gap)} a quintal</b>.
+    open: (s: Msp, c: string) => <>
+      <b>{num(s.below ?? 0)} of {num(s.sales)}</b> {c} sales ({pct(s.below ?? 0, s.sales)}%) in <b>{s.mandis_below} mandis</b> cleared
+      below the {rupees(s.msp ?? 0)} MSP while government buying was open. The typical shortfall was <b>{rupees(s.median_gap ?? 0)} a quintal</b>.
     </>,
-    caveat: 'A sale below MSP signals possible distress, not proof: quality, moisture and FAQ norms also move the price.',
-    reporting: 'Mandis reporting each day', notCollected: 'not collected', mandis: 'mandis',
+    closed: (s: Msp, c: string) => <>
+      Government buying of {c} is not open now. This week’s median price was <b>{rupees(s.median_price ?? 0)}</b> against
+      the {s.season} MSP of {rupees(s.msp ?? 0)}; {num(s.below ?? 0)} of {num(s.sales)} sales were under it.
+    </>,
+    noMsp: (s: Msp, c: string) => <>
+      {c[0].toUpperCase() + c.slice(1)} has no MSP, so its prices are judged against nearby mandis. This week’s median price
+      was <b>{rupees(s.median_price ?? 0)}</b> across {num(s.sales)} sales.
+    </>,
+    lowLine: (n: number, mandis: number) => n
+      ? <><b>{n} sales in {mandis} mandis</b> were 20–40% below nearby mandis the same day, for the same variety and grade.</>
+      : <>No mandi paid 20–40% below its neighbours this week.</>,
+    caveat: 'A low price signals possible distress, not proof: quality, moisture and FAQ norms also move the price.',
+    closedNote: 'Not listed as distress: with no government buying open, the farmer had no MSP sale to choose.',
+    reporting: (c: string) => `Mandis reporting ${c} each day`, notCollected: 'not collected', notYet: 'pulled at 6:30 pm', of: (n: number) => `of ${n}`,
+    map: (c: string) => `Where ${c} sold low this week`, mapRegion: (c: string) => `Map of mandis that reported ${c} this week`,
+    mapBelow: (g: number) => `Sold ${rupees(g)} a quintal below MSP`, mapLow: (g: number) => `${rupees(g)} a quintal below nearby mandis`,
+    mapCheck: 'A price far out of line with nearby mandis', mapReported: 'Reported prices this week',
+    mapPrice: (p: number, d: string) => `${rupees(p)} a quintal on ${day(d, 'en')}`, mapOpen: 'Click to open: prices and a selling plan',
+    legendLow: (msp: boolean) => msp ? 'below MSP while buying is open, or 20–40% below nearby mandis (bigger = further below)'
+      : '20–40% below nearby mandis (bigger = further below)',
+    legendCheck: 'price to check', legendReported: 'other mandis that reported', mapLoading: 'Loading the map…',
+    arrivals: 'Arrival season (from history)', arrivalsLead: 'No free live source publishes arrival volumes, so this shows when surges usually come, from 2019–2025 history.',
+    noArrivals: (c: string) => `Arrival history is downloaded for potato and paddy only, not yet for ${c}.`,
     notCollectedNote: 'Days marked "not collected" are days our daily pull did not run, not days the mandis were silent.',
     below: 'Sold below MSP while government buying is open', mandi: 'Mandi', district: 'District', date: 'Date',
     price: 'Price', short: 'Below MSP', until: 'Buying until', showAll: (n: number) => `Show all ${n}`,
-    unusual: 'Prices to check', unusualLead: 'More than 40% away from the median of at least 3 mandis within 100 km that day. Usually a data-entry slip or a variety entered under the wrong name.',
-    crop: 'Crop', nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
+    low: 'Low-price hotspots', lowLead: '20–40% below the median of at least 3 mandis within 100 km that day, same variety and grade.',
+    lowBy: 'Below nearby',
+    unusual: 'Prices to check', unusualLead: 'More than 40% away from the median of at least 3 mandis within 100 km that day, same variety and grade. Usually a data-entry slip.',
+    nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
     loading: 'Loading the last week of prices…',
   },
   hi: {
     h1: 'मंडी निगरानी, उत्तर प्रदेश',
     lead: (d: Data) => `पिछले ${d.days} दिन के एगमार्कनेट भाव (data.gov.in), ताज़ा ${d.latest_price_date ? day(d.latest_price_date, 'hi', true) : '—'}।`,
-    headline: (s: Data['msp_summary'][string], msp: number) => <>
-      सरकारी ख़रीद चालू रहते हुए धान की <b>{s.sales} में से {s.below}</b> बिक्री ({Math.round((100 * s.below) / Math.max(1, s.sales))}%),
-      <b> {s.mandis_below} मंडियों</b> में, {rupees(msp)} के MSP से नीचे हुई। आम तौर पर <b>{rupees(s.median_gap)} प्रति क्विंटल</b> कम मिला।
+    open: (s: Msp, c: string) => <>
+      सरकारी ख़रीद चालू रहते हुए {c} की <b>{num(s.sales)} में से {num(s.below ?? 0)}</b> बिक्री ({pct(s.below ?? 0, s.sales)}%),
+      <b> {s.mandis_below} मंडियों</b> में, {rupees(s.msp ?? 0)} के MSP से नीचे हुई। आम तौर पर <b>{rupees(s.median_gap ?? 0)} प्रति क्विंटल</b> कम मिला।
     </>,
-    caveat: 'MSP से नीचे बिक्री मजबूरी का संकेत है, सबूत नहीं: गुणवत्ता, नमी और FAQ मानक भी भाव बदलते हैं।',
-    reporting: 'हर दिन भाव भेजने वाली मंडियाँ', notCollected: 'जमा नहीं', mandis: 'मंडियाँ',
+    closed: (s: Msp, c: string) => <>
+      {c} की सरकारी ख़रीद अभी चालू नहीं है। इस हफ़्ते का मध्य भाव <b>{rupees(s.median_price ?? 0)}</b> रहा, जबकि {s.season} का
+      MSP {rupees(s.msp ?? 0)} है; {num(s.sales)} में से {num(s.below ?? 0)} बिक्री इससे नीचे हुई।
+    </>,
+    noMsp: (s: Msp, c: string) => <>
+      {c} का कोई MSP नहीं है, इसलिए भाव आस-पास की मंडियों से मिलाए जाते हैं। इस हफ़्ते {num(s.sales)} बिक्री का मध्य भाव
+      <b> {rupees(s.median_price ?? 0)}</b> रहा।
+    </>,
+    lowLine: (n: number, mandis: number) => n
+      ? <><b>{mandis} मंडियों में {n} बिक्री</b> उसी दिन आस-पास की मंडियों से 20–40% कम भाव पर हुई (वही किस्म और ग्रेड)।</>
+      : <>इस हफ़्ते किसी मंडी ने आस-पास से 20–40% कम भाव नहीं दिया।</>,
+    caveat: 'कम भाव मजबूरी का संकेत है, सबूत नहीं: गुणवत्ता, नमी और FAQ मानक भी भाव बदलते हैं।',
+    closedNote: 'इसे मजबूरी में नहीं गिना: सरकारी ख़रीद बंद थी, तो किसान के पास MSP पर बेचने का रास्ता नहीं था।',
+    reporting: (c: string) => `हर दिन ${c} के भाव भेजने वाली मंडियाँ`, notCollected: 'जमा नहीं', notYet: 'शाम 6:30 बजे आएगा', of: (n: number) => `${n} में से`,
+    map: (c: string) => `इस हफ़्ते ${c} कहाँ सस्ता बिका`, mapRegion: (c: string) => `इस हफ़्ते ${c} के भाव भेजने वाली मंडियों का नक्शा`,
+    mapBelow: (g: number) => `MSP से ${rupees(g)} प्रति क्विंटल नीचे बिका`, mapLow: (g: number) => `आस-पास की मंडियों से ${rupees(g)} प्रति क्विंटल कम`,
+    mapCheck: 'भाव आस-पास की मंडियों से बहुत अलग', mapReported: 'इस हफ़्ते भाव भेजे',
+    mapPrice: (p: number, d: string) => `${day(d, 'hi')} को ${rupees(p)} प्रति क्विंटल`, mapOpen: 'खोलने के लिए क्लिक करें: भाव और बेचने की योजना',
+    legendLow: (msp: boolean) => msp ? 'ख़रीद चालू रहते MSP से नीचे, या आस-पास से 20–40% कम (बड़ा = ज़्यादा कम)'
+      : 'आस-पास की मंडियों से 20–40% कम (बड़ा = ज़्यादा कम)',
+    legendCheck: 'जाँचने लायक भाव', legendReported: 'भाव भेजने वाली बाकी मंडियाँ', mapLoading: 'नक्शा आ रहा है…',
+    arrivals: 'आवक का मौसम (पुराने आँकड़ों से)', arrivalsLead: 'आवक की मात्रा कोई मुफ़्त लाइव स्रोत नहीं देता, इसलिए यह 2019–2025 के आँकड़ों से बताता है कि आवक आम तौर पर कब बढ़ती है।',
+    noArrivals: (c: string) => `आवक के पुराने आँकड़े अभी सिर्फ़ आलू और धान के हैं, ${c} के नहीं।`,
     notCollectedNote: '"जमा नहीं" वाले दिन हमारा रोज़ का संग्रह नहीं चला था; मंडियाँ चुप नहीं थीं।',
     below: 'सरकारी ख़रीद चालू रहते MSP से नीचे बिक्री', mandi: 'मंडी', district: 'ज़िला', date: 'तारीख़',
     price: 'भाव', short: 'MSP से कम', until: 'ख़रीद कब तक', showAll: (n: number) => `सभी ${n} दिखाएँ`,
-    unusual: 'जाँचने लायक भाव', unusualLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 40% से ज़्यादा अलग। अक्सर लिखने की गलती या ग़लत नाम से दर्ज किस्म।',
-    crop: 'फ़सल', nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
+    low: 'कम भाव वाली मंडियाँ', lowLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 20–40% कम, वही किस्म और ग्रेड।',
+    lowBy: 'आस-पास से कम',
+    unusual: 'जाँचने लायक भाव', unusualLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 40% से ज़्यादा अलग, वही किस्म और ग्रेड। अक्सर लिखने की गलती।',
+    nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
     loading: 'पिछले हफ़्ते के भाव आ रहे हैं…',
   },
 }
 
 const th = 'pb-1.5 text-xs font-bold text-muted'
+const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
+
+function Table({ head, children }: { head: [string, 'left' | 'right'][]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[34rem] border-collapse text-[0.95rem]">
+        <thead><tr className="border-b-2 border-ink">
+          {head.map(([h, align]) => <th key={h} scope="col" className={`${th} ${align === 'left' ? 'text-left' : 'text-right'}`}>{h}</th>)}
+        </tr></thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  )
+}
 
 export default function Dashboard() {
   const { lang } = useUi()
   const c = copy[lang]
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const crop = CROPS.find((x) => x === params.get('crop')) ?? 'paddy'
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
-  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
 
-  useEffect(() => { getDashboard(7).then(setD).catch((e: Error) => setError(e.message)) }, [])
+  useEffect(() => {
+    let live = true
+    getDashboard(crop).then((x) => { if (live) { setD(x); setError('') } })
+      .catch((e: Error) => { if (live) setError(e.message) })
+    return () => { live = false }
+  }, [crop])
 
   if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p role="alert">{error}</p></main>
   if (!d) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
 
   const m = (s: string) => mandiName(s, lang, d.names_hi)
-  const paddy = d.msp_summary.paddy
-  const rows = all ? d.below_msp : d.below_msp.slice(0, 15)
+  const mandiHref = (x: string) => `/mandi/${encodeURIComponent(x)}?crop=${d.crop}`
+  const open_ = (x: string) => <Link to={mandiHref(x)} className="underline decoration-rule underline-offset-4 hover:decoration-ink">{m(x)}</Link>
+  const name = cropIn(d.crop, lang)
+  const s = d.msp
+  const shown = <T,>(key: string, list: T[]) => (open[`${d.crop}-${key}`] ? list : list.slice(0, 15))
+  const more = (key: string, n: number) => n > 15 && !open[`${d.crop}-${key}`] && (
+    <button type="button" onClick={() => setOpen({ ...open, [`${d.crop}-${key}`]: true })}
+            className="mt-3 min-h-11 border-[1.5px] border-ink px-4 font-semibold hover:bg-paper-dim">{c.showAll(n)}</button>
+  )
+  const arrival = d.arrivals?.[d.crop]
+  const loading = d.crop !== crop
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
       <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{c.h1}</h1>
       <p className="mt-1 text-sm text-muted">{c.lead(d)}</p>
 
-      {paddy && (
+      <div className="mt-4"><CropSwitch crop={crop} onChange={(x) => setParams(x === 'paddy' ? {} : { crop: x }, { replace: true })} /></div>
+
+      <div aria-busy={loading} className={`transition-opacity ${loading ? 'opacity-50' : ''}`}>
         <section className="mt-5 border-t-2 border-ink pt-3">
-          <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">{c.headline(paddy, d.below_msp[0]?.msp ?? 2441)}</p>
-          <p className="mt-2 max-w-[70ch] text-sm text-muted">{c.caveat}</p>
+          <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">
+            {s.has_msp ? (s.buying_open ? c.open(s, name) : c.closed(s, name)) : c.noMsp(s, name)}
+          </p>
+          <p className="mt-2 max-w-[62ch] text-[1.05rem] leading-snug [&_b]:font-bold">
+            {c.lowLine(d.low.length, new Set(d.low.map((x) => x.market)).size)}
+          </p>
+          <p className="mt-2 max-w-[70ch] text-sm text-muted">{s.has_msp && !s.buying_open ? `${c.closedNote} ` : ''}{c.caveat}</p>
         </section>
-      )}
 
-      <section aria-labelledby="rep-h" className="mt-6 border-t-2 border-ink pt-2">
-        <h2 id="rep-h" className="pb-2 text-[0.95rem] font-bold">{c.reporting}</h2>
-        <ol className="grid grid-cols-7 border-l border-t border-rule">
-          {d.reporting.map((r) => (
-            <li key={r.date} className={`flex h-20 flex-col justify-between border-r border-b border-rule p-1.5 ${r.collected ? '' : 'bg-paper-dim'}`}>
-              <span className="font-display text-2xl leading-none">{Number(r.date.slice(8))}</span>
-              <span className="text-xs leading-tight">
-                {r.collected ? <><b className="text-sm">{r.mandis}</b> <span className="text-muted">{c.mandis}</span></>
-                  : <span className="text-muted">{c.notCollected}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {d.reporting.some((r) => !r.collected) && <p className="mt-1.5 text-xs text-muted">{c.notCollectedNote}</p>}
-      </section>
+        <section aria-labelledby="map-h" className="mt-6 border-t-2 border-ink pt-2">
+          <h2 id="map-h" className="pb-2 text-[0.95rem] font-bold">{c.map(name)}</h2>
+          <Suspense fallback={<div className="h-80 w-full border border-rule bg-paper-dim p-3 text-sm text-muted lg:h-[30rem]">{c.mapLoading}</div>}>
+            <MandiMap points={d.map} name={m} onOpen={(x) => navigate(mandiHref(x))}
+                      label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported, region: c.mapRegion(name),
+                               price: c.mapPrice, open: c.mapOpen }} />
+          </Suspense>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />{c.legendLow(s.has_msp && s.buying_open)}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-marigold" />{c.legendCheck}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-2.5 border-[1.5px] border-ink" />{c.legendReported}</li>
+          </ul>
+        </section>
 
-      <section aria-labelledby="below-h" className="mt-8 border-t-2 border-ink pt-2">
-        <h2 id="below-h" className="pb-2 text-[0.95rem] font-bold">{c.below}</h2>
-        {d.below_msp.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-[0.95rem]">
-              <thead><tr className="border-b-2 border-ink">
-                <th scope="col" className={`${th} text-left`}>{c.mandi}</th>
-                <th scope="col" className={`${th} text-left`}>{c.district}</th>
-                <th scope="col" className={`${th} text-left`}>{c.date}</th>
-                <th scope="col" className={`${th} text-right`}>{c.price}</th>
-                <th scope="col" className={`${th} text-right`}>{c.short}</th>
-                <th scope="col" className={`${th} text-right`}>{c.until}</th>
-              </tr></thead>
-              <tbody>
-                {rows.map((b) => (
+        <section aria-labelledby="arr-h" className="mt-6 border-t-2 border-ink pt-2">
+          <h2 id="arr-h" className="text-[0.95rem] font-bold">{c.arrivals}</h2>
+          {arrival ? <>
+            <p className="pb-3 text-sm text-muted">{c.arrivalsLead}</p>
+            <ArrivalSeason crop={d.crop} s={arrival} namesHi={d.names_hi} />
+          </> : <p className="text-sm text-muted">{c.noArrivals(name)}</p>}
+        </section>
+
+        <section aria-labelledby="rep-h" className="mt-6 border-t-2 border-ink pt-2">
+          <h2 id="rep-h" className="pb-2 text-[0.95rem] font-bold">{c.reporting(name)}</h2>
+          <ol className="grid grid-cols-7 border-l border-t border-rule">
+            {d.reporting.map((r) => (
+              <li key={r.date} className={`flex h-20 flex-col justify-between border-r border-b border-rule p-1.5 ${r.collected ? '' : 'bg-paper-dim'}`}>
+                <span className="font-display text-2xl leading-none">{Number(r.date.slice(8))}</span>
+                <span className="text-xs leading-tight">
+                  {r.collected ? <><b className="text-sm">{r.crops[d.crop]}</b> <span className="text-muted">{c.of(r.mandis)}</span></>
+                    : <span className="text-muted">{r.date === d.today ? c.notYet : c.notCollected}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {d.reporting.some((r) => !r.collected && r.date !== d.today) && <p className="mt-1.5 text-xs text-muted">{c.notCollectedNote}</p>}
+        </section>
+
+        {s.has_msp && s.buying_open && (
+          <section aria-labelledby="below-h" className="mt-8 border-t-2 border-ink pt-2">
+            <h2 id="below-h" className="pb-2 text-[0.95rem] font-bold">{c.below}</h2>
+            {d.below_msp.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
+              <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right']]}>
+                {shown('below', d.below_msp).map((b) => (
                   <tr key={`${b.market}-${b.date}-${b.variety}`} className="border-b border-rule">
                     <th scope="row" className="py-2 pr-2 text-left font-semibold">
-                      {m(b.market)}{b.variety && <span className="block text-xs font-normal text-muted">{b.variety}</span>}
+                      {open_(b.market)}{b.variety && <span className="block text-xs font-normal text-muted">{b.variety}</span>}
                     </th>
                     <td className="py-2 pr-2 text-muted">{b.district}</td>
                     <td className="py-2 pr-2">{day(b.date, lang)}</td>
                     <td className="py-2 text-right">{num(b.modal_price)}</td>
                     <td className="py-2 text-right font-bold text-panchang">−{num(b.gap)} <span className="font-normal text-muted">({b.pct_below}%)</span></td>
-                    <td className="py-2 text-right text-muted">{day(b.buying_until, lang, true)}</td>
+                    <td className="py-2 text-right text-muted">{b.buying_until && day(b.buying_until, lang, true)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </Table>
+            )}
+            {more('below', d.below_msp.length)}
+          </section>
         )}
-        {d.below_msp.length > 15 && !all && (
-          <button type="button" onClick={() => setAll(true)} className="mt-3 min-h-11 border-[1.5px] border-ink px-4 font-semibold hover:bg-paper-dim">
-            {c.showAll(d.below_msp.length)}
-          </button>
-        )}
-      </section>
 
-      <section aria-labelledby="odd-h" className="mt-8 border-t-2 border-ink pt-2">
-        <h2 id="odd-h" className="text-[0.95rem] font-bold">{c.unusual}</h2>
-        <p className="pb-2 text-sm text-muted">{c.unusualLead}</p>
-        {d.unusual.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-[0.95rem]">
-              <thead><tr className="border-b-2 border-ink">
-                <th scope="col" className={`${th} text-left`}>{c.crop}</th>
-                <th scope="col" className={`${th} text-left`}>{c.mandi}</th>
-                <th scope="col" className={`${th} text-left`}>{c.date}</th>
-                <th scope="col" className={`${th} text-right`}>{c.price}</th>
-                <th scope="col" className={`${th} text-right`}>{c.nearby}</th>
-                <th scope="col" className={`${th} text-right`}>{c.times}</th>
-              </tr></thead>
-              <tbody>
-                {d.unusual.slice(0, 15).map((u) => (
-                  <tr key={`${u.market}-${u.date}-${u.commodity}-${u.modal_price}`} className="border-b border-rule">
-                    <td className="py-2 pr-2">{u.commodity}</td>
-                    <th scope="row" className="py-2 pr-2 text-left font-semibold">{m(u.market)} <span className="font-normal text-muted">{u.district}</span></th>
-                    <td className="py-2 pr-2">{day(u.date, lang)}</td>
-                    <td className="py-2 text-right">{num(u.modal_price)}</td>
-                    <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
-                    <td className="py-2 text-right font-bold">×{u.ratio.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        <section aria-labelledby="low-h" className="mt-8 border-t-2 border-ink pt-2">
+          <h2 id="low-h" className="text-[0.95rem] font-bold">{c.low}</h2>
+          <p className="pb-2 text-sm text-muted">{c.lowLead}</p>
+          {d.low.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
+            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right']]}>
+              {shown('low', d.low).map((u) => (
+                <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`} className="border-b border-rule">
+                  <th scope="row" className="py-2 pr-2 text-left font-semibold">
+                    {open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
+                    <span className="block text-xs font-normal text-muted">{u.variety}</span>
+                  </th>
+                  <td className="py-2 pr-2">{day(u.date, lang)}</td>
+                  <td className="py-2 text-right">{num(u.modal_price)}</td>
+                  <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
+                  <td className="py-2 text-right font-bold text-panchang">−{num(u.gap)} <span className="font-normal text-muted">({u.pct_below}%)</span></td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          {more('low', d.low.length)}
+        </section>
+
+        <section aria-labelledby="odd-h" className="mt-8 border-t-2 border-ink pt-2">
+          <h2 id="odd-h" className="text-[0.95rem] font-bold">{c.unusual}</h2>
+          <p className="pb-2 text-sm text-muted">{c.unusualLead}</p>
+          {d.unusual.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
+            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.times, 'right']]}>
+              {shown('odd', d.unusual).map((u) => (
+                <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`} className="border-b border-rule">
+                  <th scope="row" className="py-2 pr-2 text-left font-semibold">
+                    {open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
+                    <span className="block text-xs font-normal text-muted">{u.variety}</span>
+                  </th>
+                  <td className="py-2 pr-2">{day(u.date, lang)}</td>
+                  <td className="py-2 text-right">{num(u.modal_price)}</td>
+                  <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
+                  <td className="py-2 text-right font-bold">×{u.ratio.toFixed(2)}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          {more('odd', d.unusual.length)}
+        </section>
+      </div>
 
       <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">
         {lang === 'hi' ? 'भाव' : 'Prices'}: <b className="font-semibold text-ink">{d.source}</b>. MSP: Government of India (CCEA), UP procurement windows as announced.

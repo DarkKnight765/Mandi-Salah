@@ -152,15 +152,15 @@ def test_mandi_geocoded_to_a_same_named_place_elsewhere_is_moved_back(con):
     assert (row["lat"], row["lon"], row["geocode_source"]) == (28.43, 78.56, "nominatim:district-centre")
 
 
-def test_a_price_far_out_of_line_with_neighbours_is_flagged_not_dropped(con, roads, monkeypatch):
+def test_a_price_far_out_of_line_is_flagged_and_listed_but_never_recommended(con, roads, monkeypatch):
     con.execute("INSERT INTO mandis (name, district, lat, lon, geocode_source) "
                 "VALUES ('Odd APMC', 'Lucknow', 26.80, 80.90, 'test')")
     db.upsert_prices(con, [price("Odd APMC", "Lucknow", TODAY, 2500)])     # ~1.8x the 1,250-1,400 around it
     monkeypatch.setitem(roads, "Odd APMC", 8.0)
     f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
     flags = {o["market"]: o["unusual_price"] for o in f["options"]}
-    assert flags == {"Odd APMC": True, "Far APMC": False, "Near APMC": False}
-    assert f["best_mandi"] == "Odd APMC" and f["price_check"] is True    # still shown, but marked to verify
+    assert flags == {"Odd APMC": True, "Far APMC": False, "Near APMC": False}   # listed, marked to check
+    assert (f["action"], f["best_mandi"], f["price_check"]) == ("move", "Far APMC", False)  # but not where we send them
 
 
 def test_only_far_away_mandis_means_no_price_not_a_long_haul(con, roads):
@@ -176,3 +176,38 @@ def test_a_pricier_variety_filed_under_the_same_commodity_is_not_a_better_offer(
     f = decide_mod.decide(con, Slots(crop="potato", quantity=40, vehicle="tractor_trolley"), today=TODAY, origin=NEAR)
     assert (f["action"], f["best_mandi"]) == ("sell_here", "Near APMC")
     assert [o["market"] for o in f["options"]] == ["Near APMC"]      # Far drops out: no like-for-like price
+
+
+def test_a_district_fallback_point_far_from_its_centre_moves_there_and_its_cached_roads_are_dropped(con):
+    from app.collectors import geocode
+    # "Raebarelli, Uttar Pradesh" once matched a spot in Lucknow: 66 km from the real district centre
+    con.execute("INSERT INTO mandis (name, district, lat, lon, geocode_source) "
+                "VALUES ('Raibareilly APMC', 'Raebarelli', 26.77, 80.94, 'nominatim:district-fallback')")
+    con.execute("INSERT INTO road_km VALUES ('26.850,80.950', 'Raibareilly APMC', 9.0, 't')")
+    centre = lambda r: httpx.Response(200, json=[{"lat": "26.25", "lon": "81.25"}] if "Rae Bareli district" in
+                                      r.url.params["q"] else [{"lat": "26.9", "lon": "80.9"}])
+    geocode.fix_far_mandis(con, httpx.Client(transport=httpx.MockTransport(centre)), log=lambda *_: None, pause=0)
+    row = con.execute("SELECT lat, lon FROM mandis WHERE name = 'Raibareilly APMC'").fetchone()
+    assert (row["lat"], row["lon"]) == (26.25, 81.25)
+    assert con.execute("SELECT count(*) FROM road_km WHERE market = 'Raibareilly APMC'").fetchone()[0] == 0
+
+
+def test_mandi_page_plans_a_sale_there_against_what_nearby_mandis_pay(con, roads, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.config import settings
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    api = TestClient(main.app)
+
+    near = api.get("/api/mandi/Near APMC?crop=potato&qty=40").json()
+    # same money as test_moves_when_the_farther_mandi_pays_enough_more: Near nets 49,700, Far 52,780 (+77/qtl)
+    assert (near["here"]["market"], near["here"]["net_total"]) == ("Near APMC", 49700)
+    assert (near["advice"]["action"], near["advice"]["best_mandi"], near["advice"]["gain_per_qtl"]) == ("move", "Far APMC", 77)
+    assert (near["plan"]["action"], near["plan"]["best_mandi"]) == ("sell_here", "Near APMC")   # the plan stays here
+    assert [p["modal_price"] for p in near["prices"]] == [1200, 1300, 1000]                      # newest day first
+
+    far = api.get("/api/mandi/Far APMC?crop=potato").json()          # compared against Far itself, nothing beats it
+    assert (far["advice"]["action"], far["advice"]["compare_mandi"], far["plan"]["best_mandi"]) == ("sell_here", "Far APMC", "Far APMC")
+    assert api.get("/api/mandi/Nowhere APMC").status_code == 404

@@ -99,22 +99,29 @@ ERAS = ("Jan 2022 - Oct 2025 (CEDA history)", "Oct 2025 - Nov 2026 (data.gov.in,
 
 
 CALIBRATION = (date(2020, 1, 1), date(2021, 12, 31))   # tuned here; 2022 onwards is reported untouched
-GRID = {"min_hold_win_share": [0.6, 0.7, 0.8, 0.9, 1.01],      # 1.01 = never advise waiting
-        "min_move_gain_rs_per_qtl": [20, 50, 100, 10**9]}        # 10**9 = never advise another mandi
+GRID = {"min_hold_win_share": [0.6, 0.75, 0.9, 1.01],          # 1.01 = never advise waiting
+        "hold_horizon_days": [14, 30, 60],                       # potato storage pays over weeks to months, if at all
+        "min_move_gain_rs_per_qtl": [20, 50, 10**9]}             # 10**9 = never advise another mandi
 
 
 def calibrate(con, client, step=14, log=print) -> tuple[dict, list[dict]]:
     """Pick the decision rules on the calibration years only. Ties go to the more cautious setting."""
     table = []
     for share in GRID["min_hold_win_share"]:
-        for gain in GRID["min_move_gain_rs_per_qtl"]:
-            o = {"min_hold_win_share": share, "min_move_gain_rs_per_qtl": gain}
-            rows = run(con, client, start=CALIBRATION[0], end=CALIBRATION[1], step=step, log=lambda *_: None, overrides=o)
-            g = [r["gain_per_qtl"] for r in rows]
-            table.append({**o, "decisions": len(g), "mean_gain_per_qtl": round(mean(g), 2) if g else None})
-            log(f"  hold>={share} move>={gain}: {len(g)} decisions, mean {table[-1]['mean_gain_per_qtl']}")
+        # never-wait makes the horizon irrelevant: evaluate it once
+        for horizon in (GRID["hold_horizon_days"] if share <= 1 else GRID["hold_horizon_days"][:1]):
+            for gain in GRID["min_move_gain_rs_per_qtl"]:
+                o = {"min_hold_win_share": share, "hold_horizon_days": horizon, "min_move_gain_rs_per_qtl": gain}
+                rows = run(con, client, start=CALIBRATION[0], end=CALIBRATION[1], step=step, log=lambda *_: None,
+                           overrides=o)
+                g = [r["gain_per_qtl"] for r in rows]
+                table.append({**o, "decisions": len(g), "mean_gain_per_qtl": round(mean(g), 2) if g else None})
+                log(f"  hold>={share} horizon {horizon}d move>={gain}: {len(g)} decisions, "
+                    f"mean {table[-1]['mean_gain_per_qtl']}")
     scored = [t for t in table if t["mean_gain_per_qtl"] is not None]
-    best = max(scored, key=lambda t: (t["mean_gain_per_qtl"], t["min_hold_win_share"], t["min_move_gain_rs_per_qtl"]))
+    # ties go to the more cautious setting: stricter waiting, a bigger move bar, a shorter wait
+    best = max(scored, key=lambda t: (t["mean_gain_per_qtl"], t["min_hold_win_share"], t["min_move_gain_rs_per_qtl"],
+                                      -t["hold_horizon_days"]))
     return {k: best[k] for k in GRID}, table
 
 
