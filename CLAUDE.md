@@ -230,7 +230,15 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Checked there: health with 3 Dec prices; the site and its deep links; a question answered in 1 s; mandi pages
     1.3–2.7 s; the dashboard 5 s; the webhook rejects a wrong verify token and unsigned posts.
   - The memory cap (above) is not deployed yet: it waits on the user's OK to push to main.
-- [ ] UptimeRobot monitor on `/api/health` every 5 min (user). Meta callback URL and verify token (user).
+- [x] (4 Dec) **WhatsApp live on the Meta test number +1 555 188 4695** (app MandiSalah 2156755354981309, WABA
+  1133208349325893, business 1153690711017117; the Meta account is a teammate's, Render is ours).
+  - `WA_ACCESS_TOKEN` is now a **permanent system-user token** (never expires); the first one was the 24 h token and had
+    lapsed. Same value in `.env` and Render.
+  - The app had to be subscribed to the WABA (`POST /{waba}/subscribed_apps`): until then Meta delivered nothing to us.
+  - Webhook: active, `messages` subscribed (Meta shows field version v27.0; we send with v26.0, still supported).
+  - 3 phones are on the test number's allowed list. A real "hi" reached Render (`POST /api/whatsapp/webhook 200`) without
+    publishing the app. Changing app settings through the API is disabled for this app; use the dashboard.
+- [ ] UptimeRobot monitor on `/api/health` every 5 min (user account needed).
 - [ ] Daily collector scheduled (Windows Task Scheduler, 18:30 IST, `scripts/collect_daily.cmd`); waiting on the
       user's OK
 - [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
