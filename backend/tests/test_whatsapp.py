@@ -81,3 +81,15 @@ def test_a_farmer_answers_in_pieces_and_gets_the_answer_in_their_dialect(api):
     stored = " ".join(" ".join(map(str, r)) for tbl in ("wa_sessions", "advice_log")
                       for r in con.execute(f"SELECT * FROM {tbl}"))
     assert PHONE not in stored                                            # the number is never kept
+
+
+def test_a_failed_delivery_is_logged_with_its_reason(api, caplog):
+    status = {"id": "wamid.out", "status": "failed", "recipient_id": PHONE,
+              "errors": [{"code": 131030, "title": "Recipient phone number not in allowed list"}]}
+    body = json.dumps({"entry": [{"changes": [{"value": {"statuses": [status]}}]}]}).encode()
+    sig = "sha256=" + hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
+    api.post("/api/whatsapp/webhook", content=body, headers={"X-Hub-Signature-256": sig})
+    assert "131030" in caplog.text and "not in allowed list" in caplog.text
+    assert PHONE not in caplog.text and api.sent == []                 # no reply to a receipt, no number logged
+    recent = api.get("/api/whatsapp/recent").json()
+    assert "131030" in recent[-1]["event"] and PHONE not in str(recent)

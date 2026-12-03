@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import logging
+from collections import deque
 from datetime import datetime, timedelta, timezone
 
 from . import db
@@ -16,6 +17,7 @@ from .language import compose, parse
 from .language.slots import Slots
 
 log = logging.getLogger(__name__)
+RECENT: deque = deque(maxlen=30)   # last events for GET /api/whatsapp/recent: what happened, never numbers or text
 SESSION = timedelta(minutes=30)
 FIELDS = ("crop", "variety", "quantity", "unit", "village", "district", "vehicle", "sell_within_days")
 # ponytail: a word list, so "hi" isn't taken for a village name; the Claude parser makes it moot once the key is in
@@ -31,10 +33,24 @@ def signature_ok(raw: bytes, header: str | None, secret: str) -> bool:
     return hmac.compare_digest(expected.encode(), header.encode())
 
 
-def messages(payload: dict) -> list[dict]:
-    """The incoming messages in a webhook payload (delivery and read receipts carry none)."""
+def messages(payload: dict, kind: str = "messages") -> list[dict]:
+    """The incoming messages in a webhook payload, or with kind="statuses" the receipts for what we sent."""
     return [m for e in payload.get("entry") or [] for c in e.get("changes") or []
-            for m in (c.get("value") or {}).get("messages") or []]
+            for m in (c.get("value") or {}).get(kind) or []]
+
+
+def note(event: str, failed: bool = False) -> None:
+    RECENT.append({"t": db.now_utc(), "event": event})
+    (log.warning if failed else log.info)("whatsapp %s", event)
+
+
+def log_statuses(payload: dict) -> None:
+    """Meta accepts a send at once and reports delivery later; a failure only shows up here, with its reason."""
+    for st in messages(payload, "statuses"):
+        if st.get("status") == "failed":
+            note(f"delivery failed: {[(e.get('code'), e.get('title'), (e.get('error_data') or {}).get('details')) for e in st.get('errors') or []]}", True)
+        else:
+            note(f"reply {st.get('status')}")
 
 
 def _who(wa_id: str) -> str:
@@ -115,7 +131,7 @@ def reply(con, msg: dict, advise) -> str:
 def send_text(to: str, body: str) -> None:
     """POST /{phone-number-id}/messages. Free-form text works inside 24 h of the farmer's last message."""
     if not (settings.wa_access_token and settings.wa_phone_number_id):
-        log.warning("whatsapp: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set; reply not sent")
+        note("reply not sent: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set", True)
         return
     url = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}/messages"
     with make_client(15) as c:
@@ -124,4 +140,6 @@ def send_text(to: str, body: str) -> None:
                                json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to,
                                      "type": "text", "text": {"preview_url": True, "body": body}})
     if r.status_code >= 400:
-        log.warning("whatsapp send failed: HTTP %s %s", r.status_code, redact(r.text[:300]))
+        note(f"send failed: HTTP {r.status_code} {redact(r.text[:300])}", True)
+    else:
+        note("reply accepted by Meta")

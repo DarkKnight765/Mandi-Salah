@@ -36,6 +36,8 @@ async def lifespan(_app):
 
 app = FastAPI(title="Mandi Salah API", lifespan=lifespan)
 log = logging.getLogger(__name__)
+# our INFO lines (WhatsApp in/out, never phone numbers) next to uvicorn's in the Render log
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 
 
 class AskIn(BaseModel):
@@ -103,9 +105,18 @@ async def wa_webhook(request: Request, tasks: BackgroundTasks):
     raw = await request.body()
     if not whatsapp.signature_ok(raw, request.headers.get("x-hub-signature-256"), settings.wa_app_secret):
         raise HTTPException(403, "bad signature")
-    for m in whatsapp.messages(json.loads(raw)):
+    payload = json.loads(raw)
+    whatsapp.log_statuses(payload)
+    for m in whatsapp.messages(payload):
+        whatsapp.note(f"{m.get('type')} message in")
         tasks.add_task(wa_reply, m)
     return {"ok": True}
+
+
+@app.get("/api/whatsapp/recent")
+def wa_recent():
+    """The last WhatsApp events since the service started, for debugging without the Render log."""
+    return list(whatsapp.RECENT)
 
 
 def wa_reply(m: dict) -> None:
@@ -116,8 +127,9 @@ def wa_reply(m: dict) -> None:
         return                                         # a re-delivery: answered already
     try:
         body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel="whatsapp", query=q))
-    except Exception:
+    except Exception as e:
         log.exception("whatsapp reply failed")
+        whatsapp.note(f"reply failed: {type(e).__name__}", True)
         body = compose.templates()["hi"]["wa_error"]
     whatsapp.send_text(m["from"], body)
 
