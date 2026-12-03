@@ -15,5 +15,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 RUN gunzip data/snapshot.db.gz
 COPY --from=web /web/dist /app/frontend/dist
-ENV DB_PATH=data/snapshot.db PYTHONUNBUFFERED=1
+# MALLOC_ARENA_MAX: glibc keeps a memory arena per thread and rarely gives it back; 2 keeps RSS near what's in use
+ENV DB_PATH=data/snapshot.db PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

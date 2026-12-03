@@ -6,9 +6,11 @@ import hmac
 import json
 import logging
 import uuid
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Literal
 
+import anyio
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ValidationError
@@ -21,7 +23,18 @@ from .engine.decide import decide, outlook_at, today_ist
 from .language import compose, llm, parse
 from .language.slots import Slots
 
-app = FastAPI(title="Mandi Salah API")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    # At most 4 requests compute at once; the rest wait their turn. Each one in flight holds 20-50 MB of pandas
+    # frames, and Render's free plan has 512 MB and a tenth of a CPU, so 40 parallel threads (the default) only risk
+    # a restart. Measured in Docker at 512 MB: see CLAUDE.md. async routes (health, the webhook's 200) skip the queue.
+    anyio.to_thread.current_default_thread_limiter().total_tokens = 4
+    yield
+
+
+app = FastAPI(title="Mandi Salah API", lifespan=lifespan)
 log = logging.getLogger(__name__)
 
 
@@ -35,7 +48,7 @@ class AskIn(BaseModel):
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])   # HEAD for uptime pingers
-def health():
+async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     return {"ok": True, "latest_price_date": latest}
 

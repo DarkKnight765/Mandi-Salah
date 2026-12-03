@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Mandi Salah</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  body { margin: 0; background: #fbfaf6; color: #161412; font: 17px/1.6 system-ui, "Noto Sans Devanagari", sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-top: 1.5px solid #161412; padding-top: 1rem; }
+  p, li { max-width: 65ch; }
+  .muted { color: #5c564d; font-size: .95rem; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy policy</h1>
+  <p class="muted">Mandi Salah (मंडी सलाह), a demo built by Team KisanOps for the AI Kaushal Hackathon 2026. Last updated 4 December 2026.</p>
+
+  <p lang="hi">सार: हम आपका फ़ोन नंबर नहीं रखते। आपका सवाल और जगह सिर्फ़ मंडी की सलाह देने और उसकी जाँच के लिए रखे जाते हैं, किसी को बेचे या दिखाए नहीं जाते।</p>
+
+  <h2>What we receive</h2>
+  <ul>
+    <li><strong>On WhatsApp:</strong> the text of your messages, your location if you choose to share it, and your phone number (WhatsApp sends it with every message).</li>
+    <li><strong>On the website:</strong> the question you type and, only if you allow it, your device's location.</li>
+  </ul>
+
+  <h2>What we keep, and why</h2>
+  <ul>
+    <li><strong>Your phone number is not stored.</strong> It is used only to send the reply. To remember an unfinished question for 30 minutes (for example, the crop now and the village next), we keep a one-way keyed code made from the number, not the number itself.</li>
+    <li><strong>Each piece of advice is logged:</strong> the question text, the details read from it (crop, quantity, village or district, vehicle), the location used for distances, and the advice given. This audit log lets us check that the advice is correct and measure how well it works.</li>
+    <li>We do not use the data for advertising, and we do not sell or share it.</li>
+  </ul>
+
+  <h2>Services that process it</h2>
+  <ul>
+    <li><strong>Meta (WhatsApp)</strong> delivers the messages.</li>
+    <li><strong>Render</strong> hosts the service (Singapore region).</li>
+    <li><strong>OpenStreetMap services</strong> (Nominatim, OSRM) receive a place name or coordinates, to find the location and road distances to mandis.</li>
+    <li><strong>Anthropic (Claude)</strong>, when enabled, receives the question text to read it and to word the reply. It never sees your phone number.</li>
+  </ul>
+
+  <h2>How long, and deleting it</h2>
+  <p>This is a demo. Its database is reset whenever the service is redeployed or restarted, which happens at least once a day, so logs and conversation memory are deleted then. To ask for deletion sooner, message the team through the hackathon organisers and we will remove it.</p>
+
+  <h2>Price data</h2>
+  <p class="muted">Mandi prices: Agmarknet via data.gov.in (Government of India). Price history: CEDA Agri Market Data, Ashoka University. Transport and mandi charges are estimates and are marked as such in every answer.</p>
+</main>
+</body>
+</html>
