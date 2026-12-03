@@ -1,6 +1,7 @@
 """Settings loaded from backend/.env. Secrets never leave this object; don't log it."""
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -22,6 +23,7 @@ class Settings(BaseSettings):
     wa_access_token: str = ""
     wa_app_secret: str = ""
     wa_verify_token: str = ""
+    wa_graph_version: str = "v26.0"
 
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
@@ -31,7 +33,8 @@ class Settings(BaseSettings):
     textbee_device_id: str = ""
 
     public_base_url: str = ""
-    frontend_url: str = ""
+    # where answer links point; on Render it defaults to the service's own address, which serves the web app too
+    frontend_url: str = Field("", validation_alias=AliasChoices("FRONTEND_URL", "RENDER_EXTERNAL_URL"))
 
     data_dir: Path = BACKEND / "data"
     db_path: Path = BACKEND / "data" / "mandi.db"

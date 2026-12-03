@@ -81,6 +81,19 @@ CREATE TABLE IF NOT EXISTS advice_log (
     recommendation_json TEXT,
     model_version TEXT
 );
+
+CREATE TABLE IF NOT EXISTS wa_sessions (       -- WhatsApp conversation memory, so a farmer can answer in pieces
+    who         TEXT PRIMARY KEY,              -- keyed HMAC of the phone number; the number itself is never stored
+    slots_json  TEXT NOT NULL,
+    lat         REAL,                          -- shared location, if any
+    lon         REAL,
+    updated     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wa_seen (           -- message ids already answered (Meta re-delivers on slow replies)
+    id          TEXT PRIMARY KEY,
+    ts          TEXT NOT NULL
+);
 """
 
 

@@ -12,7 +12,6 @@ __pycache__/
 backend/data/raw/
 backend/data/*.db
 backend/data/*.db-*
-!backend/data/snapshot.db
 
 # node
 node_modules/

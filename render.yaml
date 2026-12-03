@@ -1,29 +1,31 @@
-# Render Blueprint: the Mandi Salah API as a free web service (Singapore, the nearest region to India).
-# Prices come from backend/data/snapshot.db, which the laptop refreshes after its daily pull (python -m app.snapshot)
-# and pushes with each deploy. Render's free disk is wiped on restart, so nothing here is written to keep.
+# Render Blueprint: the whole demo as one free web service (Singapore, the nearest region to India).
+# The Dockerfile builds the web app and runs the API, which serves it: the site, the answer links sent to farmers and
+# the WhatsApp webhook share one permanent address, https://<service>.onrender.com (RENDER_EXTERNAL_URL).
+# Prices come from backend/data/snapshot.db.gz, which the laptop refreshes after its daily pull and pushes; every push to
+# main redeploys. Render's free disk is wiped on restart, so nothing written here is kept.
 # Secrets (sync: false) are typed into the Render dashboard when the Blueprint is created, never into this file.
 services:
   - type: web
     name: mandi-salah
-    runtime: python
+    runtime: docker
     plan: free
     region: singapore
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.13.1
-      - key: DB_PATH
-        value: data/snapshot.db
       - key: CLAUDE_MODEL
         value: claude-opus-5-5
+      - key: WA_VERIFY_TOKEN
+        generateValue: true
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_ACCESS_TOKEN
+        sync: false
+      - key: WA_APP_SECRET
         sync: false
       - key: BHASHINI_USER_ID
         sync: false
       - key: BHASHINI_API_KEY
-        sync: false
-      - key: FRONTEND_URL
         sync: false
