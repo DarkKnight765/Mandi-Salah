@@ -204,6 +204,13 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - `render.yaml` (Blueprint) + `Dockerfile`: the web app and API as one service on Render's free plan, Singapore.
   - Check locally first: `docker build -t mandi-salah .` then
     `docker run --memory 512m -p 10000:10000 -e PORT=10000 mandi-salah` (512 MB is the free plan's limit).
+  - **Memory (measured 4 Dec, Docker at 512 MB, no swap):**
+    - Idle: 143 MB. The heaviest single request (31-day dashboard) peaks at 197 MB.
+    - Uncapped, 10 requests at once reached 455 MB, because each request in flight holds 20–50 MB.
+    - So `main.py` caps compute at 4 requests at a time (anyio thread limiter), and the image sets
+      `MALLOC_ARENA_MAX=2`. Under 30 clients at once the peak is now 335 MB with no failures; a burst queues
+      instead (slowest 74 s locally).
+    - Don't run local speech models (faster-whisper) on Render: they need 150 MB to 1.5 GB. Use Bhashini there.
 
 ## Status (updated 2 Dec 2026)
 - [x] Plan approved
@@ -219,7 +226,11 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - [x] data.gov.in key in; first real day stored (26 Nov 2026: 332 UP rows, 136 mandis). Collector stores each page as it
       arrives, honours Retry-After, and redacts keys from errors (52 tests).
 - [ ] User keys: Claude, CEDA, Bhashini (requested 2 Dec: ASR, TTS, ITN, Denoiser, VAD, ALD, Transliteration)
-- [ ] User accounts for hosting: Render (Blueprint from the GitHub repo) and UptimeRobot. Vercel is no longer needed.
+- [x] (4 Dec) **Live on Render: https://mandi-salah.onrender.com** (Blueprint, Docker, free, Singapore).
+  - Checked there: health with 3 Dec prices; the site and its deep links; a question answered in 1 s; mandi pages
+    1.3–2.7 s; the dashboard 5 s; the webhook rejects a wrong verify token and unsigned posts.
+  - The memory cap (above) is not deployed yet: it waits on the user's OK to push to main.
+- [ ] UptimeRobot monitor on `/api/health` every 5 min (user). Meta callback URL and verify token (user).
 - [ ] Daily collector scheduled (Windows Task Scheduler, 18:30 IST, `scripts/collect_daily.cmd`); waiting on the
       user's OK
 - [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
@@ -299,4 +310,4 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - DESIGN.md and the Impeccable finish review.
   - Channels: IVR, SMS (need keys). WhatsApp is built; it needs its keys and the deployed callback URL.
-  - Deploy: create the Render Blueprint (needs the user's Render account), then set the Meta callback URL.
+  - Set the Meta callback URL: `https://mandi-salah.onrender.com/api/whatsapp/webhook`.
