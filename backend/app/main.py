@@ -2,23 +2,27 @@
 
 Run: uvicorn app.main:app --reload   (from backend/)
 """
+import hmac
 import json
+import logging
 import uuid
 from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ValidationError
 
-from . import dashboard, db
+from . import dashboard, db, whatsapp
 from .collectors.http import make_client
-from .config import settings
+from .config import BACKEND, settings
 from .engine import lookup, rules
 from .engine.decide import decide, outlook_at, today_ist
 from .language import compose, llm, parse
 from .language.slots import Slots
 
 app = FastAPI(title="Mandi Salah API")
+log = logging.getLogger(__name__)
 
 
 class AskIn(BaseModel):
@@ -30,7 +34,7 @@ class AskIn(BaseModel):
     channel: str = "web"
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])   # HEAD for uptime pingers
 def health():
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     return {"ok": True, "latest_price_date": latest}
@@ -52,19 +56,57 @@ def ask(body: AskIn):
     if missing:
         return {"status": "need_more", "missing": missing, "slots": slots.model_dump()}
 
-    con = db.connect()
+    advice_id, record = advise(db.connect(), slots, origin, channel=body.channel, query=body.text, lang=body.lang)
+    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}
+
+
+def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str | None, lang: str | None = None):
+    """Decide, word the answer, log it. Shared by the web app and WhatsApp."""
     with make_client(20) as client:
         facts = decide(con, slots, today=today_ist(), origin=origin, client=client)
-    answer = compose.render(facts, body.lang or slots.language,
-                            rephrase=parse.claude_rephrase if llm.client() else None)
+    answer = compose.render(facts, lang or slots.language, rephrase=parse.claude_rephrase if llm.client() else None)
     record = json.loads(json.dumps({"facts": facts, "answer": answer}, default=str, ensure_ascii=False))
     advice_id = uuid.uuid4().hex[:12]
     con.execute("INSERT INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (advice_id, db.now_utc(), body.channel, body.text, slots.model_dump_json(),
-                 json.dumps(record, ensure_ascii=False),
+                (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),
                  settings.claude_model if slots.parser == "claude" else "rules"))
     con.commit()
-    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(facts)}
+    return advice_id, record
+
+
+@app.get("/api/whatsapp/webhook")
+def wa_verify(mode: str = Query("", alias="hub.mode"), token: str = Query("", alias="hub.verify_token"),
+              challenge: str = Query("", alias="hub.challenge")):
+    """Meta's check when the callback URL is saved: echo the challenge if the verify token matches WA_VERIFY_TOKEN."""
+    if mode == "subscribe" and settings.wa_verify_token and hmac.compare_digest(token.encode(),
+                                                                                settings.wa_verify_token.encode()):
+        return PlainTextResponse(challenge)
+    raise HTTPException(403, "verify token mismatch")
+
+
+@app.post("/api/whatsapp/webhook")
+async def wa_webhook(request: Request, tasks: BackgroundTasks):
+    """Acknowledge at once and reply afterwards: Meta re-delivers a message if the 200 is slow."""
+    raw = await request.body()
+    if not whatsapp.signature_ok(raw, request.headers.get("x-hub-signature-256"), settings.wa_app_secret):
+        raise HTTPException(403, "bad signature")
+    for m in whatsapp.messages(json.loads(raw)):
+        tasks.add_task(wa_reply, m)
+    return {"ok": True}
+
+
+def wa_reply(m: dict) -> None:
+    con = db.connect()
+    first = con.execute("INSERT OR IGNORE INTO wa_seen VALUES (?, ?)", (m["id"], db.now_utc())).rowcount
+    con.commit()
+    if not first:
+        return                                         # a re-delivery: answered already
+    try:
+        body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel="whatsapp", query=q))
+    except Exception:
+        log.exception("whatsapp reply failed")
+        body = compose.templates()["hi"]["wa_error"]
+    whatsapp.send_text(m["from"], body)
 
 
 @app.get("/api/answer/{advice_id}")
@@ -150,3 +192,16 @@ def dashboard_view(days: int = 7, crop: Literal["paddy", "wheat", "mustard", "po
     hot = [h for a in d["arrivals"].values() for h in a["hot_mandis"]]
     d["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in d["below_msp"] + d["low"] + d["unusual"] + d["map"] + hot}
     return d
+
+
+DIST = (BACKEND.parent / "frontend" / "dist").resolve()
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def web_app(path: str):
+    """The built web app, so the site, the answer links and the webhooks share one address. Defined last: every
+    /api route above wins. Unknown paths get index.html and the app's router takes over."""
+    if path.startswith("api/") or not DIST.is_dir():
+        raise HTTPException(404)
+    f = (DIST / path).resolve()
+    return FileResponse(f if f.is_file() and f.is_relative_to(DIST) else DIST / "index.html")

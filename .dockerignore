@@ -1,0 +1,15 @@
+# keep secrets, local data and build junk out of the image
+**/.env
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+.git
+frontend/dist
+backend/data/raw
+backend/data/*.db
+backend/data/*.db-*
+backend/data/collector.log
+.playwright-mcp
+.impeccable
+.agent
+submission

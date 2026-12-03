@@ -46,16 +46,19 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - IVR: Twilio trial, as a callback (no Indian numbers without KYC; there's an English trial notice at the start of
     each call).
   - SMS: TextBee Android gateway on a spare phone with an Indian SIM (avoids DLT registration).
-- **Hosting (decided 2 Dec 2026; replaces laptop + ngrok):**
-  - **Frontend** (Vite/React) on **Vercel** (free Hobby plan). `vercel.json` rewrites `/api/*` to the Render backend,
-    so the browser sees one origin and no CORS setup is needed. WhatsApp answer links point at the Vercel URL.
-  - **Backend** (FastAPI, WhatsApp and Twilio webhooks) on a **Render** free web service, Singapore region.
+- **Hosting (decided 2 Dec 2026, simplified 3 Dec; replaces laptop + ngrok):**
+  - **One Render free web service** (Docker, Singapore region) serves the web app *and* the API: the `Dockerfile`
+    builds the frontend, and FastAPI serves `frontend/dist` after the `/api` routes. Vercel is dropped.
+  - So the site, the answer links sent to farmers (`FRONTEND_URL` defaults to Render's `RENDER_EXTERNAL_URL`) and the
+    WhatsApp/Twilio webhooks share one permanent address, `https://<service>.onrender.com`. The Meta callback is
+    `<that>/api/whatsapp/webhook`; Render generates `WA_VERIFY_TOKEN` (copy it from the dashboard into Meta).
     - It sleeps after 15 min idle and takes about a minute to wake, while Twilio times out after about 15 s. A free
       UptimeRobot ping every 5 min keeps it awake (750 free hours a month cover one always-on service).
     - The filesystem is wiped on restart and free plans get no disk. The price DB ships as a dated **snapshot** with
-      each deploy. Move to free Postgres only if live updates without a redeploy are needed (about half a day).
+      each deploy, gzipped (`backend/data/snapshot.db.gz`, ~7 MB; 50 MB unpacked) and unpacked by the Docker build. Move to free Postgres only if live updates without a redeploy are needed (about half a day).
   - **The daily collector stays on the team laptop.** It needs an Indian IP: Agmarknet blocks foreign IPs, and
-    data.gov.in from abroad is untested. Each evening: collect, refresh the snapshot, redeploy.
+    data.gov.in from abroad is untested. Each evening: collect, `python -m app.snapshot`, commit
+    `snapshot.db.gz` and push to main (Render redeploys on every push to main).
   - Keys go in Render's environment settings, never in the repo. ngrok is no longer needed.
   - The Python venv is outside OneDrive at `C:\Users\harsh\.venvs\mandi-salah`.
 - **Scope:**
@@ -198,9 +201,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - `frontend/node_modules` is a junction to `C:\Users\harsh\.node_modules\mandi-salah-frontend`, so OneDrive doesn't
   sync it.
 - Deploy:
-  - `render.yaml`: the API on Render's free plan, Singapore region.
-  - `frontend/vercel.json`: rewrites `/api` to Render. Change the host there if Render gives the service a different
-    URL.
+  - `render.yaml` (Blueprint) + `Dockerfile`: the web app and API as one service on Render's free plan, Singapore.
+  - Check locally first: `docker build -t mandi-salah .` then
+    `docker run --memory 512m -p 10000:10000 -e PORT=10000 mandi-salah` (512 MB is the free plan's limit).
 
 ## Status (updated 2 Dec 2026)
 - [x] Plan approved
@@ -216,7 +219,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - [x] data.gov.in key in; first real day stored (26 Nov 2026: 332 UP rows, 136 mandis). Collector stores each page as it
       arrives, honours Retry-After, and redacts keys from errors (52 tests).
 - [ ] User keys: Claude, CEDA, Bhashini (requested 2 Dec: ASR, TTS, ITN, Denoiser, VAD, ALD, Transliteration)
-- [ ] User accounts for hosting: private GitHub repo (and an OK to push), Render, Vercel, UptimeRobot
+- [ ] User accounts for hosting: Render (Blueprint from the GitHub repo) and UptimeRobot. Vercel is no longer needed.
 - [ ] Daily collector scheduled (Windows Task Scheduler, 18:30 IST, `scripts/collect_daily.cmd`); waiting on the
       user's OK
 - [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
@@ -281,8 +284,19 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     within 100 km (done for all 251; about 6,100 pairs). `snapshot.py` keeps road_km and now keeps arrivals too.
   - The forecast is vectorised (one daily-median table for all mandis, each horizon in one operation) and loads its
     history once per answer: outputs checked identical on 5 real cases, and a mandi page takes 0.4-2.6 s instead of up to 55 s.
+- [x] (3 Dec) WhatsApp channel (`app/whatsapp.py`, `GET/POST /api/whatsapp/webhook`, Graph API v26.0).
+  - GET answers Meta's verify-token check. Every POST must carry a valid `X-Hub-Signature-256` (HMAC of the body with
+    the app secret), otherwise 403.
+  - It replies in a background task after the 200, and answers each message id once (`wa_seen`): Meta re-delivers on
+    slow replies.
+  - Conversation memory for 30 min (`wa_sessions`), keyed by an HMAC of the phone number; the number is never stored.
+    Slots merge across messages; the dialect is kept when a later message is just a place name.
+  - The same `advise()` as `/api/ask` (decide, compose, `advice_log` with channel `whatsapp`), plus a link to
+    `FRONTEND_URL/answer/<id>`. Voice notes get "please type for now" until Bhashini.
+  - Checked on real data (a copy of the DB): Bhojpuri in pieces, then a follow-up for paddy reusing the place. 86 tests (with the web-app route).
+  - Still needed: the WA_* keys in `.env` / Render, and the callback URL set in Meta once deployed.
 - [ ] Next steps:
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - DESIGN.md and the Impeccable finish review.
-  - Channels: WhatsApp, IVR, SMS (need keys).
-  - Deploy to Render + Vercel (needs accounts).
+  - Channels: IVR, SMS (need keys). WhatsApp is built; it needs its keys and the deployed callback URL.
+  - Deploy: create the Render Blueprint (needs the user's Render account), then set the Meta callback URL.

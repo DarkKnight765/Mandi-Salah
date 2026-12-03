@@ -1,10 +1,13 @@
-"""Freeze the local database into data/snapshot.db for the Render deploy (snapshot mode).
+"""Freeze the local database into data/snapshot.db.gz for the Render deploy (snapshot mode). The Docker build unpacks
+it; gzip keeps each daily commit near 7 MB instead of 50.
 
     python -m app.snapshot        (from backend/, after the daily pull)
 
 The snapshot holds prices, mandis and cached geocodes/distances, so the deployed demo answers from one real, dated
-day even if data.gov.in or the network is down. Advice and fetch logs are left out: they are local audit records.
+day even if data.gov.in or the network is down. Advice and fetch logs and WhatsApp sessions are left out: they are local records.
 """
+import gzip
+import shutil
 import sqlite3
 from datetime import timedelta
 
@@ -21,6 +24,8 @@ def main() -> int:
     snap = sqlite3.connect(out)
     snap.execute("DELETE FROM advice_log")
     snap.execute("DELETE FROM fetch_log")
+    snap.execute("DELETE FROM wa_sessions")
+    snap.execute("DELETE FROM wa_seen")
     # keep what the deployed app reads, so the file stays small enough to commit: the last month of every commodity
     # (dashboard, live lookup), and for the five crops the outlook covers only this season's window in past years
     # (the outlook looks +/-21 days around today plus a 14-day horizon; 45 days covers it). Refresh the snapshot daily
@@ -38,7 +43,11 @@ def main() -> int:
     latest = snap.execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     rows = snap.execute("SELECT count(*) FROM prices").fetchone()[0]
     snap.close()
-    print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB, {rows} price rows, latest live day {latest})")
+    gz = out.with_name(out.name + ".gz")
+    with out.open("rb") as f, gzip.open(gz, "wb", 9) as g:
+        shutil.copyfileobj(f, g)
+    print(f"wrote {gz} ({gz.stat().st_size / 1e6:.1f} MB; {out.stat().st_size / 1e6:.1f} MB unpacked, {rows} price rows, "
+          f"latest live day {latest})")
     return 0
 
 

@@ -1,0 +1,127 @@
+"""WhatsApp channel (Meta Cloud API): the webhook's messages in, the web app's advice out, by text.
+
+A farmer can answer in pieces ("40 kuntal aloo hai", then "Barabanki"): what they said is remembered for 30 minutes.
+The phone number is never stored. Sessions are keyed by an HMAC of it, and it is used only to send the reply.
+"""
+import hashlib
+import hmac
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+
+from . import db
+from .collectors.http import make_client, redact, request_with_retry
+from .config import settings
+from .language import compose, parse
+from .language.slots import Slots
+
+log = logging.getLogger(__name__)
+SESSION = timedelta(minutes=30)
+FIELDS = ("crop", "variety", "quantity", "unit", "village", "district", "vehicle", "sell_within_days")
+# ponytail: a word list, so "hi" isn't taken for a village name; the Claude parser makes it moot once the key is in
+GREETINGS = {"hi", "hello", "hey", "namaste", "namaskar", "ok", "okay", "thanks", "नमस्ते", "नमस्कार", "प्रणाम",
+             "राम", "धन्यवाद", "ठीक"}
+
+
+def signature_ok(raw: bytes, header: str | None, secret: str) -> bool:
+    """Meta signs every POST: X-Hub-Signature-256 = 'sha256=' + HMAC-SHA256(app secret, raw body)."""
+    if not (secret and header):
+        return False
+    expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), header.encode())
+
+
+def messages(payload: dict) -> list[dict]:
+    """The incoming messages in a webhook payload (delivery and read receipts carry none)."""
+    return [m for e in payload.get("entry") or [] for c in e.get("changes") or []
+            for m in (c.get("value") or {}).get("messages") or []]
+
+
+def _who(wa_id: str) -> str:
+    return hmac.new(settings.wa_app_secret.encode(), wa_id.encode(), hashlib.sha256).hexdigest()
+
+
+def _load(con, who: str) -> tuple[Slots, dict | None]:
+    row = con.execute("SELECT * FROM wa_sessions WHERE who = ?", (who,)).fetchone()
+    if not row or datetime.fromisoformat(row["updated"]) < datetime.now(timezone.utc) - SESSION:
+        return Slots(), None
+    origin = None if row["lat"] is None else {"lat": row["lat"], "lon": row["lon"], "label": "shared location",
+                                              "how": "whatsapp"}
+    return Slots(**json.loads(row["slots_json"])), origin
+
+
+def _save(con, who: str, slots: Slots, origin: dict | None) -> None:
+    con.execute("INSERT OR REPLACE INTO wa_sessions VALUES (?, ?, ?, ?, ?)",
+                (who, slots.model_dump_json(), origin and origin["lat"], origin and origin["lon"], db.now_utc()))
+    con.commit()
+
+
+def merge(old: Slots, new: Slots) -> Slots:
+    """What the farmer says now adds to, or corrects, what they said before."""
+    out = old.model_copy(update={k: v for k in FIELDS if (v := getattr(new, k)) is not None})
+    if new.language != "hi":      # a bare "Barabanki" reads as Hindi; keep the dialect already heard
+        out.language = new.language
+    if new.intent != "advice":
+        out.intent = new.intent
+    if new.parser == "claude":
+        out.parser = "claude"
+    return out
+
+
+def reply(con, msg: dict, advise) -> str:
+    """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's."""
+    who = _who(msg["from"])
+    slots, origin = _load(con, who)
+    text, heard = None, False
+    if msg.get("type") == "location":
+        loc = msg["location"]
+        origin = {"lat": loc["latitude"], "lon": loc["longitude"], "label": loc.get("name") or "shared location",
+                  "how": "whatsapp"}
+        slots, heard = slots.model_copy(update={"village": None, "district": None}), True
+    elif msg.get("type") == "text":
+        text = msg["text"]["body"].strip()
+        new = parse.parse_query(text)
+        heard = any(getattr(new, k) is not None for k in FIELDS) or new.intent != "advice"
+        words = set(text.lower().replace(",", " ").split())
+        if (not heard and slots.crop and slots.quantity is not None and not origin
+                and not words & GREETINGS and len(words) <= 4):
+            new.village, heard = text[:80], True       # answering "which village?" with a name the parser lacks
+        if new.village or new.district:
+            origin = None                              # a typed place replaces a shared location
+        slots = merge(slots, new)
+    say = compose.templates()[slots.language]
+    if msg.get("type") in ("audio", "voice"):
+        return say["wa_voice_soon"]
+    if not heard:
+        _save(con, who, slots, origin)
+        return say["wa_welcome"]
+
+    missing = [m for m in slots.missing() if not (m == "location" and origin)]
+    if missing:
+        _save(con, who, slots, origin)
+        return " ".join(say[f"wa_need_{m}"] for m in missing)
+
+    advice_id, record = advise(slots, origin, text)
+    facts = record["facts"]
+    if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
+        slots, origin = slots.model_copy(update={"village": None, "district": None}), None
+    _save(con, who, slots, origin)
+    body = record["answer"]["text"]
+    if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
+        body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"
+    return body
+
+
+def send_text(to: str, body: str) -> None:
+    """POST /{phone-number-id}/messages. Free-form text works inside 24 h of the farmer's last message."""
+    if not (settings.wa_access_token and settings.wa_phone_number_id):
+        log.warning("whatsapp: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set; reply not sent")
+        return
+    url = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}/messages"
+    with make_client(15) as c:
+        r = request_with_retry(c, "POST", url, max_retries=2,
+                               headers={"Authorization": f"Bearer {settings.wa_access_token}"},
+                               json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to,
+                                     "type": "text", "text": {"preview_url": True, "body": body}})
+    if r.status_code >= 400:
+        log.warning("whatsapp send failed: HTTP %s %s", r.status_code, redact(r.text[:300]))

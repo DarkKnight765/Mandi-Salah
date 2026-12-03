@@ -1,4 +1,5 @@
-# Answer templates. Every number is a {placeholder} filled by code; no template contains a digit.
+# Answer templates. Every number is a {placeholder} filled by code; no answer template contains a digit.
+# (The wa_ prompts carry no engine number; the 40 in their example question is only an example.)
 # reviewed: false means a native speaker still needs to check the wording (team task: Awadhi and Bhojpuri).
 hi:
   reviewed: false
@@ -16,6 +17,13 @@ hi:
   no_price: "पिछले {window_days} दिन में आपके आस-पास किसी मंडी से {crop} का भाव नहीं आया। कल फिर पूछें।"
   no_location: "आपकी जगह पता नहीं चल पाई। कृपया अपना गाँव और ज़िला बताएँ।"
   dialect_fallback: "आपकी बोली पूरी तरह पहचानी नहीं गई, इसलिए जवाब हिंदी में है।"
+  wa_welcome: "नमस्ते! मैं मंडी सलाह हूँ। अपनी फ़सल, कितना माल है और गाँव या ज़िला लिखकर भेजें, जैसे: 40 क्विंटल आलू है, बाराबंकी। मैं बताऊँगा कि किस मंडी में बेचने पर भाड़ा और ख़र्च काटकर सबसे ज़्यादा बचेगा। आलू, धान, गेहूं, सरसों और प्याज़ के भाव मेरे पास हैं।"
+  wa_need_crop: "कौन-सी फ़सल बेचनी है? आलू, धान, गेहूं, सरसों या प्याज़।"
+  wa_need_quantity: "कितना माल है? जैसे: 40 क्विंटल।"
+  wa_need_location: "आप किस गाँव या ज़िले से हैं? नाम लिखें, या 📎 दबाकर अपनी लोकेशन भेजें।"
+  wa_voice_soon: "बोलकर पूछने की सुविधा जल्द आ रही है। अभी कृपया लिखकर पूछें।"
+  wa_details: "पूरा हिसाब और भाव का कैलेंडर:"
+  wa_error: "माफ़ कीजिए, अभी जवाब नहीं बन पाया। थोड़ी देर में फिर पूछें।"
 
 awadhi:
   reviewed: false
@@ -32,6 +40,13 @@ awadhi:
   assumed_note: "भाड़ा अउर मंडी खरचा अंदाजा से जोड़ा गा है।"
   no_price: "पिछले {window_days} दिन मा तोहरे आसपास कौनो मंडी से {crop} कै भाव नाहीं आवा। काल्हि फिर पूछौ।"
   no_location: "तोहार जगह पता नाहीं चल पाई। आपन गाँव अउर जिला बतावौ।"
+  wa_welcome: "राम राम! हम मंडी सलाह हन। आपन फसल, केतना माल है अउर गाँव या जिला लिखि कै भेजौ, जइसे: 40 कुंतल आलू है, बाराबंकी। हम बताउब कि कौनी मंडी मा बेचे पै भाड़ा अउर खरचा काटि कै सबसे जादा बची। आलू, धान, गेहूं, सरसों अउर प्याज कै भाव हमरे लगे हैं।"
+  wa_need_crop: "कौन फसल बेचै का है? आलू, धान, गेहूं, सरसों या प्याज।"
+  wa_need_quantity: "केतना माल है? जइसे: 40 कुंतल।"
+  wa_need_location: "कौने गाँव या जिला से हौ? नाम लिखौ, या 📎 दबाय कै आपन लोकेशन भेजौ।"
+  wa_voice_soon: "बोलि कै पूछै कै सुविधा जल्दी आवत है। अबहीं लिखि कै पूछौ।"
+  wa_details: "पूरा हिसाब अउर भाव कै कैलेंडर:"
+  wa_error: "माफ करौ, अबहीं जवाब नाहीं बनि पावा। थोड़ी देर मा फिर पूछौ।"
 
 bhojpuri:
   reviewed: false
@@ -48,6 +63,13 @@ bhojpuri:
   assumed_note: "भाड़ा आ मंडी के खरचा अंदाजा से जोड़ल गइल बा।"
   no_price: "पिछला {window_days} दिन में रउआ आसपास के कवनो मंडी से {crop} के भाव ना आइल। काल्ह फेर पूछीं।"
   no_location: "रउआ जगह के पता ना चल पावल। आपन गाँव आ जिला बताईं।"
+  wa_welcome: "प्रणाम! हम मंडी सलाह हईं। आपन फसल, केतना माल बा आ गाँव भा जिला लिख के भेजीं, जइसे: 40 क्विंटल आलू बा, बाराबंकी। हम बताइब कि कवना मंडी में बेचला पर भाड़ा आ खरचा काट के सबसे बेसी बची। आलू, धान, गेहूं, सरसों आ प्याज के भाव हमरा लगे बा।"
+  wa_need_crop: "कवन फसल बेचे के बा? आलू, धान, गेहूं, सरसों भा प्याज।"
+  wa_need_quantity: "केतना माल बा? जइसे: 40 क्विंटल।"
+  wa_need_location: "रउआ कवना गाँव भा जिला से बानी? नाम लिखीं, भा 📎 दबा के आपन लोकेशन भेजीं।"
+  wa_voice_soon: "बोल के पूछे के सुविधा जल्दिए आवत बा। अबहीं लिख के पूछीं।"
+  wa_details: "पूरा हिसाब आ भाव के कैलेंडर:"
+  wa_error: "माफ करीं, अबहीं जवाब ना बन पावल। तनी देर में फेर पूछीं।"
 
 en:
   reviewed: true
@@ -65,6 +87,13 @@ en:
   no_price: "No mandi near you has reported a price for {crop} in the last {window_days} days. Please ask again tomorrow."
   no_location: "We couldn't find your location. Please tell us your village and district."
   dialect_fallback: "We couldn't fully recognise your dialect, so this reply is in Hindi."
+  wa_welcome: "Hello! This is Mandi Salah. Send your crop, how much you have, and your village or district, for example: 40 quintal potato, Barabanki. I'll tell you which mandi leaves you the most after transport and charges. I have prices for potato, paddy, wheat, mustard and onion."
+  wa_need_crop: "Which crop are you selling? Potato, paddy, wheat, mustard or onion."
+  wa_need_quantity: "How much do you have? For example: 40 quintal."
+  wa_need_location: "Which village or district are you in? Type the name, or tap 📎 and send your location."
+  wa_voice_soon: "Voice questions are coming soon. For now, please type your question."
+  wa_details: "Full breakdown and price calendar:"
+  wa_error: "Sorry, I couldn't work out an answer just now. Please ask again in a little while."
 
 names:
   crops:

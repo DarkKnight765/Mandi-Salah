@@ -16,6 +16,9 @@ Built by Team KisanOps for the AI Kaushal Hackathon 2026 (InMobi and the Governm
   - the odds that waiting pays
   - MSP status from coded rules
   - the source and date of every price
+- On **WhatsApp** the same advice comes back as a text, with a link to the full page. The farmer can answer in pieces
+  (crop and load first, then the village, or a shared location), and the dialect is kept across messages.
+  Webhook: `/api/whatsapp/webhook`.
 - Officials get a dashboard for **paddy, wheat, mustard, potato and onion**, one crop at a time:
   - **sales below MSP while government buying is open** (paddy now), on a map
   - **low-price hotspots**: mandis paying 20–40% less than nearby mandis the same day, same variety and grade
@@ -56,15 +59,15 @@ cd backend
 copy .env.example .env          # then add your own keys; never commit .env
 python -m app.collectors.run datagov
 python -m uvicorn app.main:app --port 8000
-python -m pytest -q             # 83 tests
+python -m pytest -q             # 86 tests
 
 cd ..\frontend
 npm install
 npm run dev                     # http://localhost:5173
 ```
 
-Deployment: `render.yaml` (API on Render) and `frontend/vercel.json` (web app on Vercel), with a dated price snapshot
-so the demo works through an outage.
+Deployment: one free Render service (`render.yaml` + `Dockerfile`) serves the web app and the API on one address, with
+a dated price snapshot (`backend/data/snapshot.db.gz`) so the demo works through a data outage.
 
 ## Repo map
 
@@ -73,5 +76,6 @@ so the demo works through an outage.
 - `backend/app/language`: parsing and answers in 4 languages
 - `backend/app/backtest.py`: calibration and the evidence
 - `backend/app/dashboard.py`: the officials' view
+- `backend/app/whatsapp.py`: the WhatsApp channel (Meta Cloud API)
 - `frontend/src`: the Panchang Calendar interface (see `DESIGN.md`)
 - `CLAUDE.md`: decisions, data findings and status
