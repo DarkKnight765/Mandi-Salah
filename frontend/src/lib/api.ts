@@ -92,7 +92,8 @@ export interface Advice {
   query?: string | null
   slots: Slots
   facts: Facts
-  answer: { lang: AnswerLang; text: string; part_texts?: string[]; wording_reviewed: boolean; rephrased_by_llm: boolean }
+  answer: { lang: AnswerLang; text: string; part_texts?: string[]; wording_reviewed: boolean; rephrased_by_llm: boolean
+    voice_text?: string }  // numbers and dates as words, for text-to-speech
   names_hi: Record<string, string>
 }
 

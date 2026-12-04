@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ask, type NeedMore, type Slots } from '../lib/api'
 import { cropName, useUi } from '../lib/i18n'
+import { useDictation } from '../lib/speech'
 
 const EXAMPLES = [
   'मेरे पास 40 क्विंटल आलू है, बाराबंकी में, आज बेचूं या रुकूं?',
@@ -16,7 +17,9 @@ const copy = {
   en: {
     h1: 'Sell today, wait, or go to another mandi?',
     lead: 'Ask in Hindi, Awadhi or Bhojpuri. Say the crop, how much you have, and where you are.',
-    label: 'Your question', try: 'Try one of these', locate: 'Use my location', located: 'Location added',
+    label: 'Your question', speak: 'Speak your question', listening: 'Listening… tap to stop',
+    micDenied: 'The microphone is blocked. Allow it in the browser, or type your question.',
+    micFailed: 'Could not hear that. Try again, or type your question.', try: 'Try one of these', locate: 'Use my location', located: 'Location added',
     locating: 'Finding you…', locateFail: 'Could not get your location. Type your village or district instead.',
     submit: 'Get advice', working: 'Working it out…', more: 'A little more to go on',
     crop: 'Crop', qty: 'How much', unit: 'Unit', where: 'District', pick: 'Choose…',
@@ -26,7 +29,9 @@ const copy = {
   hi: {
     h1: 'आज बेचें, रुकें, या दूसरी मंडी?',
     lead: 'हिंदी, अवधी या भोजपुरी में पूछें। फ़सल, कितना माल है और आप कहाँ हैं, बताएँ।',
-    label: 'आपका सवाल', try: 'ऐसे पूछें', locate: 'मेरी जगह लें', located: 'जगह जुड़ गई',
+    label: 'आपका सवाल', speak: 'बोलकर पूछें', listening: 'सुन रहे हैं… रोकने के लिए दबाएँ',
+    micDenied: 'माइक की अनुमति नहीं है। ब्राउज़र में अनुमति दें, या सवाल लिखें।',
+    micFailed: 'आवाज़ समझ नहीं आई। फिर से बोलें, या सवाल लिखें।', try: 'ऐसे पूछें', locate: 'मेरी जगह लें', located: 'जगह जुड़ गई',
     locating: 'जगह ढूँढ रहे हैं…', locateFail: 'जगह नहीं मिल पाई। अपना गाँव या ज़िला लिखें।',
     submit: 'सलाह लें', working: 'हिसाब लग रहा है…', more: 'थोड़ी और जानकारी चाहिए',
     crop: 'फ़सल', qty: 'कितना', unit: 'इकाई', where: 'ज़िला', pick: 'चुनें…',
@@ -48,6 +53,8 @@ export default function Ask() {
   const [extra, setExtra] = useState<Partial<Slots>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [spoken, setSpoken] = useState(false)
+  const mic = useDictation((t) => { setText(t); setSpoken(true); setNeed(null) })
 
   const locate = () => {
     if (!navigator.geolocation) return setLocState('fail')
@@ -63,7 +70,7 @@ export default function Ask() {
     setBusy(true); setError('')
     try {
       const res = await ask({ text: text.trim() || undefined, slots: need ? { ...extra } : undefined,
-        ...(coords ?? {}), channel: 'web' })
+        ...(coords ?? {}), channel: spoken ? 'web_voice' : 'web' })
       if (res.status === 'need_more') {
         setNeed(res)
         setExtra((x) => ({ unit: 'qtl', ...x }))
@@ -84,17 +91,33 @@ export default function Ask() {
       <form onSubmit={submit} className="mt-6 flex flex-col gap-4 border-t-2 border-ink pt-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-bold">{c.label}</span>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} lang="hi"
+          <textarea value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setSpoken(false) }} rows={3} lang="hi"
                     placeholder={EXAMPLES[0]}
                     className="w-full resize-y border-[1.5px] border-ink bg-paper px-3 py-2.5 text-lg leading-snug placeholder:text-muted" />
         </label>
+        {mic.supported && (
+          <div className="-mt-2 flex flex-col gap-1.5">
+            <button type="button" onClick={() => mic.toggle(text.trim())} aria-pressed={mic.state === 'listening'}
+                    className={`flex min-h-12 items-center gap-2 self-start border-[1.5px] border-ink px-4 font-semibold ${
+                      mic.state === 'listening' ? 'bg-ink text-white' : 'hover:bg-paper-dim'}`}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
+                <rect x="5.5" y="1.5" width="5" height="8" fill="none" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M3 7.5v1a5 5 0 0 0 10 0v-1M8 13.5v1.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
+              </svg>
+              {mic.state === 'listening' ? c.listening : c.speak}
+            </button>
+            {(mic.state === 'denied' || mic.state === 'failed') && (
+              <p role="alert" className="text-sm text-panchang">{mic.state === 'denied' ? c.micDenied : c.micFailed}</p>
+            )}
+          </div>
+        )}
 
         <div>
           <span className="text-xs font-bold text-muted">{c.try}</span>
           <ul className="mt-1.5 flex flex-col gap-1.5">
             {EXAMPLES.map((ex) => (
               <li key={ex}>
-                <button type="button" lang="hi" onClick={() => { setText(ex); setNeed(null) }}
+                <button type="button" lang="hi" onClick={() => { setText(ex); setSpoken(false); setNeed(null) }}
                         className="min-h-11 w-full border border-rule px-3 py-2 text-left text-[0.95rem] leading-snug hover:border-ink">
                   {ex}
                 </button>

@@ -59,6 +59,8 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - IVR: Twilio trial, as a callback (no Indian numbers without KYC; there's an English trial notice at the start of
     each call).
   - SMS: TextBee Android gateway on a spare phone with an Indian SIM (avoids DLT registration).
+  - Telegram (user asked 5 Dec; added *alongside* WhatsApp, not instead): a @BotFather bot. Anyone can message it,
+    so judges can try it on their own phones. WhatsApp stays the farmer channel.
 - **Hosting (decided 2 Dec 2026, simplified 3 Dec; replaces laptop + ngrok):**
   - **One Render free web service** (Docker, Singapore region) serves the web app *and* the API: the `Dockerfile`
     builds the frontend, and FastAPI serves `frontend/dist` after the `/api` routes. Vercel is dropped.
@@ -225,7 +227,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       instead (slowest 74 s locally).
     - Don't run local speech models (faster-whisper) on Render: they need 150 MB to 1.5 GB. Use Bhashini there.
 
-## Status (updated 2 Dec 2026)
+## Status (updated 5 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -357,7 +359,44 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   "not advised: price far out of line"; visible keyboard focus on the evidence histogram; `text-wrap: pretty` on
   paragraphs; transitions off under reduced motion; "as sent on WhatsApp and SMS". The detector's one warning
   (MapLibre's attribution button) is a false positive.
+- [x] (4 Dec) **Voice in the web app, without Bhashini** (the browser's own speech; `frontend/src/lib/speech.ts`).
+  - Ask page: "Speak your question" dictates hi-IN into the box (Chrome and Edge; hidden where unsupported). Awadhi
+    and Bhojpuri arrive as Devanagari Hindi words and the parser picks the dialect. Logged with channel `web_voice`.
+  - Answer page: "Listen" reads `answer.voice_text` in a hi-IN voice, one utterance per sentence (Chrome cuts long
+    ones off). Hidden when the device has no Hindi voice.
+  - `compose.render` now returns `voice_text` with every answer: the same text with numbers and dates as words.
+    A test checks it has no digits in any dialect. Older log entries get it on read.
+  - Checked in Playwright with a fake recogniser and a fake voice (headless has neither), at 390 and 1440 px.
+- [x] (4 Dec) **IVR callback** (`app/ivr.py`, `POST /api/ivr`). Built and tested with signed simulated requests;
+  **no real call yet** (the Twilio trial has no balance or number).
+  - Starts when the farmer texts "call" / "कॉल" to the SMS number (on failure they get `ivr_call_failed` by SMS), or
+    `python -m app.ivr call +91...` for the demo.
+  - The farmer speaks (Twilio's `<Gather input="speech" language="hi-IN">`) or uses the keypad: crop 1-5,
+    quantity + #, district 1-9 (the demo region). After three failed asks for the same thing it says goodbye.
+  - The answer is `voice_text` in Polly.Aditi's Hindi voice, in the farmer's dialect. "Press 1 to hear it again",
+    and an SMS copy via TextBee (`whatsapp.answer_text`, shortened as for SMS). Logged with channel `ivr`.
+  - State between steps rides in the action URL, which Twilio signs, so no number or call state is stored.
+    `X-Twilio-Signature` is checked against `PUBLIC_BASE_URL` (or `RENDER_EXTERNAL_URL`) + path + query. It was
+    cross-checked against Twilio's own `RequestValidator`.
+  - Real data, simulated call: a spoken Bhojpuri question answered in one step, 6.1 s locally (Twilio waits 15 s).
+- [x] (5 Dec) Dialect rule (see Decisions, PR #12): a test now pins the ask page's own Bhojpuri example
+  ("हमरा लगे ... बा ... बानी"), which gpt-oss had called Awadhi. 8 of 8 live sample sentences right.
+- [x] (5 Dec) **Telegram channel** (`app/telegram.py`, `POST /api/telegram/webhook`): bot **@mandisalahbot**
+  (t.me/mandisalahbot). `TELEGRAM_BOT_TOKEN` is in `.env` and in Render's Environment (set 5 Dec through the user's own
+  Chrome over its remote-debugging port; the other 11 variables were left untouched). It answers once this code is on main.
+  - Same conversation code as WhatsApp and SMS (`whatsapp.reply`): memory, location pins, "voice soon", the answer
+    link. Logged with channel `telegram`. Private chats only. Re-deliveries are answered once (`wa_seen`, id `tg:<update_id>`).
+  - Only `TELEGRAM_BOT_TOKEN` to set. The webhook secret is derived from it and checked against
+    `X-Telegram-Bot-Api-Secret-Token`. On Render (only there, so a laptop run never steals the webhook) the service
+    calls `setWebhook` on itself at start.
+  - httpx's INFO logging is off in `main.py`: it printed full URLs, and Telegram's URL holds the bot token.
+  - 100 tests.
 - [ ] Next steps:
+  - Telegram: after the merge to main, check `getWebhookInfo` points at Render and that the bot answers.
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
-  - Channels: IVR (Twilio needs a top-up). WhatsApp waits on Meta business verification.
-  - Set the Meta callback URL: `https://mandi-salah.onrender.com/api/whatsapp/webhook`.
+  - IVR goes live with: a Twilio top-up, a bought number (`TWILIO_FROM_NUMBER`), the farmer's number verified on
+    the trial, and the `TWILIO_*` keys in `.env` and Render (declared in `render.yaml`). Then a real call to check
+    Polly.Aditi reading Awadhi/Bhojpuri and hi-IN speech recognition on dialect speech.
+  - Bhashini, when keys arrive: WhatsApp voice notes (now "please type") and dialect-aware speech-to-text.
+  - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. The keys
+    were re-checked 5 Dec: system-user token valid, never expires; test number VERIFIED, quality GREEN.

@@ -65,6 +65,14 @@ def test_parse_query_merges_claude_output_with_rules(monkeypatch):
     assert s.district == "Barabanki" and s.vehicle == "tractor_trolley"  # filled from the rules
 
 
+def test_clear_dialect_markers_outrank_the_llms_language(monkeypatch):
+    from app.language import llm, parse
+    fake = {"language": "awadhi", "intent": "advice", "crop": "potato", "variety": None, "quantity": 40,
+            "unit": "qtl", "village": None, "district": "Lucknow", "vehicle": None, "sell_within_days": 0}
+    monkeypatch.setattr(llm, "structured", lambda *a, **k: fake)
+    assert parse.parse_query("हमरा लगे 40 क्विंटल आलू बा, लखनऊ ले जा सकत बानी").language == "bhojpuri"
+    assert parse.parse_query("मेरे पास 40 क्विंटल आलू है, लखनऊ").language == "awadhi"   # no markers: the LLM's
+
 
 def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     import json
@@ -89,6 +97,8 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     monkeypatch.setattr(llm, "last_error", None)
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "llm_api_key", "test-key")
+    # the default (Gemini), whatever LLM_BASE_URL the local .env points at
+    monkeypatch.setattr(settings, "llm_base_url", type(settings).model_fields["llm_base_url"].default)
 
     s = parse.parse_query("Hamre paas 40 kuntal aloo hai, Haidergarh")
     url, auth, body = sent[-1]

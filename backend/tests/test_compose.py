@@ -35,6 +35,16 @@ def test_voice_mode_speaks_numbers_as_hindi_words():
     assert not re.search(r"\d", text)  # nothing left for the TTS to read out in English
 
 
+def test_every_answer_carries_a_spoken_version_without_digits():
+    paddy = dict(FACTS, crop="paddy", msp=msp.msp_status("paddy", date(2026, 11, 26), district="Barabanki"))
+    for facts in (FACTS, paddy):
+        for lang in ("hi", "awadhi", "bhojpuri"):
+            r = compose.render(facts, lang)
+            assert re.search(r"\d", r["text"]) and not re.search(r"[0-9०-९]", r["voice_text"])
+    assert compose.render(FACTS, "hi", dialect_fallback=True)["voice_text"].startswith(
+        compose.templates()["hi"]["dialect_fallback"])
+
+
 def test_paddy_msp_open_window_in_english():
     facts = dict(FACTS, crop="paddy", msp=msp.msp_status("paddy", date(2026, 11, 26), district="Barabanki"))
     text = compose.render(facts, "en")["text"]

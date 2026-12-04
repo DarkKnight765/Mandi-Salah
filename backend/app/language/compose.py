@@ -125,10 +125,11 @@ def render(facts: dict, lang: str, voice: bool = False, rephrase=None, dialect_f
         if candidate and rephrase_is_safe(raw, candidate):
             raw, used_llm = candidate, True
     vals = values_for(facts, lang)
-    text = fill(raw, vals, lang, voice)
-    if dialect_fallback and lang == "hi":
-        text = templates()["hi"]["dialect_fallback"] + " " + text
+    prefix = templates()["hi"]["dialect_fallback"] + " " if dialect_fallback and lang == "hi" else ""
+    text = prefix + fill(raw, vals, lang, voice)
     # each template part on its own (the page leads with the action sentence); a rephrase merges them, so none then
     part_texts = [] if used_llm else [fill(tset[k], vals, lang, voice) for k in keys]
+    # the same answer with numbers and dates as words, for text-to-speech (web "listen" button, IVR)
+    voice_text = prefix + fill(raw, vals, lang, True)
     return {"lang": lang, "text": text, "parts": keys, "part_texts": part_texts, "rephrased_by_llm": used_llm,
-            "wording_reviewed": bool(tset.get("reviewed"))}
+            "wording_reviewed": bool(tset.get("reviewed")), "voice_text": voice_text}
