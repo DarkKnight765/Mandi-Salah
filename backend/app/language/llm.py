@@ -11,7 +11,7 @@ import logging
 import anthropic
 import httpx
 
-from ..collectors.http import request_with_retry
+from ..collectors.http import redact, request_with_retry
 from ..config import settings
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,10 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
         log.warning("%s unreachable; using rule-based fallback", settings.llm_model)
         return None
     if r.status_code >= 400:
-        log.warning("%s API error %s; using rule-based fallback", settings.llm_model, r.status_code)
+        # the reason (bad key, region, quota) is in the body; it never echoes the key
+        log.warning("%s API error %s: %s; using rule-based fallback", settings.llm_model, r.status_code,
+                    redact(r.text[:300]).replace("
+", " "))
         return None
     choice = (r.json().get("choices") or [{}])[0]
     if choice.get("finish_reason") not in ("stop", None):
