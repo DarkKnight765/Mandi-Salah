@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import time
 
 import pytest
 
@@ -25,18 +26,20 @@ def phone(api, monkeypatch):  # noqa: F811
     return api
 
 
-def post(api, i, text, sender=PHONE, secret=SECRET):
+def post(api, i, text, sender=PHONE, secret=SECRET, age=0):
     body = json.dumps({"event": "MESSAGE_RECEIVED", "timestamp": "2026-12-04T10:30:00Z", "data": {
         "_id": f"m{i}", "sender": sender, "message": text, "receivedAt": "2026-12-04T10:30:00Z",
         "device": {"_id": "dev", "enabled": True, "model": "test"}}}, separators=(",", ":"), ensure_ascii=False).encode()
-    sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    t = str(int(time.time()) - age)                      # TextBee's signature version 2: HMAC of "<t>.<body>"
+    sig = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
     return api.post("/api/sms/webhook", content=body,
-                    headers={"X-Textbee-Signature": sig, "Content-Type": "application/json"})
+                    headers={"X-Textbee-Signature": f"t={t},v1={sig}", "Content-Type": "application/json"})
 
 
 def test_only_signed_posts_from_people_get_a_reply(phone):
     assert phone.post("/api/sms/webhook", json={"event": "MESSAGE_RECEIVED"}).status_code == 403    # unsigned
     assert post(phone, 1, "hi", secret="someone-else").status_code == 403
+    assert post(phone, 1, "hi", age=600).status_code == 403                                     # a replay
     assert post(phone, 2, "Recharge done", sender="VM-AIRTEL").status_code == 200                  # an operator
     assert phone.sms == []
 

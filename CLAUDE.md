@@ -321,7 +321,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - [x] (4 Dec) **SMS channel** (`app/sms.py`, `POST /api/sms/webhook`), via TextBee on the spare phone.
   - Shares the WhatsApp conversation code (`whatsapp.reply(..., sms=True)`): same 30-min memory, same advice, logged
     with channel `sms`. It asks for a typed place (no location pin by SMS).
-  - Signed posts only (`X-Textbee-Signature`, HMAC of the body with `TEXTBEE_WEBHOOK_SECRET`). It replies only to phone
+  - Signed posts only: TextBee signature version 2, `X-Textbee-Signature: t=<unix>,v1=<HMAC of "t.body">` with
+    `TEXTBEE_WEBHOOK_SECRET` (read from its `webhook.service.ts`; the docs show only the old form); older than 5 min
+    is refused. The webhook is registered with `deliveryUrl` (`url` is refused). It replies only to phone
     numbers, never operator senders like "VM-AIRTEL". Re-deliveries are answered once (`wa_seen`, id `sms:<_id>`).
   - A Hindi SMS part holds about 67 characters, and a full answer was 7–9 parts. So "sell here" and "move" answers
     leave out the outlook sentence by SMS; the link has the calendar. Hold and store keep it.

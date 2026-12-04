@@ -5,8 +5,8 @@ reply (same memory, same advice, logged with channel "sms"), and the phone sends
 """
 import hashlib
 import hmac
-import json
 import re
+import time
 
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
@@ -16,18 +16,17 @@ API = "https://api.textbee.dev/api/v1"
 PHONE = re.compile(r"\+?\d{10,15}")   # a person's number; never answer operator or bank senders like "VM-AIRTEL"
 
 
-def signature_ok(raw: bytes, header: str | None, secret: str) -> bool:
-    """X-Textbee-Signature = hex HMAC-SHA256(secret, JSON.stringify(payload)). That is the body as sent; the compact
-    re-serialisation is checked too, in case the body arrives reformatted."""
+def signature_ok(raw: bytes, header: str | None, secret: str, now: float | None = None) -> bool:
+    """X-Textbee-Signature: "t=<unix time>,v1=<hex HMAC-SHA256(secret, '<t>.' + body)>" (signature version 2, read
+    from TextBee's webhook.service.ts; the body is sent exactly as signed). Older than 5 minutes = a replay."""
     if not (secret and header):
         return False
-    try:
-        compact = json.dumps(json.loads(raw), separators=(",", ":"), ensure_ascii=False).encode()
-    except ValueError:
+    parts = dict(p.split("=", 1) for p in header.split(",") if "=" in p)
+    t, got = parts.get("t", ""), parts.get("v1", "")
+    if not t.isdigit() or abs((now or time.time()) - int(t)) > 300:
         return False
-    got = header.removeprefix("sha256=").encode()
-    return any(hmac.compare_digest(hmac.new(secret.encode(), body, hashlib.sha256).hexdigest().encode(), got)
-               for body in (raw, compact))
+    expected = hmac.new(secret.encode(), f"{t}.".encode() + raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), got.encode())
 
 
 def message(payload: dict) -> dict | None:
