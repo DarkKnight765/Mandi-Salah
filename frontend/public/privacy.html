@@ -25,6 +25,7 @@
   <h2>What we receive</h2>
   <ul>
     <li><strong>On WhatsApp:</strong> the text of your messages, your location if you choose to share it, and your phone number (WhatsApp sends it with every message).</li>
+    <li><strong>By SMS:</strong> the text of your messages and your phone number.</li>
     <li><strong>On the website:</strong> the question you type and, only if you allow it, your device's location.</li>
   </ul>
 
@@ -37,10 +38,10 @@
 
   <h2>Services that process it</h2>
   <ul>
-    <li><strong>Meta (WhatsApp)</strong> delivers the messages.</li>
+    <li><strong>Meta (WhatsApp)</strong> delivers WhatsApp messages. <strong>TextBee</strong> passes SMS between our gateway phone and the service.</li>
     <li><strong>Render</strong> hosts the service (Singapore region).</li>
     <li><strong>OpenStreetMap services</strong> (Nominatim, OSRM) receive a place name or coordinates, to find the location and road distances to mandis.</li>
-    <li><strong>Anthropic (Claude)</strong>, when enabled, receives the question text to read it and to word the reply. It never sees your phone number.</li>
+    <li><strong>A language model</strong> receives the question text to read it and to word the reply: Anthropic (Claude), or while that is not set up, Google (Gemini) or xAI (Grok). It never sees your phone number. On Google's free tier, Google may use what it receives to improve its products.</li>
   </ul>
 
   <h2>How long, and deleting it</h2>
