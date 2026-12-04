@@ -328,8 +328,12 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - A Hindi SMS part holds about 67 characters, and a full answer was 7–9 parts. So "sell here" and "move" answers
     leave out the outlook sentence by SMS; the link has the calendar. Hold and store keep it.
   - `GET /api/channels/recent` lists WhatsApp and SMS events (no numbers, no text). 90 tests.
+- [x] (4 Dec) **Impeccable finish review** on the live site (answer, ask, dashboard, evidence, mandi; 390 and 1440 px):
+  **16/20, Good**, no P0/P1 (report in `.impeccable/audit/`). Fixed: a flagged mandi ranked above the verdict now says
+  "not advised: price far out of line"; visible keyboard focus on the evidence histogram; `text-wrap: pretty` on
+  paragraphs; transitions off under reduced motion; "as sent on WhatsApp and SMS". The detector's one warning
+  (MapLibre's attribution button) is a false positive.
 - [ ] Next steps:
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
-  - DESIGN.md and the Impeccable finish review.
   - Channels: IVR (Twilio needs a top-up). WhatsApp waits on Meta business verification.
   - Set the Meta callback URL: `https://mandi-salah.onrender.com/api/whatsapp/webhook`.
