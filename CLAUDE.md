@@ -38,7 +38,7 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (b) render the answer template, which uses `{placeholders}`, in that language.
   **It never computes or writes a number.** The number guard checks every language.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, Gemini (free tier, `LLM_API_KEY`, default
-  `gemini-3.8-flash`) or Grok (`LLM_BASE_URL=https://api.x.ai/v1`) via their OpenAI-compatible chat API (`llm.py`,
+  `gemini-flash-lite-latest`, about 1-2 s; the larger flash models timed out on the free tier on 4 Dec) or Grok (`LLM_BASE_URL=https://api.x.ai/v1`) via their OpenAI-compatible chat API (`llm.py`,
   plain httpx). Claude wins when `ANTHROPIC_API_KEY` is set. Same two jobs, same number guard. The parser label is
   `llm`, and `advice_log` records the model.
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with

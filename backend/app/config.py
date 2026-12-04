@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     # set LLM_BASE_URL=https://api.x.ai/v1 and LLM_MODEL to a Grok model
     llm_api_key: str = Field("", validation_alias=AliasChoices("LLM_API_KEY", "GEMINI_API_KEY"))
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    llm_model: str = "gemini-3.8-flash"
+    # the lite model: ~1.3 s for these jobs; the larger flash models timed out on the free tier (4 Dec 2026)
+    llm_model: str = "gemini-flash-lite-latest"
 
     datagov_api_key: str = ""
     ceda_api_key: str = ""

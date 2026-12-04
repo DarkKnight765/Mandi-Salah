@@ -26,7 +26,7 @@ def client() -> anthropic.Anthropic | httpx.Client | None:
     if _client is None and settings.anthropic_api_key:
         _client = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=30, max_retries=2)
     elif _client is None and settings.llm_api_key:
-        _client = httpx.Client(base_url=settings.llm_base_url, timeout=30,
+        _client = httpx.Client(base_url=settings.llm_base_url, timeout=12,
                                headers={"Authorization": f"Bearer {settings.llm_api_key}"})
     return _client
 
@@ -46,7 +46,7 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
     if settings.llm_model.startswith("gemini"):
         body["reasoning_effort"] = "low"          # these jobs are simple; thinking only adds seconds
     try:
-        r = request_with_retry(c, "POST", "chat/completions", max_retries=2, json=body)
+        r = request_with_retry(c, "POST", "chat/completions", max_retries=1, json=body)
     except httpx.HTTPError:
         log.warning("%s unreachable; using rule-based fallback", settings.llm_model)
         return None

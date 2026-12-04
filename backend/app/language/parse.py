@@ -42,7 +42,8 @@ rate; "msp" if they ask about MSP or government purchase; otherwise "other".
 - quantity and unit: only what they said. kuntal/quintal -> qtl, kilo -> kg, ton -> tonne, bori/bora/bag -> bag. \
 Never convert units and never guess a quantity.
 - village and district: place names they mention, district in its usual English spelling (e.g. Barabanki, \
-Sitapur, Lucknow). null if not said.
+Sitapur, Lucknow). A named village or town goes in village, even if you know its district; fill district only with \
+a district they named. null if not said.
 - vehicle: tractor/trolley -> tractor_trolley, pickup/tempo/chhota hathi -> pickup, truck -> truck. null if not said.
 - sell_within_days: aaj/today -> 0, kal/tomorrow -> 1, is hafte/this week -> 7. null if not said.
 
