@@ -1,8 +1,7 @@
 name: Keep the demo awake
 # Render's free plan sleeps after 15 idle minutes and takes about a minute to wake: too slow for a live demo, and
 # longer than TextBee waits on the SMS webhook (30 s). A ping every 10 minutes from 05:30 to 00:30 IST keeps it up.
-# The repo is private, so each run bills one minute of the free Actions quota (about 114 a day): delete this file
-# after the finals, or swap it for an UptimeRobot monitor on /api/health.
+# The repo is public, so these runs cost nothing (a private repo would bill about 114 Actions minutes a day).
 on:
   schedule:
     - cron: "*/10 0-18 * * *"   # UTC hours 0-18 = 05:30 to 00:30 IST

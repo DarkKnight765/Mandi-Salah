@@ -280,17 +280,24 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     1. Deciding on the sale day's own prices inflated the gains.
     2. A fallback sent farmers to mandis 330 km away.
   - That partial-history run (3 nearby mandis) showed no gain. With the full history it does show one.
-  - **Calibrated on 2020-21 only** (`--calibrate`, a grid of hold × move rules): move if the gain is at least Rs 20/qtl,
-    and **never advise waiting**, since no waiting rule beat selling now. The rules are frozen in `costs.yaml` with
-    their provenance.
+  - **Calibrated on 2020-21 only** (`--calibrate`; recalibrated 4 Dec on the complete CEDA history, grid hold share
+    6/7.5/9 in 10 or never × horizon 14/30/60 days × move 20/50/never): move if the gain is at least Rs 20/qtl, and
+    **wait only when waiting paid in 9 of 10 past cases over 30 days** (+68.6 vs never wait +62.8 on 2020-21; 60-day
+    horizons lost). Frozen in `costs.yaml` with provenance. In 2022-26 the waiting rule fired 3 times in 2,757.
   - **Like for like:** mandis are compared on one variety and grade (`price_class`). data.gov.in files Basmati and
     Sarvati under "Paddy(Common)", and that inflated gains. A test covers this.
-  - **Final backtest, 2022 to 14 Nov 2026 (2,714 decisions, potato + paddy, 6 districts), against selling at the
-    nearest mandi:**
-    - The advice differed 1,488 times. In those cases the median was **+Rs 130/qtl** (mean +204), and it won 88%.
-    - Jan 2022 to Oct 2025 (CEDA): mean across all decisions +Rs 96/qtl, median when differed +120, won 89%.
-    - Oct 2025 to Nov 2026 (data.gov.in, variety level): mean +181, median when differed +217, won 83%.
-    - The gap between the two periods is unexplained, so both are shown.
+  - **Final backtest (4 Dec), Jan 2022 to 31 Oct 2026 (2,757 weekly decisions, potato + paddy, 6 districts), against
+    selling at the nearest mandi:**
+    - The advice differed 1,309 times. In those cases the median was **+Rs 91/qtl** (mean +136), and it won 86%.
+    - Mean across all decisions **+Rs 64.6/qtl** (about Rs 2,600 on a 40-quintal load).
+    - Jan 2022 to Oct 2025 (CEDA): mean +64.0, median when differed +91.7, won 87%.
+    - Oct 2025 onward (data.gov.in, variety level): mean +67.3, median when differed +88, won 82%. The two periods agree.
+    - Paddy: mean +91.2, median when differed +156, won 87%. Potato: mean +39.2, median when differed +60, won 85%.
+    - **Why lower than the 2 Dec figures** (+130 median, 88% won, 2,714 decisions): those were computed before the
+      3 Dec change that stops recommending a mandi whose price is >40% off its neighbours' (a likely entry slip). The
+      old run credited the advice with trips to such prices. The live engine already had the change; the evidence now
+      matches it. The waiting rule is not the cause (3 decisions).
+    - The end date is now computed: the latest price minus the waiting horizon and the 3-day sale window.
     - All of this rests on assumed transport costs.
 - [x] Frontend (Vite + React 19 + Tailwind 4, Panchang world), checked in Playwright at 390 and 1440 px.
   - `/`: ask.

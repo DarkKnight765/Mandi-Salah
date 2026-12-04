@@ -45,14 +45,17 @@ cold_storage:
 # when is a farther mandi worth the trip?
 decision:
   min_move_gain_rs_per_qtl: 20  # below this extra take-home, advise the nearest mandi (less hassle, less risk)
-  min_hold_win_share: 1.01      # i.e. never advise waiting: on the calibration years no waiting rule beat selling now
-                                # (mean Rs/qtl vs nearest mandi: wait at 6/10 +48.6, 8/10 +53.8, 9/10 +54.45, never +54.46)
-                                # The outlook and its odds are still shown to the farmer, as information.
-  hold_horizon_days: 14         # how far ahead waiting is judged (the calendar always shows 14 days)
+  min_hold_win_share: 0.9       # advise waiting only when waiting paid in at least 9 of 10 past cases at this time of year
+                                # (and its median gain clears min_move_gain_rs_per_qtl after the holding cost)
+  hold_horizon_days: 30         # how far ahead waiting is judged; the calendar always shows 14 days and names a later date
+  # 2020-21 mean Rs/qtl vs the nearest mandi (move >= 20): wait at 9/10 over 30 days +68.6 (chosen), over 14 days +62.8,
+  # over 60 days +38.4; never wait +62.8; wait at 6/10: 14 days +58.9, 30 days +45.3, 60 days +33.6
   assumption: false
-  source: "calibrated 2 Dec 2026 with `python -m app.backtest --calibrate` on 2020-21 decisions only (potato and paddy,
-    6 districts around Lucknow, fortnightly); grid hold 0.6-1.01 x move 20/50/100/never; the reported backtest years
-    (2022 onward) were not used. Rests on the assumed transport and mandi charges above."
+  source: "calibrated 4 Dec 2026 with `python -m app.backtest --calibrate` on 2020-21 decisions only (potato and paddy,
+    6 districts around Lucknow, fortnightly, CEDA history complete for 2019 to Oct 2025); grid hold 0.6/0.75/0.9/never x
+    horizon 14/30/60 days x move 20/50/never; the reported backtest years (2022 onward) were not used. Rests on the
+    assumed transport, mandi and storage charges above. Replaces the 2 Dec rule (never wait, 14 days), which was
+    chosen on partial history and before the horizon was part of the grid."
 
 # simple holding cost when the crop is kept at home (no cold storage)
 holding:
