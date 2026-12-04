@@ -31,7 +31,9 @@ export default function TakeHome({ options, pick, namesHi, today }: {
                 </span>
                 {o.unusual_price && (
                   <span className="mt-1 inline-block border border-marigold bg-marigold-wash px-1.5 text-xs font-semibold text-ink">
-                    {t.checkPrice}
+                    {/* never the recommendation unless it is the nearest mandi: say so, or a higher take-home
+                        above the verdict reads as a contradiction */}
+                    {chosen ? t.checkPrice : t.notAdvised}
                   </span>
                 )}
               </th>

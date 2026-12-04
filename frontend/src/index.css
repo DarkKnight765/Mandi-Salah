@@ -35,6 +35,10 @@
   input, textarea, select { caret-color: var(--color-panchang); }
   :focus-visible { outline: 2.5px solid var(--color-ink); outline-offset: 2px; }
   a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  p, li { text-wrap: pretty; }   /* no single word stranded on a paragraph's last line */
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { transition: none !important; }   /* states still change, just without the fade */
+  }
 }
 
 /* MapLibre's own furniture, brought into the print world: square, hairline, no shadow */

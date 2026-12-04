@@ -15,7 +15,7 @@ const VEHICLES: Record<string, [string, string]> = {
 export const T = {
   en: {
     youAsked: 'You asked', realData: 'real prices',
-    inYourLanguage: 'The answer in your language', fullAnswer: 'Full answer, as sent on WhatsApp',
+    inYourLanguage: 'The answer in your language', fullAnswer: 'Full answer, as sent on WhatsApp and SMS',
     reviewPending: 'Awadhi and Bhojpuri wording is awaiting review by a native speaker.',
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     nextDays: (n: number, m: string) => `Next ${n} days at ${m}`,
@@ -23,7 +23,7 @@ export const T = {
     sellWindow: 'sell window', today: 'today', actual: 'actual price', range: 'range on day',
     noOutlook: 'Not enough price history here for an outlook yet, so this advice uses current prices only.',
     mandi: 'Mandi', price: 'Price', takeHome: 'Take-home', perQtl: 'a quintal', km: 'km', est: 'estimated',
-    checkPrice: 'check this price', assumed: 'assumed', checkPriceNote:
+    checkPrice: 'check this price', notAdvised: 'not advised: price far out of line', assumed: 'assumed', checkPriceNote:
       'This mandi’s price is far out of line with its neighbours. It may be a data-entry slip: confirm it before you travel.',
     source: 'Price', costs: 'Transport and mandi charges', history: 'Outlook history',
     msp: 'MSP', noMsp: (c: string) => `${c} has no MSP.`,
@@ -31,7 +31,7 @@ export const T = {
   },
   hi: {
     youAsked: 'आपका सवाल', realData: 'असल भाव',
-    inYourLanguage: 'आपकी बोली में जवाब', fullAnswer: 'पूरा जवाब, जैसा WhatsApp पर भेजा',
+    inYourLanguage: 'आपकी बोली में जवाब', fullAnswer: 'पूरा जवाब, जैसा WhatsApp और SMS पर भेजा',
     reviewPending: 'अवधी और भोजपुरी के शब्दों की जाँच अभी बाकी है।',
     weekdays: ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि'],
     nextDays: (n: number, m: string) => `${m} में अगले ${n} दिन`,
@@ -39,7 +39,7 @@ export const T = {
     sellWindow: 'बेचने के दिन', today: 'आज', actual: 'असल भाव', range: 'दायरा, दिन',
     noOutlook: 'यहाँ अनुमान के लिए अभी पर्याप्त पुराने भाव नहीं हैं, इसलिए सलाह आज के भाव पर है।',
     mandi: 'मंडी', price: 'भाव', takeHome: 'हाथ में', perQtl: 'प्रति क्विंटल', km: 'किमी', est: 'अनुमानित',
-    checkPrice: 'भाव जाँचें', assumed: 'अनुमानित', checkPriceNote:
+    checkPrice: 'भाव जाँचें', notAdvised: 'सलाह नहीं: भाव बहुत अलग', assumed: 'अनुमानित', checkPriceNote:
       'इस मंडी का भाव आस-पास की मंडियों से बहुत अलग है। यह लिखने की गलती हो सकती है: जाने से पहले पक्का कर लें।',
     source: 'भाव', costs: 'भाड़ा और मंडी ख़र्च', history: 'पुराने भाव',
     msp: 'MSP', noMsp: (c: string) => `${c} पर MSP नहीं है।`,
