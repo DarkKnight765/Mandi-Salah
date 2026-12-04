@@ -37,10 +37,19 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (a) parse the farmer's words into slots and detect the language (hi / awadhi / bhojpuri);
   - (b) render the answer template, which uses `{placeholders}`, in that language.
   **It never computes or writes a number.** The number guard checks every language.
-- **LLM provider (user, 4 Dec 2026):** until the Claude key is in, Gemini (free tier, `LLM_API_KEY`, default
-  `gemini-flash-lite-latest`, about 1-2 s; the larger flash models timed out on the free tier on 4 Dec) or Grok (`LLM_BASE_URL=https://api.x.ai/v1`) via their OpenAI-compatible chat API (`llm.py`,
-  plain httpx). Claude wins when `ANTHROPIC_API_KEY` is set. Same two jobs, same number guard. The parser label is
-  `llm`, and `advice_log` records the model.
+- **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
+  `LLM_BASE_URL=https://api.groq.com/openai/v1`, `LLM_MODEL=openai/gpt-oss-120b`, low reasoning effort) via its
+  OpenAI-compatible chat API (`llm.py`, plain httpx). Claude wins when `ANTHROPIC_API_KEY` is set. Same two jobs, same
+  number guard. The parser label is `llm`, and `advice_log` records the model.
+  - **Gemini is out: Google refuses Render's Singapore servers** (`400 "User location is not supported for the API
+    use."`, read from `/api/health` `llm_error`, 4 Dec). It still works from the laptop in India.
+  - Groq measured 4 Dec: 6 of 6 test questions (Hindi, Awadhi, Bhojpuri; Roman and Devanagari) parsed and reworded,
+    1.7–3.6 s each with gpt-oss-120b (20b: 1.3–2.4 s, but it reworded one fewer). About 1,500 tokens a question.
+  - Free limits: **8,000 tokens a minute (about 5 questions) and 1,000 requests a day (about 500 questions)** per
+    model. Past that, or on any error, the rules answer with the same numbers; a rate limit waits at most 2 s.
+  - Both gpt-oss models confused the dialects (one miss each way), so two or more of a dialect's own marker words
+    (`rules_parser.MARKERS`) now outvote the model's language call.
+  - The Groq key also has `whisper-large-v3` (speech-to-text), a candidate if Bhashini doesn't come through.
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
   speech accuracy measured per language.
 - **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the

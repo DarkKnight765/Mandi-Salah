@@ -80,7 +80,7 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     def server(req):
         sent.append((str(req.url), req.headers["authorization"], json.loads(req.content)))
         if reply["status"] != 200:
-            return httpx.Response(reply["status"], json={"error": {"message": "quota"}})
+            return httpx.Response(reply["status"], headers=reply.get("headers"), json={"error": {"message": "quota"}})
         return httpx.Response(200, json={"choices": [{"finish_reason": "stop",
                                                       "message": {"content": json.dumps(fake)}}]})
     real = httpx.Client
@@ -96,9 +96,18 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     assert auth == "Bearer test-key" and body["response_format"]["type"] == "json_schema"
     assert s.parser == "llm" and s.village == "Haidergarh" and llm.model_name() == settings.llm_model
 
+    fake["language"] = "hi"                                 # the model misses the dialect:
+    assert parse.parse_query("Hamre paas 40 kuntal aloo hai").language == "hi"                 # one Awadhi word: model
+    assert parse.parse_query("Hamre paas 40 kuntal aloo hai, bechi ki ruki?").language == "awadhi"   # three: rules
+
     reply["status"] = 400                                   # a refused key or a used-up quota: the rules answer
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules"
     assert llm.last_error.startswith("HTTP 400") and "quota" in llm.last_error and "test-key" not in llm.last_error
+
+    reply.update(status=429, headers={"Retry-After": "30"})   # rate limited: one short retry, never a 30 s wait
+    slept = []
+    monkeypatch.setattr(llm.time, "sleep", slept.append)
+    assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules" and slept == [2]
 
 def test_missing_fields_are_reported():
     s = rules_parser.parse("aloo bechu ya ruku?")
