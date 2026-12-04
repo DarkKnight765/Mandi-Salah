@@ -7,6 +7,7 @@ so the demo never depends on the API being reachable.
 """
 import json
 import logging
+import time
 
 import anthropic
 import httpx
@@ -38,17 +39,20 @@ def model_name() -> str:
 
 
 def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None) -> str | None:
-    """OpenAI-style chat completion (Gemini's and xAI's compatible endpoints)."""
+    """OpenAI-style chat completion (Gemini's, Groq's and xAI's compatible endpoints)."""
     body = {"model": settings.llm_model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     if output_format:
         body["response_format"] = {"type": "json_schema",
                                    "json_schema": {"name": "fields", "schema": output_format["schema"], "strict": True}}
-    if settings.llm_model.startswith("gemini"):
+    if settings.llm_model.startswith(("gemini", "openai/gpt-oss")):
         body["reasoning_effort"] = "low"          # these jobs are simple; thinking only adds seconds
     global last_error
     try:
-        r = request_with_retry(c, "POST", "chat/completions", max_retries=1, json=body)
+        # a rate limit can ask for 30 s or more (Groq's free tier: 8,000 tokens a minute); the farmer shouldn't wait
+        # that long, so retry once after at most 2 s, then let the rules answer
+        r = request_with_retry(c, "POST", "chat/completions", max_retries=1, sleep=lambda s: time.sleep(min(s, 2)),
+                               json=body)
     except httpx.HTTPError as e:
         last_error = f"unreachable: {type(e).__name__}"
         log.warning("%s unreachable; using rule-based fallback", settings.llm_model)

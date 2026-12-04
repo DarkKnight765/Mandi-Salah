@@ -63,6 +63,10 @@ def parse_query(text: str) -> Slots:
     for field in ("crop", "quantity", "unit", "district", "vehicle"):
         if getattr(slots, field) is None and getattr(rules, field) is not None:
             setattr(slots, field, getattr(rules, field))
+    # models mix up Awadhi, Bhojpuri and Hindi (gpt-oss on Groq, 4 Dec: one miss each way); a dialect the rules
+    # pick out with two or more of its own words outvotes the model
+    if rules.language in ("awadhi", "bhojpuri") and rules_parser.dialect_scores(text)[rules.language] >= 2:
+        slots.language = rules.language
     return slots
 
 

@@ -54,11 +54,16 @@ def _has(text: str, words: list[str]) -> bool:
     return False
 
 
-def detect_language(text: str) -> str:
+def dialect_scores(text: str) -> dict[str, int]:
+    """How many of each dialect's own words the text uses."""
     low = text.lower()
     tokens = _TOKEN.findall(low)
-    scores = {lang: sum(1 for w in words if (w in low if " " in w else w in tokens))
-              for lang, words in MARKERS.items()}
+    return {lang: sum(1 for w in words if (w in low if " " in w else w in tokens)) for lang, words in MARKERS.items()}
+
+
+def detect_language(text: str) -> str:
+    tokens = _TOKEN.findall(text.lower())
+    scores = dialect_scores(text)
     best = max(scores, key=scores.get)
     if scores[best] > 0 and scores[best] > min(scores.values()):
         return best

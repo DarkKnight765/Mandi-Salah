@@ -21,6 +21,10 @@ services:
         sync: false
       - key: LLM_API_KEY
         sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1   # Gemini refuses Render's Singapore servers
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
       - key: WA_PHONE_NUMBER_ID
         sync: false
       - key: WA_ACCESS_TOKEN
