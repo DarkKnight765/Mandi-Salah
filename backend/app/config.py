@@ -12,6 +12,12 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
     claude_model: str = "claude-opus-5-5"
+    # used when ANTHROPIC_API_KEY is empty: any OpenAI-compatible chat API. Gemini by default (free tier); for Grok
+    # set LLM_BASE_URL=https://api.x.ai/v1 and LLM_MODEL to a Grok model
+    llm_api_key: str = Field("", validation_alias=AliasChoices("LLM_API_KEY", "GEMINI_API_KEY"))
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    # the lite model: ~1.3 s for these jobs; the larger flash models timed out on the free tier (4 Dec 2026)
+    llm_model: str = "gemini-flash-lite-latest"
 
     datagov_api_key: str = ""
     ceda_api_key: str = ""
@@ -31,6 +37,7 @@ class Settings(BaseSettings):
 
     textbee_api_key: str = ""
     textbee_device_id: str = ""
+    textbee_webhook_secret: str = ""   # the secret given when the webhook was registered
 
     public_base_url: str = ""
     # where answer links point; on Render it defaults to the service's own address, which serves the web app too

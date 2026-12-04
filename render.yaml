@@ -1,6 +1,6 @@
 # Render Blueprint: the whole demo as one free web service (Singapore, the nearest region to India).
 # The Dockerfile builds the web app and runs the API, which serves it: the site, the answer links sent to farmers and
-# the WhatsApp webhook share one permanent address, https://<service>.onrender.com (RENDER_EXTERNAL_URL).
+# the WhatsApp and SMS webhooks share one permanent address, https://<service>.onrender.com (RENDER_EXTERNAL_URL).
 # Prices come from backend/data/snapshot.db.gz, which the laptop refreshes after its daily pull and pushes; every push to
 # main redeploys. Render's free disk is wiped on restart, so nothing written here is kept.
 # Secrets (sync: false) are typed into the Render dashboard when the Blueprint is created, never into this file.
@@ -19,6 +19,8 @@ services:
         generateValue: true
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: LLM_API_KEY
+        sync: false
       - key: WA_PHONE_NUMBER_ID
         sync: false
       - key: WA_ACCESS_TOKEN
@@ -28,4 +30,10 @@ services:
       - key: BHASHINI_USER_ID
         sync: false
       - key: BHASHINI_API_KEY
+        sync: false
+      - key: TEXTBEE_API_KEY
+        sync: false
+      - key: TEXTBEE_DEVICE_ID
+        sync: false
+      - key: TEXTBEE_WEBHOOK_SECRET
         sync: false

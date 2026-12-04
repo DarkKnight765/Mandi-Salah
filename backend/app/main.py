@@ -15,7 +15,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ValidationError
 
-from . import dashboard, db, whatsapp
+from . import dashboard, db, sms, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -84,7 +84,7 @@ def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str |
     advice_id = uuid.uuid4().hex[:12]
     con.execute("INSERT INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),
-                 settings.claude_model if slots.parser == "claude" else "rules"))
+                 llm.model_name() if slots.parser == "llm" else "rules"))
     con.commit()
     return advice_id, record
 
@@ -113,25 +113,39 @@ async def wa_webhook(request: Request, tasks: BackgroundTasks):
     return {"ok": True}
 
 
+@app.post("/api/sms/webhook")
+async def sms_webhook(request: Request, tasks: BackgroundTasks):
+    """TextBee posts each SMS the gateway phone receives; acknowledge at once, reply by SMS afterwards."""
+    raw = await request.body()
+    if not sms.signature_ok(raw, request.headers.get("x-textbee-signature"), settings.textbee_webhook_secret):
+        raise HTTPException(403, "bad signature")
+    if m := sms.message(json.loads(raw)):
+        whatsapp.note("text message in", channel="sms")
+        tasks.add_task(wa_reply, m, "sms")
+    return {"ok": True}
+
+
+@app.get("/api/channels/recent")
 @app.get("/api/whatsapp/recent")
 def wa_recent():
-    """The last WhatsApp events since the service started, for debugging without the Render log."""
+    """The last WhatsApp and SMS events since the service started, for debugging without the Render log."""
     return list(whatsapp.RECENT)
 
 
-def wa_reply(m: dict) -> None:
+def wa_reply(m: dict, channel: str = "whatsapp") -> None:
     con = db.connect()
     first = con.execute("INSERT OR IGNORE INTO wa_seen VALUES (?, ?)", (m["id"], db.now_utc())).rowcount
     con.commit()
     if not first:
         return                                         # a re-delivery: answered already
     try:
-        body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel="whatsapp", query=q))
+        body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel=channel, query=q),
+                              sms=channel == "sms")
     except Exception as e:
-        log.exception("whatsapp reply failed")
-        whatsapp.note(f"reply failed: {type(e).__name__}", True)
+        log.exception("%s reply failed", channel)
+        whatsapp.note(f"reply failed: {type(e).__name__}", True, channel)
         body = compose.templates()["hi"]["wa_error"]
-    whatsapp.send_text(m["from"], body)
+    (sms.send_sms if channel == "sms" else whatsapp.send_text)(m["from"], body)
 
 
 @app.get("/api/answer/{advice_id}")
