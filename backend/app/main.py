@@ -52,7 +52,7 @@ class AskIn(BaseModel):
 @app.api_route("/api/health", methods=["GET", "HEAD"])   # HEAD for uptime pingers
 async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
-    return {"ok": True, "latest_price_date": latest}
+    return {"ok": True, "latest_price_date": latest, "llm": llm.model_name() if llm.client() else "rules"}
 
 
 @app.post("/api/ask")
