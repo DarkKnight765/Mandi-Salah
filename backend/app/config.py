@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     textbee_device_id: str = ""
     textbee_webhook_secret: str = ""   # the secret given when the webhook was registered
 
+    telegram_bot_token: str = ""       # from @BotFather; the webhook secret is derived from it
+
     public_base_url: str = ""
     # where answer links point; on Render it defaults to the service's own address, which serves the web app too
     frontend_url: str = Field("", validation_alias=AliasChoices("FRONTEND_URL", "RENDER_EXTERNAL_URL"))

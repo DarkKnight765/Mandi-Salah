@@ -27,6 +27,7 @@ export const T = {
       'This mandi’s price is far out of line with its neighbours. It may be a data-entry slip: confirm it before you travel.',
     source: 'Price', costs: 'Transport and mandi charges', history: 'Outlook history',
     msp: 'MSP', noMsp: (c: string) => `${c} has no MSP.`,
+    listen: 'Listen', stop: 'Stop',
     askAgain: 'Ask another question', loading: 'Working it out…', notFound: 'We could not find this answer.',
   },
   hi: {
@@ -43,6 +44,7 @@ export const T = {
       'इस मंडी का भाव आस-पास की मंडियों से बहुत अलग है। यह लिखने की गलती हो सकती है: जाने से पहले पक्का कर लें।',
     source: 'भाव', costs: 'भाड़ा और मंडी ख़र्च', history: 'पुराने भाव',
     msp: 'MSP', noMsp: (c: string) => `${c} पर MSP नहीं है।`,
+    listen: 'सुनें', stop: 'रोकें',
     askAgain: 'नया सवाल पूछें', loading: 'हिसाब लग रहा है…', notFound: 'यह जवाब नहीं मिला।',
   },
 } as const

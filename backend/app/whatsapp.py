@@ -123,13 +123,19 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
     if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
     _save(con, who, slots, origin)
-    ans = record["answer"]
+    return answer_text(advice_id, record, sms)
+
+
+def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
+    """The answer as a message, with the link to its page. Also the IVR's SMS copy after the call."""
+    ans, facts = record["answer"], record["facts"]
     body = ans["text"]
     if sms and ans["part_texts"] and facts["action"] in ("move", "sell_here"):
         # each SMS part holds ~67 Devanagari characters: drop the outlook sentence (the link has the calendar); a
         # hold or store answer keeps it, since its odds are the reason
         body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith("outlook"))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
+        say = compose.templates()[ans["lang"]]
         body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"
     return body
 

@@ -5,6 +5,7 @@ import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
 import { getAnswer, type Advice, type AnswerLang, type Facts } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, vehicleName, type UiLang } from '../lib/i18n'
+import { useSpeaker } from '../lib/speech'
 
 const DIALECTS: [AnswerLang, string][] = [['hi', 'हिंदी'], ['awadhi', 'अवधी'], ['bhojpuri', 'भोजपुरी'], ['en', 'English']]
 
@@ -59,6 +60,7 @@ export default function Answer() {
   const [data, setData] = useState<Advice | null>(null)
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState<AnswerLang | null>(null)
+  const speaker = useSpeaker(data?.answer.lang === 'en' ? 'en' : 'hi')
 
   useEffect(() => {
     let live = true
@@ -129,6 +131,7 @@ export default function Answer() {
             <h2 id="ans-h" className="sr-only">{t.inYourLanguage}</h2>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <p lang={answerLang} className="text-[1.15rem] leading-snug font-semibold">{lead}</p>
+              <div className="flex flex-wrap gap-2">
               <div role="group" aria-label={t.inYourLanguage} className="flex border-[1.5px] border-ink">
                 {DIALECTS.map(([l, label]) => (
                   <button key={l} type="button" aria-pressed={data.answer.lang === l} disabled={switching !== null}
@@ -138,6 +141,18 @@ export default function Answer() {
                     {switching === l ? '…' : label}
                   </button>
                 ))}
+              </div>
+              {speaker.available && data.answer.voice_text && (
+                <button type="button" onClick={() => speaker.toggle(data.answer.voice_text ?? '')} aria-pressed={speaker.speaking}
+                        className={`flex min-h-10 items-center gap-1.5 border-[1.5px] border-ink px-3 text-sm font-semibold ${
+                          speaker.speaking ? 'bg-ink text-white' : 'hover:bg-paper-dim'}`}>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
+                    <path d="M2 6h3l4-3.5v11L5 10H2z" fill="currentColor" />
+                    <path d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+                  </svg>
+                  {speaker.speaking ? t.stop : t.listen}
+                </button>
+              )}
               </div>
             </div>
             {why(f, m, lang) && <p className="mt-2 max-w-[60ch] text-[0.95rem] leading-snug text-muted">{why(f, m, lang)}</p>}

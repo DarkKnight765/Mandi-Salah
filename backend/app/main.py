@@ -5,6 +5,7 @@ Run: uvicorn app.main:app --reload   (from backend/)
 import hmac
 import json
 import logging
+import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -12,10 +13,10 @@ from typing import Literal
 
 import anyio
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 
-from . import dashboard, db, sms, whatsapp
+from . import dashboard, db, ivr, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -31,6 +32,9 @@ async def lifespan(_app):
     # frames, and Render's free plan has 512 MB and a tenth of a CPU, so 40 parallel threads (the default) only risk
     # a restart. Measured in Docker at 512 MB: see CLAUDE.md. async routes (health, the webhook's 200) skip the queue.
     anyio.to_thread.current_default_thread_limiter().total_tokens = 4
+    # on Render only, so a laptop run never steals the bot's webhook
+    if settings.telegram_bot_token and os.environ.get("RENDER_EXTERNAL_URL"):
+        await anyio.to_thread.run_sync(telegram.set_webhook, os.environ["RENDER_EXTERNAL_URL"])
     yield
 
 
@@ -38,6 +42,7 @@ app = FastAPI(title="Mandi Salah API", lifespan=lifespan)
 log = logging.getLogger(__name__)
 # our INFO lines (WhatsApp in/out, never phone numbers) next to uvicorn's in the Render log
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # its INFO lines print full URLs; Telegram's holds the bot token
 
 
 class AskIn(BaseModel):
@@ -126,6 +131,39 @@ async def sms_webhook(request: Request, tasks: BackgroundTasks):
     return {"ok": True}
 
 
+@app.post("/api/ivr")
+async def ivr_webhook(request: Request, tasks: BackgroundTasks):
+    """Twilio fetches each step of a call here. What was heard so far is in the query string, which Twilio signs."""
+    params = {k: str(v) for k, v in (await request.form()).items()}
+    url = ivr.public_url(request.url.path + (f"?{request.url.query}" if request.url.query else ""))
+    if not ivr.signature_ok(url, params, request.headers.get("x-twilio-signature"), settings.twilio_auth_token):
+        raise HTTPException(403, "bad signature")
+    xml = await anyio.to_thread.run_sync(ivr_step, params, dict(request.query_params), tasks)
+    return Response(xml, media_type="application/xml")
+
+
+def ivr_step(params: dict, query: dict, tasks: BackgroundTasks) -> str:
+    con = db.connect()
+    try:
+        return ivr.handle(con, params, query, lambda s, o, q: advise(con, s, o, channel="ivr", query=q),
+                          lambda to, body: tasks.add_task(sms.send_sms, to, body))
+    except Exception as e:                      # never leave the farmer in silence: say sorry and hang up
+        log.exception("ivr step failed")
+        whatsapp.note(f"step failed: {type(e).__name__}", True, "ivr")
+        return ivr.sorry()
+
+
+@app.post("/api/telegram/webhook")
+async def tg_webhook(request: Request, tasks: BackgroundTasks):
+    """Telegram posts each message to the bot here, with the secret set by telegram.set_webhook."""
+    if not telegram.secret_ok(request.headers.get("x-telegram-bot-api-secret-token")):
+        raise HTTPException(403, "bad secret")
+    if m := telegram.message(await request.json()):
+        whatsapp.note(f"{m['type']} message in", channel="telegram")
+        tasks.add_task(wa_reply, m, "telegram")
+    return {"ok": True}
+
+
 @app.get("/api/channels/recent")
 @app.get("/api/whatsapp/recent")
 def wa_recent():
@@ -139,6 +177,10 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
     con.commit()
     if not first:
         return                                         # a re-delivery: answered already
+    if channel == "sms" and ivr.wants_call(m):         # "call": ring the farmer back on their basic phone
+        if not ivr.call(m["from"]):
+            sms.send_sms(m["from"], compose.templates()["hi"]["ivr_call_failed"])
+        return
     try:
         body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel=channel, query=q),
                               sms=channel == "sms")
@@ -146,7 +188,7 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
         log.exception("%s reply failed", channel)
         whatsapp.note(f"reply failed: {type(e).__name__}", True, channel)
         body = compose.templates()["hi"]["wa_error"]
-    (sms.send_sms if channel == "sms" else whatsapp.send_text)(m["from"], body)
+    {"sms": sms.send_sms, "telegram": telegram.send_text}.get(channel, whatsapp.send_text)(m["from"], body)
 
 
 @app.get("/api/answer/{advice_id}")
@@ -156,11 +198,13 @@ def get_answer(advice_id: str, lang: str | None = None):
     if not row:
         raise HTTPException(404, "no such answer")
     rec = json.loads(row["recommendation_json"])
+    facts = dict(rec["facts"])
+    if facts.get("price_date"):
+        facts["price_date"] = date.fromisoformat(facts["price_date"])
     if lang and lang in compose.LANGS and lang != rec["answer"]["lang"]:
-        facts = dict(rec["facts"])
-        if facts.get("price_date"):
-            facts["price_date"] = date.fromisoformat(facts["price_date"])
         rec["answer"] = compose.render(facts, lang)
+    elif "voice_text" not in rec["answer"]:              # logged before answers carried a spoken version
+        rec["answer"]["voice_text"] = compose.render(facts, rec["answer"]["lang"])["voice_text"]
     return {"id": row["id"], "ts": row["ts"], "channel": row["channel"], "query": row["farmer_query"],
             "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec["facts"])}
 

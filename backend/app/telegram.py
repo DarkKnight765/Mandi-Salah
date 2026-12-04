@@ -1,0 +1,66 @@
+"""Telegram channel: the WhatsApp conversation, on a Telegram bot. Anyone can message it (no allowed list, no 24 h
+window, no business verification), so judges can try it on their own phones.
+
+Setup: create a bot with @BotFather, put its token in TELEGRAM_BOT_TOKEN on Render. On start the service points the
+bot's webhook at itself. The chat id is used only to send the reply; sessions are keyed by an HMAC of it, as on WhatsApp.
+"""
+import hashlib
+import hmac
+
+from .collectors.http import make_client, redact, request_with_retry
+from .config import settings
+from .whatsapp import note
+
+API = "https://api.telegram.org"
+PATH = "/api/telegram/webhook"
+
+
+def secret() -> str:
+    """The webhook secret Telegram echoes in X-Telegram-Bot-Api-Secret-Token, derived from the token: one key to set."""
+    return hashlib.sha256(f"mandi-salah-webhook:{settings.telegram_bot_token}".encode()).hexdigest()
+
+
+def secret_ok(header: str | None) -> bool:
+    return bool(settings.telegram_bot_token and header) and hmac.compare_digest(secret().encode(), header.encode())
+
+
+def message(update: dict) -> dict | None:
+    """A private-chat message in the WhatsApp message shape, so all channels share one conversation code."""
+    m = update.get("message") or {}
+    chat = m.get("chat") or {}
+    if chat.get("type") != "private" or "update_id" not in update:
+        return None                                    # groups and channels: not a farmer asking
+    out = {"from": f"tg:{chat['id']}", "id": f"tg:{update['update_id']}"}
+    if "location" in m:
+        return {**out, "type": "location", "location": m["location"]}
+    if "voice" in m or "audio" in m:
+        return {**out, "type": "audio"}
+    if text := m.get("text"):
+        return {**out, "type": "text", "text": {"body": "hi" if text.startswith("/start") else text}}
+    return None
+
+
+def send_text(to: str, body: str) -> None:
+    if not settings.telegram_bot_token:
+        note("reply not sent: TELEGRAM_BOT_TOKEN not set", True, "telegram")
+        return
+    with make_client(15) as c:
+        r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/sendMessage", max_retries=2,
+                               json={"chat_id": int(to.removeprefix("tg:")), "text": body})
+    if r.status_code >= 400:
+        note(f"send failed: HTTP {r.status_code} {redact(r.text[:300])}", True, "telegram")
+    else:
+        note("reply sent", channel="telegram")
+
+
+def set_webhook(base_url: str) -> None:
+    """Point the bot at this service (idempotent; runs on every Render start)."""
+    try:
+        with make_client(15) as c:
+            r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/setWebhook", max_retries=2,
+                                   json={"url": base_url.rstrip("/") + PATH, "secret_token": secret(),
+                                         "allowed_updates": ["message"]})
+        ok = r.status_code < 400 and r.json().get("ok")
+        note("webhook set" if ok else f"webhook not set: HTTP {r.status_code} {redact(r.text[:300])}", not ok, "telegram")
+    except Exception as e:     # never stop the service from starting over Telegram
+        note(f"webhook not set: {type(e).__name__}", True, "telegram")

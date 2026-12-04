@@ -41,3 +41,11 @@ services:
         sync: false
       - key: TEXTBEE_WEBHOOK_SECRET
         sync: false
+      - key: TELEGRAM_BOT_TOKEN          # from @BotFather; the service sets the bot's webhook itself on start
+        sync: false
+      - key: TWILIO_ACCOUNT_SID          # IVR callback; the call's URL is RENDER_EXTERNAL_URL/api/ivr
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
