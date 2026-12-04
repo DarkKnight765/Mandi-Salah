@@ -23,3 +23,6 @@ Thumbs.db
 
 # browser test screenshots
 .playwright-mcp/
+
+# the daily collector's local log (it changes every evening; not part of the code)
+backend/data/collector.log

@@ -1,11 +1,40 @@
 @echo off
 rem Daily price pull, run by Windows Task Scheduler at 18:30 IST. Output is appended to backend\data\collector.log.
 rem data.gov.in sometimes rate-limits (HTTP 429), so a failed pull is retried twice, 10 minutes apart.
+rem After a good pull the price snapshot is rebuilt and pushed to main, and Render redeploys with it.
+rem The push goes through a separate worktree (detached at origin/main, outside OneDrive), so the branch checked out
+rem here and any uncommitted work are never touched, and only backend/data/snapshot.db.gz is committed.
+rem   collect_daily.cmd             pull, then publish
+rem   collect_daily.cmd --dry-run   publish only, and push with --dry-run (a test that changes nothing remote)
 setlocal EnableDelayedExpansion
 cd /d "%~dp0..\backend"
+set "PY=C:\Users\harsh\.venvs\mandi-salah\Scripts\python.exe"
+set "LOG=data\collector.log"
+set "WT=C:\Users\harsh\.mandi-salah-publish"
+set "DRY="
+if /i "%~1"=="--dry-run" (set "DRY=--dry-run" & goto publish)
 for /l %%i in (1,1,3) do (
-  echo [!date! !time!] datagov pull, try %%i>> "data\collector.log"
-  "C:\Users\harsh\.venvs\mandi-salah\Scripts\python.exe" -m app.collectors.run datagov >> "data\collector.log" 2>&1 && exit /b 0
+  echo [!date! !time!] datagov pull, try %%i>> "%LOG%"
+  "%PY%" -m app.collectors.run datagov >> "%LOG%" 2>&1 && goto publish
   if %%i lss 3 ping -n 601 127.0.0.1 > nul
 )
+exit /b 1
+
+:publish
+git fetch -q origin main >> "%LOG%" 2>&1
+if not exist "%WT%\.git" git worktree add -q --detach "%WT%" origin/main >> "%LOG%" 2>&1
+rem two tries: if main moved while we committed, start again from the new main
+for /l %%i in (1,1,2) do (
+  git -C "%WT%" fetch -q origin main >> "%LOG%" 2>&1
+  git -C "%WT%" reset -q --hard origin/main >> "%LOG%" 2>&1
+  set "DATA_DIR=%WT%\backend\data"
+  "%PY%" -m app.snapshot >> "%LOG%" 2>&1
+  if errorlevel 1 (echo [!date! !time!] snapshot failed>> "%LOG%" & exit /b 1)
+  set "DATA_DIR="
+  git -C "%WT%" add backend/data/snapshot.db.gz
+  git -C "%WT%" diff --cached --quiet && (echo [!date! !time!] snapshot unchanged>> "%LOG%" & exit /b 0)
+  git -C "%WT%" commit -q -m "Price snapshot !date!" >> "%LOG%" 2>&1
+  git -C "%WT%" push -q !DRY! origin HEAD:main >> "%LOG%" 2>&1 && (echo [!date! !time!] snapshot pushed to main !DRY!>> "%LOG%" & exit /b 0)
+)
+echo [!date! !time!] snapshot push failed>> "%LOG%"
 exit /b 1
