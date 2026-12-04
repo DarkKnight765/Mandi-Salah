@@ -61,8 +61,8 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     - The filesystem is wiped on restart and free plans get no disk. The price DB ships as a dated **snapshot** with
       each deploy, gzipped (`backend/data/snapshot.db.gz`, ~7 MB; 50 MB unpacked) and unpacked by the Docker build. Move to free Postgres only if live updates without a redeploy are needed (about half a day).
   - **The daily collector stays on the team laptop.** It needs an Indian IP: Agmarknet blocks foreign IPs, and
-    data.gov.in from abroad is untested. Each evening: collect, `python -m app.snapshot`, commit
-    `snapshot.db.gz` and push to main (Render redeploys on every push to main).
+    data.gov.in from abroad is untested. Each evening `scripts/collect_daily.cmd` collects, builds the snapshot and
+    pushes `snapshot.db.gz` to main (Render redeploys on every push to main), all by itself (user OK, 4 Dec).
   - Keys go in Render's environment settings, never in the repo. ngrok is no longer needed.
   - The Python venv is outside OneDrive at `C:\Users\harsh\.venvs\mandi-salah`.
 - **Scope:**
@@ -233,7 +233,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - [x] (4 Dec) **Live on Render: https://mandi-salah.onrender.com** (Blueprint, Docker, free, Singapore).
   - Checked there: health with 3 Dec prices; the site and its deep links; a question answered in 1 s; mandi pages
     1.3–2.7 s; the dashboard 5 s; the webhook rejects a wrong verify token and unsigned posts.
-  - The memory cap (above) is not deployed yet: it waits on the user's OK to push to main.
+  - The memory cap (above) is deployed (PR #4).
 - [x] (4 Dec) **WhatsApp live on the Meta test number +1 555 188 4695** (app MandiSalah 2156755354981309, WABA
   1133208349325893, business 1153690711017117; the Meta account is a teammate's, Render is ours).
   - `WA_ACCESS_TOKEN` is now a **permanent system-user token** (never expires); the first one was the 24 h token and had
@@ -243,8 +243,16 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - 3 phones are on the test number's allowed list. A real "hi" reached Render (`POST /api/whatsapp/webhook 200`) without
     publishing the app. Changing app settings through the API is disabled for this app; use the dashboard.
 - [ ] UptimeRobot monitor on `/api/health` every 5 min (user account needed).
-- [ ] Daily collector scheduled (Windows Task Scheduler, 18:30 IST, `scripts/collect_daily.cmd`); waiting on the
-      user's OK
+- [x] (4 Dec) **Daily collector and publish, unattended:** Task Scheduler "MandiSalah Collector", 18:30 IST, runs
+      `scripts/collect_daily.cmd`.
+  - It pulls data.gov.in (3 tries, 10 min apart), builds the snapshot and pushes it to main, so Render redeploys
+    with the day's prices.
+  - The push goes through a separate worktree, `C:\Users\harsh\.mandi-salah-publish`, detached at origin/main and
+    outside OneDrive: the branch checked out in the repo and any uncommitted work are never touched. Only
+    `snapshot.db.gz` is committed; if main moves meanwhile, it retries once from the new main.
+  - `collect_daily.cmd --dry-run` tests the publish half with `git push --dry-run` (passed 4 Dec, 25 s).
+  - The task runs when the laptop wakes if 18:30 was missed, also on battery, with a 1 h limit.
+  - Log: `backend/data/collector.log`, no longer tracked by git.
 - [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
   - `engine/lookup.py`: each mandi's latest price within 7 days, as the median across that day's rows.
   - `engine/geo.py`: locate (Nominatim, cached; works offline from the district's mandis), road km via public OSRM
