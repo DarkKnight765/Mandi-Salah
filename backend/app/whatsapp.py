@@ -17,7 +17,7 @@ from .language import compose, parse
 from .language.slots import Slots
 
 log = logging.getLogger(__name__)
-RECENT: deque = deque(maxlen=30)   # last events for GET /api/whatsapp/recent: what happened, never numbers or text
+RECENT: deque = deque(maxlen=30)   # last WhatsApp and SMS events, for GET /api/channels/recent; never numbers or text
 SESSION = timedelta(minutes=30)
 FIELDS = ("crop", "variety", "quantity", "unit", "village", "district", "vehicle", "sell_within_days")
 # ponytail: a word list, so "hi" isn't taken for a village name; the Claude parser makes it moot once the key is in
@@ -39,9 +39,9 @@ def messages(payload: dict, kind: str = "messages") -> list[dict]:
             for m in (c.get("value") or {}).get(kind) or []]
 
 
-def note(event: str, failed: bool = False) -> None:
-    RECENT.append({"t": db.now_utc(), "event": event})
-    (log.warning if failed else log.info)("whatsapp %s", event)
+def note(event: str, failed: bool = False, channel: str = "whatsapp") -> None:
+    RECENT.append({"t": db.now_utc(), "channel": channel, "event": event})
+    (log.warning if failed else log.info)("%s %s", channel, event)
 
 
 def log_statuses(payload: dict) -> None:
@@ -79,13 +79,14 @@ def merge(old: Slots, new: Slots) -> Slots:
         out.language = new.language
     if new.intent != "advice":
         out.intent = new.intent
-    if new.parser == "claude":
-        out.parser = "claude"
+    if new.parser == "llm":
+        out.parser = "llm"
     return out
 
 
-def reply(con, msg: dict, advise) -> str:
-    """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's."""
+def reply(con, msg: dict, advise, sms: bool = False) -> str:
+    """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's.
+    sms: the same conversation by SMS, where a location can only be typed, not shared."""
     who = _who(msg["from"])
     slots, origin = _load(con, who)
     text, heard = None, False
@@ -115,14 +116,19 @@ def reply(con, msg: dict, advise) -> str:
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
     if missing:
         _save(con, who, slots, origin)
-        return " ".join(say[f"wa_need_{m}"] for m in missing)
+        return " ".join(say["sms_need_location" if sms and m == "location" else f"wa_need_{m}"] for m in missing)
 
     advice_id, record = advise(slots, origin, text)
     facts = record["facts"]
     if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
     _save(con, who, slots, origin)
-    body = record["answer"]["text"]
+    ans = record["answer"]
+    body = ans["text"]
+    if sms and ans["part_texts"] and facts["action"] in ("move", "sell_here"):
+        # each SMS part holds ~67 Devanagari characters: drop the outlook sentence (the link has the calendar); a
+        # hold or store answer keeps it, since its odds are the reason
+        body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith("outlook"))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
         body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"
     return body

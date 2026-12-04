@@ -61,9 +61,42 @@ def test_parse_query_merges_claude_output_with_rules(monkeypatch):
             "unit": "qtl", "village": "Haidergarh", "district": None, "vehicle": None, "sell_within_days": 0}
     monkeypatch.setattr(llm, "structured", lambda *a, **k: fake)
     s = parse.parse_query("हमरा लगे 40 क्विंटल आलू बा, ट्रैक्टर से बाराबंकी ले जाइब")
-    assert s.parser == "claude" and s.village == "Haidergarh"
+    assert s.parser == "llm" and s.village == "Haidergarh"
     assert s.district == "Barabanki" and s.vehicle == "tractor_trolley"  # filled from the rules
 
+
+
+def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
+    import json
+
+    import httpx
+
+    from app.config import settings
+    from app.language import llm, parse
+    fake = {"language": "awadhi", "intent": "advice", "crop": "potato", "variety": None, "quantity": 40,
+            "unit": "qtl", "village": "Haidergarh", "district": None, "vehicle": None, "sell_within_days": None}
+    sent, reply = [], {"status": 200}
+
+    def server(req):
+        sent.append((str(req.url), req.headers["authorization"], json.loads(req.content)))
+        if reply["status"] != 200:
+            return httpx.Response(reply["status"], json={"error": {"message": "quota"}})
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop",
+                                                      "message": {"content": json.dumps(fake)}}]})
+    real = httpx.Client
+    monkeypatch.setattr(llm.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(server), **kw))
+    monkeypatch.setattr(llm, "_client", None)
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    monkeypatch.setattr(settings, "llm_api_key", "test-key")
+
+    s = parse.parse_query("Hamre paas 40 kuntal aloo hai, Haidergarh")
+    url, auth, body = sent[-1]
+    assert url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert auth == "Bearer test-key" and body["response_format"]["type"] == "json_schema"
+    assert s.parser == "llm" and s.village == "Haidergarh" and llm.model_name() == settings.llm_model
+
+    reply["status"] = 400                                   # a refused key or a used-up quota: the rules answer
+    assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules"
 
 def test_missing_fields_are_reported():
     s = rules_parser.parse("aloo bechu ya ruku?")

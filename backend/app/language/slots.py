@@ -1,4 +1,4 @@
-"""What we extract from a farmer's question. Shared by the Claude parser and the rule-based fallback."""
+"""What we extract from a farmer's question. Shared by the LLM parser and the rule-based fallback."""
 from typing import Literal
 
 from pydantic import BaseModel
@@ -20,7 +20,7 @@ class Slots(BaseModel):
     district: str | None = None
     vehicle: Vehicle | None = None
     sell_within_days: int | None = None
-    parser: Literal["claude", "rules"] = "rules"
+    parser: Literal["llm", "rules"] = "rules"
 
     def missing(self) -> list[str]:
         """Fields we must ask the farmer for before giving advice."""

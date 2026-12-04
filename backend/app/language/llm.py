@@ -1,4 +1,6 @@
-"""Claude API access for the two language jobs: parsing questions and rephrasing templates.
+"""LLM access for the two language jobs: parsing questions and rephrasing templates.
+
+Claude when ANTHROPIC_API_KEY is set; otherwise an OpenAI-compatible API (Gemini, Grok) when LLM_API_KEY is.
 
 Every call returns None on any failure (no key, network, rate limit, refusal); callers then use the rule-based path,
 so the demo never depends on the API being reachable.
@@ -7,21 +9,55 @@ import json
 import logging
 
 import anthropic
+import httpx
 
+from ..collectors.http import request_with_retry
 from ..config import settings
 
 log = logging.getLogger(__name__)
-_client: anthropic.Anthropic | None = None
+_client: anthropic.Anthropic | httpx.Client | None = None
 
 # Models with a server-side refusal fallback. Haiku has none, so plain requests are sent there.
 _FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
 
 
-def client() -> anthropic.Anthropic | None:
+def client() -> anthropic.Anthropic | httpx.Client | None:
     global _client
     if _client is None and settings.anthropic_api_key:
         _client = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=30, max_retries=2)
+    elif _client is None and settings.llm_api_key:
+        _client = httpx.Client(base_url=settings.llm_base_url, timeout=30,
+                               headers={"Authorization": f"Bearer {settings.llm_api_key}"})
     return _client
+
+
+def model_name() -> str:
+    """The model that answers, for advice_log."""
+    return settings.claude_model if settings.anthropic_api_key else settings.llm_model
+
+
+def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None) -> str | None:
+    """OpenAI-style chat completion (Gemini's and xAI's compatible endpoints)."""
+    body = {"model": settings.llm_model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if output_format:
+        body["response_format"] = {"type": "json_schema",
+                                   "json_schema": {"name": "fields", "schema": output_format["schema"], "strict": True}}
+    if settings.llm_model.startswith("gemini"):
+        body["reasoning_effort"] = "low"          # these jobs are simple; thinking only adds seconds
+    try:
+        r = request_with_retry(c, "POST", "chat/completions", max_retries=2, json=body)
+    except httpx.HTTPError:
+        log.warning("%s unreachable; using rule-based fallback", settings.llm_model)
+        return None
+    if r.status_code >= 400:
+        log.warning("%s API error %s; using rule-based fallback", settings.llm_model, r.status_code)
+        return None
+    choice = (r.json().get("choices") or [{}])[0]
+    if choice.get("finish_reason") not in ("stop", None):
+        log.warning("%s stopped with %s; using rule-based fallback", settings.llm_model, choice.get("finish_reason"))
+        return None
+    return (choice.get("message") or {}).get("content")
 
 
 def _create(c: anthropic.Anthropic, **kw):
@@ -37,6 +73,8 @@ def _call(system: str, user: str, output_format: dict | None = None, max_tokens:
     c = client()
     if c is None:
         return None
+    if not isinstance(c, anthropic.Anthropic):
+        return _compat(c, system, user, output_format)
     output_config = {"effort": "low"}
     if output_format:
         output_config["format"] = output_format
@@ -65,7 +103,7 @@ def structured(system: str, user: str, schema: dict) -> dict | None:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        log.warning("Claude returned invalid JSON; using rule-based fallback")
+        log.warning("the LLM returned invalid JSON; using rule-based fallback")
         return None
 
 

@@ -37,6 +37,10 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (a) parse the farmer's words into slots and detect the language (hi / awadhi / bhojpuri);
   - (b) render the answer template, which uses `{placeholders}`, in that language.
   **It never computes or writes a number.** The number guard checks every language.
+- **LLM provider (user, 4 Dec 2026):** until the Claude key is in, Gemini (free tier, `LLM_API_KEY`, default
+  `gemini-3.8-flash`) or Grok (`LLM_BASE_URL=https://api.x.ai/v1`) via their OpenAI-compatible chat API (`llm.py`,
+  plain httpx). Claude wins when `ANTHROPIC_API_KEY` is set. Same two jobs, same number guard. The parser label is
+  `llm`, and `advice_log` records the model.
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
   speech accuracy measured per language.
 - **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the
@@ -314,8 +318,16 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     `FRONTEND_URL/answer/<id>`. Voice notes get "please type for now" until Bhashini.
   - Checked on real data (a copy of the DB): Bhojpuri in pieces, then a follow-up for paddy reusing the place. 86 tests (with the web-app route).
   - Still needed: the WA_* keys in `.env` / Render, and the callback URL set in Meta once deployed.
+- [x] (4 Dec) **SMS channel** (`app/sms.py`, `POST /api/sms/webhook`), via TextBee on the spare phone.
+  - Shares the WhatsApp conversation code (`whatsapp.reply(..., sms=True)`): same 30-min memory, same advice, logged
+    with channel `sms`. It asks for a typed place (no location pin by SMS).
+  - Signed posts only (`X-Textbee-Signature`, HMAC of the body with `TEXTBEE_WEBHOOK_SECRET`). It replies only to phone
+    numbers, never operator senders like "VM-AIRTEL". Re-deliveries are answered once (`wa_seen`, id `sms:<_id>`).
+  - A Hindi SMS part holds about 67 characters, and a full answer was 7–9 parts. So "sell here" and "move" answers
+    leave out the outlook sentence by SMS; the link has the calendar. Hold and store keep it.
+  - `GET /api/channels/recent` lists WhatsApp and SMS events (no numbers, no text). 90 tests.
 - [ ] Next steps:
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - DESIGN.md and the Impeccable finish review.
-  - Channels: IVR, SMS (need keys). WhatsApp is built; it needs its keys and the deployed callback URL.
+  - Channels: IVR (Twilio needs a top-up). WhatsApp waits on Meta business verification.
   - Set the Meta callback URL: `https://mandi-salah.onrender.com/api/whatsapp/webhook`.

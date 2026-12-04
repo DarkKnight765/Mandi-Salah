@@ -19,6 +19,8 @@ Built by Team KisanOps for the AI Kaushal Hackathon 2026 (InMobi and the Governm
 - On **WhatsApp** the same advice comes back as a text, with a link to the full page. The farmer can answer in pieces
   (crop and load first, then the village, or a shared location), and the dialect is kept across messages.
   Webhook: `/api/whatsapp/webhook`.
+- By **SMS** the same conversation runs from any basic phone: the farmer texts a gateway phone (TextBee, an Android
+  phone with an Indian SIM) and gets a shorter answer back by SMS, with the link. Webhook: `/api/sms/webhook`.
 - Officials get a dashboard for **paddy, wheat, mustard, potato and onion**, one crop at a time:
   - **sales below MSP while government buying is open** (paddy now), on a map
   - **low-price hotspots**: mandis paying 20–40% less than nearby mandis the same day, same variety and grade
@@ -38,8 +40,9 @@ compares the farmer's actual take-home with selling at the nearest mandi that da
 - Transport and mandi costs are still placeholder assumptions, labelled as such everywhere. Modal-price gaps can partly
   reflect quality. The evidence page lists every caveat.
 
-The language model (Claude) only understands the question and words the answer. **It never computes or writes a
-number**: a guard rejects any wording that adds or changes one.
+The language model only understands the question and words the answer: Claude when its key is set, otherwise Gemini
+(free tier) or Grok through their OpenAI-compatible APIs, otherwise the rule-based parser and the plain templates.
+**It never computes or writes a number**: a guard rejects any wording that adds or changes one.
 
 ## Data
 
@@ -59,7 +62,7 @@ cd backend
 copy .env.example .env          # then add your own keys; never commit .env
 python -m app.collectors.run datagov
 python -m uvicorn app.main:app --port 8000
-python -m pytest -q             # 86 tests
+python -m pytest -q             # 90 tests
 
 cd ..\frontend
 npm install
@@ -76,6 +79,7 @@ a dated price snapshot (`backend/data/snapshot.db.gz`) so the demo works through
 - `backend/app/language`: parsing and answers in 4 languages
 - `backend/app/backtest.py`: calibration and the evidence
 - `backend/app/dashboard.py`: the officials' view
-- `backend/app/whatsapp.py`: the WhatsApp channel (Meta Cloud API)
+- `backend/app/whatsapp.py`: the WhatsApp channel (Meta Cloud API) and the conversation code SMS shares
+- `backend/app/sms.py`: the SMS channel (TextBee)
 - `frontend/src`: the Panchang Calendar interface (see `DESIGN.md`)
 - `CLAUDE.md`: decisions, data findings and status

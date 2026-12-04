@@ -83,7 +83,7 @@ export interface Slots {
   village: string | null
   district: string | null
   vehicle: string | null
-  parser: 'claude' | 'rules'
+  parser: 'llm' | 'rules'
 }
 
 export interface Advice {

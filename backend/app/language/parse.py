@@ -1,4 +1,4 @@
-"""Question -> Slots. Claude first (handles free speech in all three languages), rules as the fallback."""
+"""Question -> Slots. The LLM first (handles free speech in all three languages), rules as the fallback."""
 from pydantic import ValidationError
 
 from . import llm, rules_parser
@@ -55,7 +55,7 @@ def parse_query(text: str) -> Slots:
     if not data:
         return rules
     try:
-        slots = Slots(**data, parser="claude")
+        slots = Slots(**data, parser="llm")
     except ValidationError:
         return rules
     # the dictionary-based district and vehicle matches are reliable; use them to fill gaps
