@@ -92,7 +92,7 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
                 <rect x={x} y={H - B - h} width={bw} height={h} className={b.from >= 0 ? 'fill-panchang' : 'fill-muted'} />
               )}
               <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0}
-                    aria-label={label} className="outline-none focus-visible:fill-ink/10 hover:fill-ink/5">
+                    aria-label={label} className="outline-none focus-visible:fill-ink/10 focus-visible:stroke-ink focus-visible:stroke-2 hover:fill-ink/5">
                 <title>{label}</title>
               </rect>
             </g>
