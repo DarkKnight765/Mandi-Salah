@@ -86,6 +86,7 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     real = httpx.Client
     monkeypatch.setattr(llm.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(server), **kw))
     monkeypatch.setattr(llm, "_client", None)
+    monkeypatch.setattr(llm, "last_error", None)
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "llm_api_key", "test-key")
 
@@ -97,6 +98,7 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
 
     reply["status"] = 400                                   # a refused key or a used-up quota: the rules answer
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules"
+    assert llm.last_error.startswith("HTTP 400") and "quota" in llm.last_error and "test-key" not in llm.last_error
 
 def test_missing_fields_are_reported():
     s = rules_parser.parse("aloo bechu ya ruku?")

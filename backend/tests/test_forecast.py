@@ -11,7 +11,8 @@ from app.language.slots import Slots
 
 ON = date(2025, 11, 20)
 NEAR = {"lat": 26.85, "lon": 80.95}
-WAIT6 = {"min_hold_win_share": 0.6}   # the waiting mechanism under test; the frozen config (costs.yaml) never waits
+# the waiting mechanism under test, pinned so these tests don't move when costs.yaml is recalibrated
+WAIT6 = {"min_hold_win_share": 0.6, "hold_horizon_days": 14}
 
 
 def rows(market, start, end, price_of):
@@ -138,11 +139,14 @@ def test_backtest_decision_cannot_see_the_sale_day_price(tmp_path, monkeypatch):
     assert [(r["action"], r["gain_per_qtl"]) for r in out] == [("sell_here", 0.0)]
 
 
-def test_frozen_rule_never_advises_waiting_but_still_shows_the_odds(make):
-    con = make(lambda d: 1000 + 5 * doy(d))    # a season where waiting would have paid every time
+def test_the_frozen_rule_waits_only_when_nine_in_ten_past_waits_paid(make):
+    con = make(lambda d: 1000 + 5 * doy(d))    # prices climb through each year and drop back at New Year
     s = Slots(crop="potato", quantity=40, vehicle="tractor_trolley")
-    frozen = decide_mod.decide(con, s, today=ON, origin=NEAR)
-    assert frozen["action"] == "sell_here" and frozen["hold_wins"] == 10 and frozen["calendar"]  # odds shown, not acted on
+    frozen = decide_mod.decide(con, s, today=ON, origin=NEAR)                 # costs.yaml: 9 in 10, over 30 days
+    assert frozen["hold_days"] == 30 and frozen["hold_wins"] == 8
+    assert frozen["action"] == "sell_here" and frozen["calendar"]              # 8 in 10: odds shown, not acted on
+    autumn = decide_mod.decide(con, s, today=date(2025, 9, 1), origin=NEAR)
+    assert (autumn["action"], autumn["hold_wins"], autumn["sell_on"]) == ("store", 10, "2025-10-01")
     assert decide_mod.decide(con, s, today=ON, origin=NEAR, rule_overrides=WAIT6)["action"] == "store"
     assert decide_mod.decide(con, s, today=ON, origin=NEAR)["action"] == "sell_here"   # overrides never leak into the file's rule
 

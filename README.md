@@ -35,8 +35,11 @@ A rolling-origin backtest runs the real engine on past dates. It uses only the p
 compares the farmer's actual take-home with selling at the nearest mandi that day.
 
 - **The rules were chosen on 2020–21 only.** 2022 onward was never used to pick anything.
-- **2,714 weekly decisions** for potato and paddy around Lucknow, Jan 2022 to Nov 2026. When the advice differed from
-  the nearest mandi, the farmer took home **a median of +₹130 a quintal more**, and came out ahead 88% of the time.
+- **2,757 weekly decisions** for potato and paddy around Lucknow, Jan 2022 to Oct 2026. When the advice differed from
+  the nearest mandi (1,309 times), the farmer took home **a median of +₹91 a quintal more**, and came out ahead 86% of
+  the time. Across all decisions the mean gain is +₹65 a quintal.
+- A mandi whose price is far out of line with its neighbours (likely an entry slip) is never the recommendation, and
+  the backtest gives it no credit either. Waiting is advised only when waiting paid in 9 of 10 past cases.
 - Transport and mandi costs are still placeholder assumptions, labelled as such everywhere. Modal-price gaps can partly
   reflect quality. The evidence page lists every caveat.
 

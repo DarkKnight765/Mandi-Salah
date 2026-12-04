@@ -16,6 +16,7 @@ from ..config import settings
 
 log = logging.getLogger(__name__)
 _client: anthropic.Anthropic | httpx.Client | None = None
+last_error: str | None = None   # why the last OpenAI-compatible call failed, for /api/health; never contains the key
 
 # Models with a server-side refusal fallback. Haiku has none, so plain requests are sent there.
 _FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
@@ -45,16 +46,19 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
                                    "json_schema": {"name": "fields", "schema": output_format["schema"], "strict": True}}
     if settings.llm_model.startswith("gemini"):
         body["reasoning_effort"] = "low"          # these jobs are simple; thinking only adds seconds
+    global last_error
     try:
         r = request_with_retry(c, "POST", "chat/completions", max_retries=1, json=body)
-    except httpx.HTTPError:
+    except httpx.HTTPError as e:
+        last_error = f"unreachable: {type(e).__name__}"
         log.warning("%s unreachable; using rule-based fallback", settings.llm_model)
         return None
     if r.status_code >= 400:
         # the reason (bad key, region, quota) is in the body; it never echoes the key
-        log.warning("%s API error %s: %s; using rule-based fallback", settings.llm_model, r.status_code,
-                    " ".join(redact(r.text[:400]).split()))
+        last_error = f"HTTP {r.status_code}: " + " ".join(redact(r.text[:400]).split())
+        log.warning("%s API error %s; using rule-based fallback", settings.llm_model, last_error)
         return None
+    last_error = None
     choice = (r.json().get("choices") or [{}])[0]
     if choice.get("finish_reason") not in ("stop", None):
         log.warning("%s stopped with %s; using rule-based fallback", settings.llm_model, choice.get("finish_reason"))

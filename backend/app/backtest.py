@@ -18,7 +18,7 @@ from statistics import mean, median
 from . import db
 from .config import settings
 from .collectors.http import make_client
-from .engine import geo, lookup, takehome
+from .engine import geo, lookup, rules, takehome
 from .engine.decide import decide
 from .language.slots import Slots
 
@@ -95,7 +95,7 @@ def summarize(rows: list[dict]) -> dict:
 
 # history comes from two sources: CEDA up to Oct 2025 (one row per mandi-day), then data.gov.in's variety-level feed
 ERA_SPLIT = "2025-10-15"
-ERAS = ("Jan 2022 - Oct 2025 (CEDA history)", "Oct 2025 - Nov 2026 (data.gov.in, variety level)")
+ERAS = ("Jan 2022 - Oct 2025 (CEDA history)", "Oct 2025 onward (data.gov.in, variety level)")
 
 
 CALIBRATION = (date(2020, 1, 1), date(2021, 12, 31))   # tuned here; 2022 onwards is reported untouched
@@ -128,8 +128,9 @@ def calibrate(con, client, step=14, log=print) -> tuple[dict, list[dict]]:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.backtest")
     p.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2022, 1, 1))
-    # last sale day the data can judge: the latest history (1 Dec 2026) minus a 14-day hold and the 3-day sale window
-    p.add_argument("--to", dest="end", type=date.fromisoformat, default=date(2026, 11, 14))
+    # default: the last sale day the data can judge, the latest price minus the waiting horizon and the sale window;
+    # any later and a wait could not be valued, so only sales would be scored
+    p.add_argument("--to", dest="end", type=date.fromisoformat, default=None)
     p.add_argument("--step", type=int, default=7)
     p.add_argument("--calibrate", action="store_true", help="tune the decision rules on 2020-21 and print them")
     a = p.parse_args(argv)
@@ -139,6 +140,9 @@ def main(argv=None) -> int:
         print("chosen on 2020-21:", best, "-> copy into data/rules/costs.yaml (decision) with this provenance")
         return 0
     con = db.connect()
+    if a.end is None:
+        latest = date.fromisoformat(con.execute("SELECT max(date) FROM prices").fetchone()[0])
+        a.end = latest - timedelta(days=rules.load("costs")["decision"]["hold_horizon_days"] + SALE_WINDOW)
     with make_client(30) as client:
         rows = run(con, client, start=a.start, end=a.end, step=a.step)
     report = {
@@ -160,8 +164,12 @@ def main(argv=None) -> int:
             "Decisions from different districts can share the same mandis, so they are not fully independent.",
             "Mandis are compared on one variety and grade at a time (Basmati filed under common paddy is not a "
             "better offer for common paddy).",
-            "The later period (data.gov.in, variety level) shows larger gains than Jan 2022 - Oct 2025 (CEDA). Both are "
-            "shown; the longer, earlier period is the more conservative estimate.",
+            "History comes from two sources (CEDA to Oct 2025, then data.gov.in at variety level); results are shown "
+            "for each.",
+            "A mandi whose price is more than 40% off its neighbours' is never the recommendation (it may be an entry "
+            "slip), so the advice is not credited with trips to suspicious prices.",
+            "Waiting is advised only when it paid in at least 9 of 10 past cases at that time of year (chosen on "
+            "2020-21); it is shown by action below.",
         ],
         "summary": summarize(rows) if rows else None, "decisions": rows,
     }
