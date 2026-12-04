@@ -53,8 +53,7 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
     if r.status_code >= 400:
         # the reason (bad key, region, quota) is in the body; it never echoes the key
         log.warning("%s API error %s: %s; using rule-based fallback", settings.llm_model, r.status_code,
-                    redact(r.text[:300]).replace("
-", " "))
+                    " ".join(redact(r.text[:400]).split()))
         return None
     choice = (r.json().get("choices") or [{}])[0]
     if choice.get("finish_reason") not in ("stop", None):
