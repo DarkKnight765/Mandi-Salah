@@ -381,7 +381,14 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Signed posts only: TextBee signature version 2, `X-Textbee-Signature: t=<unix>,v1=<HMAC of "t.body">` with
     `TEXTBEE_WEBHOOK_SECRET` (read from its `webhook.service.ts`; the docs show only the old form); older than 5 min
     is refused. The webhook is registered with `deliveryUrl` (`url` is refused). It replies only to phone
-    numbers, never operator senders like "VM-AIRTEL". Re-deliveries are answered once (`wa_seen`, id `sms:<_id>`).
+    numbers, never operator senders like "VM-AIRTEL". Re-deliveries are answered once (`wa_seen`, id `sms:<smsId>`).
+  - (6 Dec) **The first real SMS showed the payload is flat** (`webhookEvent`, `smsId`, `sender`, `message`,
+    `receivedAt`), not nested under `data` as first guessed: every real SMS had been ignored with a 200. Fixed.
+    Because the gateway phone can also be the test phone, an SMS matching (part of) a reply we sent in the last
+    15 min is ignored, so the gateway never answers its own answer in a loop.
+  - Testing between two smartphones: turn off **RCS chats** in Google Messages, or the text goes as an RCS chat
+    that TextBee never sees (seen 6 Dec). Basic phones always send real SMS. On realme, TextBee needs unrestricted
+    battery and "Receive SMS" on, or it stops catching SMS.
   - A Hindi SMS part holds about 67 characters, and a full answer was 7–9 parts. So "sell here" and "move" answers
     leave out the outlook sentence by SMS; the link has the calendar. Hold and store keep it.
   - `GET /api/channels/recent` lists WhatsApp and SMS events (no numbers, no text). 90 tests.
