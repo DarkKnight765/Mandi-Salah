@@ -37,6 +37,17 @@ def test_bhojpuri_devanagari():
     assert (s.crop, s.quantity, s.vehicle, s.district) == ("potato", 40, "tractor_trolley", "Barabanki")
 
 
+@pytest.mark.parametrize("said,crop,qty,place", [       # Bhojpuri as a phone recogniser writes it down
+    ("हमरा लगे चालीस कुंटल आलू बा बाराबंकी में आज बेचीं कि रुकीं", "potato", 40, "Barabanki"),
+    ("हमार पचीस कुंटल धान बा सीतापुर में का करीं", "paddy", 25, "Sitapur"),   # "का करीं" is not Awadhi "का करी"
+    ("पनरह कुंटल पियाज बा हरदोई में", "onion", 15, "Hardoi"),
+    ("40 कुंटल आलू बा बाराबंकी", "potato", 40, "Barabanki"),
+])
+def test_bhojpuri_speech_with_dialect_numbers_and_spellings(said, crop, qty, place):
+    s = rules_parser.parse(said)
+    assert (s.language, s.crop, s.quantity, s.unit, s.district) == ("bhojpuri", crop, qty, "qtl", place)
+
+
 def test_hindi_with_number_word_and_bags():
     s = rules_parser.parse("मेरे पास चालीस बोरी धान है, सीतापुर में बेचूं या रुकूं?")
     assert s.language == "hi"

@@ -38,7 +38,8 @@ def locate(con, client: httpx.Client | None, village: str | None = None, distric
         if client is None:
             continue
         try:
-            hit = nominatim(client, query)
+            # a farmer is waiting (a phone call gives up after about 15 s): one quick try, else the fallbacks below
+            hit = nominatim(client, query, max_retries=0, timeout=4)
         except httpx.HTTPError:
             hit = None
         if hit:
@@ -54,8 +55,10 @@ def locate(con, client: httpx.Client | None, village: str | None = None, distric
     return None
 
 
-def road_km(con, client: httpx.Client | None, origin: dict, mandis: list[dict]) -> dict[str, tuple[float, str]]:
-    """market -> (km, 'road' | 'estimate')."""
+def road_km(con, client: httpx.Client | None, origin: dict, mandis: list[dict], *, retries: int = 0,
+            timeout: float = 4) -> dict[str, tuple[float, str]]:
+    """market -> (km, 'road' | 'estimate'). The defaults suit a waiting farmer: one quick try, else the estimate;
+    the overnight roads collector passes more patient ones."""
     key = f"{origin['lat']:.3f},{origin['lon']:.3f}"
     out = {r["market"]: (r["km"], "road")
            for r in con.execute("SELECT market, km FROM road_km WHERE origin = ?", (key,))
@@ -64,8 +67,8 @@ def road_km(con, client: httpx.Client | None, origin: dict, mandis: list[dict]) 
     if todo and client is not None:
         coords = ";".join(f"{p['lon']},{p['lat']}" for p in [origin, *todo])
         try:
-            resp = request_with_retry(client, "GET", OSRM_TABLE + coords, max_retries=2,
-                                      params={"sources": "0", "annotations": "distance"}, timeout=20)
+            resp = request_with_retry(client, "GET", OSRM_TABLE + coords, max_retries=retries,
+                                      params={"sources": "0", "annotations": "distance"}, timeout=timeout)
             dist = resp.json().get("distances", [[]])[0] if resp.status_code == 200 else []
         except (httpx.HTTPError, ValueError):
             dist = []

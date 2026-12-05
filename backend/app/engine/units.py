@@ -5,7 +5,7 @@ DEFAULT_BAG_KG = 50.0  # a potato bori is commonly 50 kg; ASSUMPTION, the farmer
 
 UNIT_ALIASES = {
     "quintal": "qtl", "quintals": "qtl", "qtl": "qtl", "kuntal": "qtl", "kwintal": "qtl",
-    "क्विंटल": "qtl", "कुंतल": "qtl", "कुन्तल": "qtl",
+    "क्विंटल": "qtl", "क्विन्टल": "qtl", "कुंतल": "qtl", "कुन्तल": "qtl", "कुंटल": "qtl", "कुन्टल": "qtl",
     "kg": "kg", "kilo": "kg", "kilogram": "kg", "किलो": "kg",
     "tonne": "tonne", "ton": "tonne", "tonnes": "tonne", "टन": "tonne",
     "bag": "bag", "bags": "bag", "bori": "bag", "bora": "bag", "बोरी": "bag", "बोरा": "bag",

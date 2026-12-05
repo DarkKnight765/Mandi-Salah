@@ -97,9 +97,13 @@ def test_road_km_is_cached_and_falls_back_to_a_flagged_estimate(con):
     assert geo.road_km(con, ok, origin, mandis) == {"Far APMC": (31.4, "road")}
     assert geo.road_km(con, None, origin, mandis) == {"Far APMC": (31.4, "road")}      # from the cache
 
-    down = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    asked = []
+    down = httpx.Client(transport=httpx.MockTransport(lambda r: asked.append(r) or httpx.Response(503)))
     km, how = geo.road_km(con, down, {"lat": 27.0, "lon": 81.0}, mandis)["Far APMC"]
     assert how == "estimate" and km == pytest.approx(geo.haversine_km(27.0, 81.0, 26.93, 81.20) * 1.3)
+    assert len(asked) == 1                      # a farmer is waiting: one try, no retries with pauses
+    assert geo.locate(con, down, village="Nowhere", district="Lucknow")["how"] == "district-mandis-centre"
+    assert len(asked) == 3                      # the village, then the district: one try each, then the fallback
 
 
 def test_locate_works_offline_from_the_districts_mandis(con):

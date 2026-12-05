@@ -54,6 +54,13 @@ def spoken(doc):
     return " ".join(s.text or "" for s in doc.iter("Say"))
 
 
+def opening(line, key=None):
+    """The language menu, then the welcome in the language the key picks (no key: Hindi)."""
+    doc = step(line, "/api/ivr")
+    assert doc.find("Gather").get("input") == "dtmf" and spoken(doc).startswith(T["ivr_hello"])
+    return step(line, nxt(doc), **({"Digits": key} if key else {}))
+
+
 def test_only_steps_signed_by_twilio_are_answered(line):
     assert line.post("/api/ivr", data={"CallSid": "CA1"}).status_code == 403                    # unsigned
     assert step(line, "/api/ivr", token="someone-else").status_code == 403
@@ -64,7 +71,7 @@ def test_only_steps_signed_by_twilio_are_answered(line):
 
 
 def test_a_farmer_speaks_in_awadhi_and_hears_the_answer_without_digits(line):
-    doc = step(line, "/api/ivr")
+    doc = opening(line)                                                 # no key: the words decide the dialect
     g = doc.find("Gather")
     assert (g.get("input"), g.get("language")) == ("speech", "hi-IN") and spoken(doc) == T["ivr_welcome"]
 
@@ -87,8 +94,36 @@ def test_a_farmer_speaks_in_awadhi_and_hears_the_answer_without_digits(line):
     assert spoken(again).startswith(said.split("।")[0])
 
 
-def test_keypad_only_and_silence(line):
+def test_a_bhojpuri_caller_is_understood_in_one_sentence(line):
+    doc = opening(line)
+    assert {"बाराबंकी", "कुंटल", "धान"} <= set(doc.find("Gather").get("hints").split(", "))   # words to expect
+    doc = step(line, nxt(doc), SpeechResult="हमरा लगे चालीस कुंटल आलू बा, लखनऊ के लगे, बेचीं कि रुकीं")
+    assert doc.find("Hangup") is not None                               # nothing asked again: answered
+    row = main.db.connect().execute("SELECT slots_json FROM advice_log WHERE channel = 'ivr'").fetchone()
+    s = json.loads(row[0])
+    assert (s["language"], s["crop"], s["quantity"], s["unit"], s["district"]) ==            ("bhojpuri", "potato", 40, "qtl", "Lucknow")
+
+
+def test_the_language_key_decides_every_prompt_and_the_answer(line):
     doc = step(line, "/api/ivr")
+    tt = compose.templates()
+    assert all(tt[lang]["ivr_language"] in spoken(doc) for lang in ("hi", "awadhi", "bhojpuri"))
+    assert {s.get("voice") for s in doc.iter("Say")} == {settings.twilio_voice}
+    B = tt["bhojpuri"]
+    doc = step(line, nxt(doc), Digits="3")                              # 3 = Bhojpuri
+    assert spoken(doc) == B["ivr_welcome"]
+    doc = step(line, nxt(doc), SpeechResult="मेरे पास चालीस क्विंटल आलू है")    # the recogniser wrote plain Hindi
+    assert spoken(doc) == B["ivr_need_location"] and "lang=bhojpuri" in nxt(doc)
+    doc = step(line, nxt(doc), Digits="1")                              # 1 = Lucknow
+    said = spoken(doc)
+    assert "बेचीं" in said and B["ivr_sms_sent"] in said and not re.search(r"[0-9०-९]", said)   # Bhojpuri, in words
+    row = main.db.connect().execute("SELECT slots_json FROM advice_log WHERE channel = 'ivr'").fetchone()
+    assert json.loads(row[0])["language"] == "bhojpuri"
+    assert spoken(step(line, nxt(doc), Digits="1")).startswith(said.split("।")[0])   # heard again, still Bhojpuri
+
+
+def test_keypad_only_and_silence(line):
+    doc = opening(line)
     doc = step(line, nxt(doc))                                          # silence: Twilio follows the Redirect
     assert spoken(doc) == T["ivr_not_heard"] + " " + T["ivr_need_crop"]
     doc = step(line, nxt(doc), Digits="1")                              # 1 = potato
@@ -98,7 +133,7 @@ def test_keypad_only_and_silence(line):
     doc = step(line, nxt(doc), Digits="1")                              # 1 = Lucknow
     assert "बेचें" in spoken(doc) and line.sms[-1][0] == FARMER
 
-    doc = step(line, "/api/ivr")
+    doc = opening(line)
     for _ in range(ivr.TRIES - 1):
         doc = step(line, nxt(doc))
     doc = step(line, nxt(doc))                                          # third silence: goodbye, not a loop

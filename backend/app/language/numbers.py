@@ -14,7 +14,9 @@ _WORDS = ("शून्य एक दो तीन चार पाँच छह
 assert len(_WORDS) == 100
 
 WORD_TO_NUMBER = {w: i for i, w in enumerate(_WORDS)}
-WORD_TO_NUMBER.update({"पांच": 5, "छः": 6, "छे": 6, "सौ": 100})
+# other spellings, and the Awadhi/Bhojpuri forms a phone recogniser writes down (पनरह, सोरह, पचीस)
+WORD_TO_NUMBER.update({"पांच": 5, "छः": 6, "छे": 6, "सौ": 100, "पनरह": 15, "सोरह": 16, "बाइस": 22, "पचीस": 25,
+                       "चालिस": 40})
 
 
 def format_inr(n: float) -> str:
