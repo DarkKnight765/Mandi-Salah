@@ -7,13 +7,15 @@ import hashlib
 import hmac
 import json
 import logging
+
+import httpx
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
 from . import db
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
-from .language import compose, parse
+from .language import compose, parse, rules_parser
 from .language.slots import Slots
 
 log = logging.getLogger(__name__)
@@ -84,9 +86,34 @@ def merge(old: Slots, new: Slots) -> Slots:
     return out
 
 
+UNITS = {"hi": {"qtl": "क्विंटल", "kg": "किलो", "tonne": "टन", "bag": "बोरी"},
+         "en": {"qtl": "quintal", "kg": "kg", "tonne": "tonne", "bag": "bags"}}
+
+
+def understood(slots: Slots, origin: dict | None) -> str:
+    """What was understood ("धान · 25 क्विंटल · सीतापुर"), shown under a voice note's transcript, so a misheard
+    number or place is plain to see before the farmer relies on the answer."""
+    script = "en" if slots.language == "en" else "hi"
+    qty = f"{slots.quantity:g} {UNITS[script][slots.unit]}" if slots.quantity is not None and slots.unit else None
+    crop = compose.templates()["names"]["crops"][slots.crop][script] if slots.crop else None
+    district = slots.district and (slots.district if script == "en" else next(
+        (w for w in rules_parser.DISTRICTS.get(slots.district, []) if not w.isascii()), slots.district))
+    place = slots.village or district or (origin or {}).get("label")
+    return " · ".join(p for p in (crop, qty, place) if p)
+
+
 def reply(con, msg: dict, advise, sms: bool = False) -> str:
     """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's.
-    sms: the same conversation by SMS, where a location can only be typed, not shared."""
+    sms: the same conversation by SMS, where a location can only be typed, not shared.
+    msg["heard"]: a voice note's transcript (the message arrives as text): the reply starts with it."""
+    body, slots, origin = _reply(con, msg, advise, sms)
+    if heard := msg.get("heard"):
+        got = understood(slots, origin)
+        body = f"🎤 “{heard}”" + (f"\n→ {got}" if got else "") + f"\n\n{body}"
+    return body
+
+
+def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None]:
     who = _who(msg["from"])
     slots, origin = _load(con, who)
     text, heard = None, False
@@ -107,23 +134,24 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
             origin = None                              # a typed place replaces a shared location
         slots = merge(slots, new)
     say = compose.templates()[slots.language]
-    if msg.get("type") in ("audio", "voice"):
-        return say["wa_voice_soon"]
+    if msg.get("type") in ("audio", "voice"):        # a voice note that couldn't be heard (it arrives as text if it was)
+        return say["wa_voice_failed"], slots, origin
     if not heard:
         _save(con, who, slots, origin)
-        return say["wa_welcome"]
+        return say["wa_welcome"], slots, origin
 
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
     if missing:
         _save(con, who, slots, origin)
-        return " ".join(say["sms_need_location" if sms and m == "location" else f"wa_need_{m}"] for m in missing)
+        return (" ".join(say["sms_need_location" if sms and m == "location" else f"wa_need_{m}"] for m in missing),
+                slots, origin)
 
     advice_id, record = advise(slots, origin, text)
     facts = record["facts"]
     if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
     _save(con, who, slots, origin)
-    return answer_text(advice_id, record, sms)
+    return answer_text(advice_id, record, sms), slots, origin
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
@@ -138,6 +166,26 @@ def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
         say = compose.templates()[ans["lang"]]
         body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"
     return body
+
+
+def fetch_media(media_id: str) -> bytes | None:
+    """A voice note's audio: Meta turns the media id into a short-lived URL, fetched with the same token."""
+    if not settings.wa_access_token:
+        return None
+    auth = {"Authorization": f"Bearer {settings.wa_access_token}"}
+    try:
+        with make_client(20) as c:
+            r = request_with_retry(c, "GET", f"https://graph.facebook.com/{settings.wa_graph_version}/{media_id}",
+                                   max_retries=1, headers=auth)
+            if r.status_code < 400:
+                r = request_with_retry(c, "GET", r.json()["url"], max_retries=1, headers=auth)
+    except (httpx.HTTPError, KeyError, ValueError) as e:
+        note(f"voice note not fetched: {type(e).__name__}", True)
+        return None
+    if r.status_code >= 400:
+        note(f"voice note not fetched: HTTP {r.status_code} {redact(r.text[:200])}", True)
+        return None
+    return r.content
 
 
 def send_text(to: str, body: str) -> None:

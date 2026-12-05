@@ -21,7 +21,7 @@ from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
 from .engine.decide import decide, outlook_at, today_ist
-from .language import compose, llm, parse
+from .language import compose, llm, parse, stt
 from .language.slots import Slots
 
 
@@ -58,7 +58,7 @@ class AskIn(BaseModel):
 async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     return {"ok": True, "latest_price_date": latest, "llm": llm.model_name() if llm.client() else "rules",
-            "llm_error": llm.last_error}
+            "llm_error": llm.last_error, "stt_error": stt.last_error}
 
 
 @app.post("/api/ask")
@@ -181,8 +181,14 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
         if not ivr.call(m["from"]):
             sms.send_sms(m["from"], compose.templates()["hi"]["ivr_call_failed"])
         return
+    heard = None
     try:
-        body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel=channel, query=q),
+        if m.get("type") == "audio":            # a voice note: what Whisper hears is answered as if it were typed
+            fetch = telegram.fetch_voice if channel == "telegram" else whatsapp.fetch_media
+            if (audio := fetch(m["audio"]["id"])) and (heard := stt.transcribe(audio)):
+                m = {**m, "type": "text", "text": {"body": heard}, "heard": heard}
+        logged_as = f"{channel}_voice" if heard else channel
+        body = whatsapp.reply(con, m, lambda s, o, q: advise(con, s, o, channel=logged_as, query=q),
                               sms=channel == "sms")
     except Exception as e:
         log.exception("%s reply failed", channel)

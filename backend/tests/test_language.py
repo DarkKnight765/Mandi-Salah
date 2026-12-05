@@ -130,6 +130,36 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     monkeypatch.setattr(llm.time, "sleep", slept.append)
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules" and slept == [2]
 
+def test_voice_notes_go_to_whisper_in_hindi_script(monkeypatch):
+    import httpx
+
+    from app.config import settings
+    from app.language import stt
+    sent, reply = [], {"status": 200}
+
+    def server(req):
+        sent.append((str(req.url), req.headers["authorization"], req.read()))
+        if reply["status"] != 200:
+            return httpx.Response(reply["status"], json={"error": {"message": "could not process file"}})
+        return httpx.Response(200, json={"text": " हमरा लगे चालीस कुंटल आलू बा "})
+    real = httpx.Client
+    monkeypatch.setattr(stt, "make_client", lambda timeout: real(transport=httpx.MockTransport(server)))
+    monkeypatch.setattr(settings, "llm_api_key", "test-key")
+    monkeypatch.setattr(settings, "llm_base_url", "https://api.groq.com/openai/v1")
+
+    assert stt.transcribe(b"OggS") == "हमरा लगे चालीस कुंटल आलू बा"
+    url, auth, body = sent[-1]
+    assert url == "https://api.groq.com/openai/v1/audio/transcriptions" and auth == "Bearer test-key"
+    assert f'name="model"\r\n\r\n{settings.stt_model}'.encode() in body
+    assert b'name="language"\r\n\r\nhi' in body and b"OggS" in body       # Hindi: Devanagari, not Urdu
+    reply["status"] = 400
+    assert stt.transcribe(b"OggS") is None
+    assert stt.last_error.startswith("HTTP 400") and "test-key" not in stt.last_error
+    monkeypatch.setattr(settings, "llm_api_key", "")
+    n = len(sent)
+    assert stt.transcribe(b"OggS") is None and len(sent) == n                # no key: no call, the farmer types
+
+
 def test_missing_fields_are_reported():
     s = rules_parser.parse("aloo bechu ya ruku?")
     assert set(s.missing()) == {"quantity", "location"}
