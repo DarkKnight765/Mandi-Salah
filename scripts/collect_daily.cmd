@@ -4,7 +4,10 @@ rem data.gov.in sometimes rate-limits (HTTP 429), so a failed pull is retried tw
 rem After a good pull the price snapshot is rebuilt and pushed to main, and Render redeploys with it.
 rem The push goes through a separate worktree (detached at origin/main, outside OneDrive), so the branch checked out
 rem here and any uncommitted work are never touched, and only backend/data/snapshot.db.gz is committed.
+rem The task runs it windowless (conhost.exe --headless cmd.exe /c ...): on 4 Dec its console window was closed mid-run
+rem (exit 0xC000013A) and the day's prices never reached Render.
 rem   collect_daily.cmd             pull, then publish
+rem   collect_daily.cmd --publish   publish only (after a run that pulled but was cut off)
 rem   collect_daily.cmd --dry-run   publish only, and push with --dry-run (a test that changes nothing remote)
 setlocal EnableDelayedExpansion
 cd /d "%~dp0..\backend"
@@ -12,6 +15,7 @@ set "PY=C:\Users\harsh\.venvs\mandi-salah\Scripts\python.exe"
 set "LOG=data\collector.log"
 set "WT=C:\Users\harsh\.mandi-salah-publish"
 set "DRY="
+if /i "%~1"=="--publish" goto publish
 if /i "%~1"=="--dry-run" (set "DRY=--dry-run" & goto publish)
 for /l %%i in (1,1,3) do (
   echo [!date! !time!] datagov pull, try %%i>> "%LOG%"
