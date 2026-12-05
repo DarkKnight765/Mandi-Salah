@@ -18,6 +18,7 @@ from ..config import settings
 log = logging.getLogger(__name__)
 _client: anthropic.Anthropic | httpx.Client | None = None
 last_error: str | None = None   # why the last OpenAI-compatible call failed, for /api/health; never contains the key
+last_model: str | None = None   # the model that last answered: the main one, or the fallback when that was rate-limited
 
 # Models with a server-side refusal fallback. Haiku has none, so plain requests are sent there.
 _FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
@@ -35,7 +36,7 @@ def client() -> anthropic.Anthropic | httpx.Client | None:
 
 def model_name() -> str:
     """The model that answers, for advice_log."""
-    return settings.claude_model if settings.anthropic_api_key else settings.llm_model
+    return settings.claude_model if settings.anthropic_api_key else last_model or settings.llm_model
 
 
 def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None) -> str | None:
@@ -47,12 +48,19 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
                                    "json_schema": {"name": "fields", "schema": output_format["schema"], "strict": True}}
     if settings.llm_model.startswith(("gemini", "openai/gpt-oss")):
         body["reasoning_effort"] = "low"          # these jobs are simple; thinking only adds seconds
-    global last_error
-    try:
+    global last_error, last_model
+    fallback = settings.llm_fallback_model if settings.llm_fallback_model != settings.llm_model else ""
+
+    def post(model: str, retries: int) -> httpx.Response:
         # a rate limit can ask for 30 s or more (Groq's free tier: 8,000 tokens a minute); the farmer shouldn't wait
-        # that long, so retry once after at most 2 s, then let the rules answer
-        r = request_with_retry(c, "POST", "chat/completions", max_retries=1, sleep=lambda s: time.sleep(min(s, 2)),
-                               json=body)
+        # that long, so a retry waits at most 2 s, then the rules answer
+        return request_with_retry(c, "POST", "chat/completions", max_retries=retries,
+                                  sleep=lambda s: time.sleep(min(s, 2)), json={**body, "model": model})
+    try:
+        r, model = post(settings.llm_model, 0 if fallback else 1), settings.llm_model
+        if r.status_code == 429 and fallback:
+            # the free tier's limits are per model: when the main one is used up, the smaller one has its own
+            r, model = post(fallback, 1), fallback
     except httpx.HTTPError as e:
         last_error = f"unreachable: {type(e).__name__}"
         log.warning("%s unreachable; using rule-based fallback", settings.llm_model)
@@ -62,7 +70,7 @@ def _compat(c: httpx.Client, system: str, user: str, output_format: dict | None)
         last_error = f"HTTP {r.status_code}: " + " ".join(redact(r.text[:400]).split())
         log.warning("%s API error %s; using rule-based fallback", settings.llm_model, last_error)
         return None
-    last_error = None
+    last_error, last_model = None, model
     choice = (r.json().get("choices") or [{}])[0]
     if choice.get("finish_reason") not in ("stop", None):
         log.warning("%s stopped with %s; using rule-based fallback", settings.llm_model, choice.get("finish_reason"))

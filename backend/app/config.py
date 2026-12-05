@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     # the lite model: ~1.3 s for these jobs; the larger flash models timed out on the free tier (4 Dec 2026)
     llm_model: str = "gemini-flash-lite-latest"
+    # on a rate limit (Groq counts its free limits per model), the same question goes to this smaller model
+    llm_fallback_model: str = "openai/gpt-oss-20b"
     # voice notes, through the same key: Groq's Whisper (free tier: 7,200 audio seconds an hour)
     stt_model: str = "whisper-large-v3"
 

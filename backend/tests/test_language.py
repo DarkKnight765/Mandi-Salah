@@ -98,6 +98,8 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
 
     def server(req):
         sent.append((str(req.url), req.headers["authorization"], json.loads(req.content)))
+        if sent[-1][2]["model"] in reply.get("limited", ()):
+            return httpx.Response(429, headers={"Retry-After": "20"}, json={"error": {"message": "tokens per minute"}})
         if reply["status"] != 200:
             return httpx.Response(reply["status"], headers=reply.get("headers"), json={"error": {"message": "quota"}})
         return httpx.Response(200, json={"choices": [{"finish_reason": "stop",
@@ -106,6 +108,8 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     monkeypatch.setattr(llm.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(server), **kw))
     monkeypatch.setattr(llm, "_client", None)
     monkeypatch.setattr(llm, "last_error", None)
+    monkeypatch.setattr(llm, "last_model", None)
+    monkeypatch.setattr(settings, "llm_fallback_model", "small-model")
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "llm_api_key", "test-key")
     # the default (Gemini), whatever LLM_BASE_URL the local .env points at
@@ -120,6 +124,14 @@ def test_gemini_or_grok_stands_in_when_there_is_no_claude_key(monkeypatch):
     fake["language"] = "hi"                                 # the model misses the dialect:
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai").language == "hi"                 # one Awadhi word: model
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai, bechi ki ruki?").language == "awadhi"   # three: rules
+
+    reply["limited"] = {settings.llm_model}                 # the main model's free minute is used up:
+    slept = []
+    monkeypatch.setattr(llm.time, "sleep", slept.append)
+    assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "llm"                   # the smaller one answers
+    assert [b["model"] for _, _, b in sent[-2:]] == [settings.llm_model, "small-model"] and slept == []   # no waiting
+    assert llm.model_name() == "small-model"                # advice_log records the model that answered
+    reply["limited"] = set()
 
     reply["status"] = 400                                   # a refused key or a used-up quota: the rules answer
     assert parse.parse_query("Hamre paas 40 kuntal aloo hai").parser == "rules"

@@ -47,9 +47,13 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     1.7–3.6 s each with gpt-oss-120b (20b: 1.3–2.4 s, but it reworded one fewer). About 1,500 tokens a question.
   - Free limits: **8,000 tokens a minute (about 5 questions) and 1,000 requests a day (about 500 questions)** per
     model. Past that, or on any error, the rules answer with the same numbers; a rate limit waits at most 2 s.
+  - Because the limits are per model, a rate-limited question goes straight to `LLM_FALLBACK_MODEL`
+    (`openai/gpt-oss-20b`), which has its own allowance; `advice_log` records the model that answered. Measured 5 Dec:
+    13 questions back to back, all parsed by the LLM in about 27 s (before: rate-limited after 4).
   - Both gpt-oss models confused the dialects (one miss each way), so two or more of a dialect's own marker words
     (`rules_parser.MARKERS`) now outvote the model's language call.
-  - The Groq key also has `whisper-large-v3` (speech-to-text), a candidate if Bhashini doesn't come through.
+  - WhatsApp and Telegram voice notes go to Groq's `whisper-large-v3` on the same key (`app/language/stt.py`, free:
+    7,200 audio seconds an hour), with language `hi` so it writes Devanagari.
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
   speech accuracy measured per language.
 - **Calls (user, 5 Dec):** the priority is that a caller speaking Bhojpuri is *understood*; the reply may be in
@@ -62,8 +66,11 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     Awadhi or Bhojpuri voice; the Hindi voice reads them.
 - **Everything free until 9 Dec 2026, 11 pm (user, 5 Dec).** Free trials are fine (Twilio's trial credit pays for calls
   and the voice).
-- **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the
-  speech-to-text fallback. In IVR calls, Twilio's Hindi voice.
+- **Speech-to-text and text-to-speech (updated 5 Dec):** Bhashini keys never arrived, so nothing depends on them.
+  - Web app: the browser's own hi-IN speech, in and out.
+  - Calls: Twilio's hi-IN recognition, and Google's WaveNet Hindi voice.
+  - WhatsApp and Telegram voice notes: Groq Whisper.
+  - Bhashini stays an option for dialect-aware recognition if keys come.
 - **Channels:**
   - WhatsApp: Meta Cloud API test number (5 recipients; a 24h window, so the farmer messages first).
   - IVR: Twilio trial, as a callback (no Indian numbers without KYC; there's an English trial notice at the start of
@@ -365,7 +372,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Conversation memory for 30 min (`wa_sessions`), keyed by an HMAC of the phone number; the number is never stored.
     Slots merge across messages; the dialect is kept when a later message is just a place name.
   - The same `advise()` as `/api/ask` (decide, compose, `advice_log` with channel `whatsapp`), plus a link to
-    `FRONTEND_URL/answer/<id>`. Voice notes get "please type for now" until Bhashini.
+    `FRONTEND_URL/answer/<id>`. Voice notes: see the 5 Dec entry below.
   - Checked on real data (a copy of the DB): Bhojpuri in pieces, then a follow-up for paddy reusing the place. 86 tests (with the web-app route).
   - Still needed: the WA_* keys in `.env` / Render, and the callback URL set in Meta once deployed.
 - [x] (4 Dec) **SMS channel** (`app/sms.py`, `POST /api/sms/webhook`), via TextBee on the spare phone.
@@ -435,10 +442,20 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   prompt and the answer in that language. All 10 call prompts now exist in Awadhi and Bhojpuri (`ivr_*` in
   `data/language/templates.yaml`, `reviewed: false`: **a native speaker must check them**). Voice switched to Google's
   WaveNet Hindi. Tested with simulated signed Twilio steps (106 tests); no real call yet.
+- [x] (5 Dec) **Voice notes on WhatsApp and Telegram** (`app/language/stt.py`, `main.wa_reply`).
+  - The audio is fetched (Meta's media URL; Telegram's `getFile`), and Groq Whisper's transcript is answered as if
+    typed. Logged with channel `whatsapp_voice` / `telegram_voice`. `/api/health` shows `stt_error`.
+  - The reply starts with what was heard and what was understood, e.g. `🎤 “…”` then `→ आलू · 25 क्विंटल · लखनऊ`.
+    A test clip turned पचीस into "पाचस", which the model read as 55, so the farmer must see the quantity before
+    relying on the answer.
+  - Checked live with Groq on two synthetic clips (an English voice reading romanized Hindi): about 1 s each. Not yet on
+    real dialect speech: the team's 10 recordings per language will measure that.
+  - A note that can't be heard gets "please send it again, or type" in the farmer's language.
 - [ ] Next steps:
   - IVR goes live with: a Twilio top-up, a bought number (`TWILIO_FROM_NUMBER`), the farmer's number verified on
     the trial, and the `TWILIO_*` keys in `.env` and Render (declared in `render.yaml`). Then a real call to check
     the WaveNet voice reading Awadhi/Bhojpuri, the language menu, and hi-IN speech recognition on dialect speech.
-  - Bhashini, when keys arrive: WhatsApp voice notes (now "please type") and dialect-aware speech-to-text.
+  - Measure speech accuracy per language (user requirement) on the team's recordings: Whisper for voice notes, and a
+    real call for Twilio's hi-IN recognition.
   - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. Rechecked
     5 Dec on the new app: test number VERIFIED, quality GREEN, CONNECTED.
