@@ -50,7 +50,14 @@ def test_a_farmer_chats_in_pieces_and_gets_the_answer(bot):
     n = len(bot.tg)
     post(bot, 3, location={"latitude": NEAR["lat"], "longitude": NEAR["lon"]})          # Telegram retries: one reply
     post(bot, 4, voice={"file_id": "v", "duration": 3})
-    assert len(bot.tg) == n + 1 and bot.tg[-1][1] == t["awadhi"]["wa_voice_soon"]
+    assert len(bot.tg) == n + 1 and bot.tg[-1][1] == t["awadhi"]["wa_voice_failed"]
+    bot.heard["v2"] = "मेरे पास चालीस क्विंटल आलू है, लखनऊ"
+    post(bot, 5, voice={"file_id": "v2", "duration": 4})
+    assert bot.tg[-1][1].startswith("🎤 “मेरे पास चालीस क्विंटल आलू है, लखनऊ”\n→ आलू · 40 क्विंटल · लखनऊ")
+    assert "स्रोत" in bot.tg[-1][1]
+    bot.heard["v3"] = "धान"                                             # a follow-up: only the crop changes
+    post(bot, 6, voice={"file_id": "v3", "duration": 1})
+    assert "→ धान · 40 क्विंटल · लखनऊ" in bot.tg[-1][1]                   # the remembered quantity and place show too
 
 
 def test_webhook_and_replies_go_to_telegram(monkeypatch):

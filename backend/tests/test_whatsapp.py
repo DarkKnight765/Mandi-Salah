@@ -6,9 +6,9 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, whatsapp
+from app import main, telegram, whatsapp
 from app.config import settings
-from app.language import compose, llm
+from app.language import compose, llm, stt
 from test_decide import NEAR, TODAY, con, roads  # noqa: F401  (con and roads are fixtures)
 
 SECRET = "test-app-secret"
@@ -26,6 +26,11 @@ def api(con, roads, monkeypatch, tmp_path):  # noqa: F811
     client = TestClient(main.app)
     client.sent = []
     monkeypatch.setattr(whatsapp, "send_text", lambda to, body: client.sent.append((to, body)))
+    # voice notes without the network: a note's "audio" is its id, and heard[id] is what Whisper makes of it
+    client.heard = {}
+    monkeypatch.setattr(whatsapp, "fetch_media", lambda media_id: media_id.encode())
+    monkeypatch.setattr(telegram, "fetch_voice", lambda file_id: file_id.encode())
+    monkeypatch.setattr(stt, "transcribe", lambda audio, filename="voice.ogg": client.heard.get(audio.decode()))
     return client
 
 
@@ -76,7 +81,16 @@ def test_a_farmer_answers_in_pieces_and_gets_the_answer_in_their_dialect(api):
     post(api, {"from": PHONE, "id": "wamid.4", "type": "location",            # Meta re-delivers: no second reply
                "location": {"latitude": NEAR["lat"], "longitude": NEAR["lon"]}})
     post(api, {"from": PHONE, "id": "wamid.5", "type": "audio", "audio": {"id": "media", "voice": True}})
-    assert len(api.sent) == n + 1 and api.sent[-1][1] == t["awadhi"]["wa_voice_soon"]
+    assert len(api.sent) == n + 1 and api.sent[-1][1] == t["awadhi"]["wa_voice_failed"]   # not heard: again, or type
+
+    said = "हमरा लगे पचीस कुंटल आलू बा, लखनऊ"
+    api.heard["media2"] = said                                          # a Bhojpuri voice note, heard
+    post(api, {"from": PHONE, "id": "wamid.6", "type": "audio", "audio": {"id": "media2", "voice": True}})
+    body = api.sent[-1][1]
+    assert body.startswith(f"🎤 “{said}”\n→ आलू · 25 क्विंटल · लखनऊ\n\n")   # heard, and what was understood
+    assert "बेचीं" in body                                              # then the answer, in Bhojpuri
+    row = con.execute("SELECT * FROM advice_log WHERE channel = 'whatsapp_voice'").fetchone()
+    assert row["farmer_query"] == said and json.loads(row["slots_json"])["quantity"] == 25
 
     stored = " ".join(" ".join(map(str, r)) for tbl in ("wa_sessions", "advice_log")
                       for r in con.execute(f"SELECT * FROM {tbl}"))

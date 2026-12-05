@@ -7,6 +7,8 @@ bot's webhook at itself. The chat id is used only to send the reply; sessions ar
 import hashlib
 import hmac
 
+import httpx
+
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
 from .whatsapp import note
@@ -33,11 +35,32 @@ def message(update: dict) -> dict | None:
     out = {"from": f"tg:{chat['id']}", "id": f"tg:{update['update_id']}"}
     if "location" in m:
         return {**out, "type": "location", "location": m["location"]}
-    if "voice" in m or "audio" in m:
-        return {**out, "type": "audio"}
+    if voice := m.get("voice") or m.get("audio"):
+        return {**out, "type": "audio", "audio": {"id": voice["file_id"]}}
     if text := m.get("text"):
         return {**out, "type": "text", "text": {"body": "hi" if text.startswith("/start") else text}}
     return None
+
+
+def fetch_voice(file_id: str) -> bytes | None:
+    """A voice note's audio: getFile gives its path, then the file comes from the bot's file URL (the URL holds the
+    token, so it is never logged; httpx's own request logging is off in main.py)."""
+    if not settings.telegram_bot_token:
+        return None
+    bot = f"{API}/bot{settings.telegram_bot_token}"
+    try:
+        with make_client(20) as c:
+            r = request_with_retry(c, "GET", f"{bot}/getFile", max_retries=1, params={"file_id": file_id})
+            if r.status_code < 400:
+                path = r.json()["result"]["file_path"]
+                r = request_with_retry(c, "GET", f"{API}/file/bot{settings.telegram_bot_token}/{path}", max_retries=1)
+    except (httpx.HTTPError, KeyError, ValueError) as e:
+        note(f"voice note not fetched: {type(e).__name__}", True, "telegram")
+        return None
+    if r.status_code >= 400:
+        note(f"voice note not fetched: HTTP {r.status_code}", True, "telegram")
+        return None
+    return r.content
 
 
 def send_text(to: str, body: str) -> None:
