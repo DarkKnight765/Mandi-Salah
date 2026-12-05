@@ -53,9 +53,9 @@ def town_name(market: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def lookup(client: httpx.Client, query: str) -> tuple[float, float] | None:
+def lookup(client: httpx.Client, query: str, **kw) -> tuple[float, float] | None:
     resp = request_with_retry(client, "GET", URL, params={"q": query, "format": "json", "limit": 1,
-                                                         "countrycodes": "in"})
+                                                         "countrycodes": "in"}, **kw)
     if resp.status_code != 200:
         return None
     hits = resp.json()

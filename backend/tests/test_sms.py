@@ -20,7 +20,7 @@ PHONE = "+919800000002"
 @pytest.fixture
 def phone(api, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "textbee_webhook_secret", SECRET)
-    monkeypatch.setattr(geo, "nominatim", lambda client, query: None)       # no network: districts from mandis
+    monkeypatch.setattr(geo, "nominatim", lambda client, query, **kw: None)       # no network: districts from mandis
     api.sms = []
     monkeypatch.setattr(sms, "send_sms", lambda to, body: api.sms.append((to, body)))
     return api

@@ -87,6 +87,16 @@ def test_a_farmer_speaks_in_awadhi_and_hears_the_answer_without_digits(line):
     assert spoken(again).startswith(said.split("।")[0])
 
 
+def test_a_bhojpuri_caller_is_understood_in_one_sentence(line):
+    doc = step(line, "/api/ivr")
+    assert {"बाराबंकी", "कुंटल", "धान"} <= set(doc.find("Gather").get("hints").split(", "))   # words to expect
+    doc = step(line, nxt(doc), SpeechResult="हमरा लगे चालीस कुंटल आलू बा, लखनऊ के लगे, बेचीं कि रुकीं")
+    assert doc.find("Hangup") is not None                               # nothing asked again: answered
+    row = main.db.connect().execute("SELECT slots_json FROM advice_log WHERE channel = 'ivr'").fetchone()
+    s = json.loads(row[0])
+    assert (s["language"], s["crop"], s["quantity"], s["unit"], s["district"]) ==            ("bhojpuri", "potato", 40, "qtl", "Lucknow")
+
+
 def test_keypad_only_and_silence(line):
     doc = step(line, "/api/ivr")
     doc = step(line, nxt(doc))                                          # silence: Twilio follows the Redirect

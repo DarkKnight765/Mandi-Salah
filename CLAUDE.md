@@ -52,6 +52,9 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - The Groq key also has `whisper-large-v3` (speech-to-text), a candidate if Bhashini doesn't come through.
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
   speech accuracy measured per language.
+- **Calls (user, 5 Dec):** the priority is that a caller speaking Bhojpuri is *understood*; the reply may be in
+  Hindi or Bhojpuri. No speech service has a Bhojpuri recogniser, so the phone's hi-IN recognition writes it down and
+  our parser must read Bhojpuri as written that way.
 - **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the
   speech-to-text fallback. In IVR calls, Twilio's Hindi voice.
 - **Channels:**
@@ -391,6 +394,20 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     calls `setWebhook` on itself at start.
   - httpx's INFO logging is off in `main.py`: it printed full URLs, and Telegram's URL holds the bot token.
   - 100 tests.
+- [x] (5 Dec) **Bhojpuri callers understood.** Measured on 13 sentences written the way a phone recogniser writes
+  Bhojpuri (dialect kept, turned into Hindi, half and half; my approximations, not native-checked, so real recordings
+  must confirm):
+  - Rules alone: **5 → 11 of 13** understood (crop, quantity, unit, place). Fixed: the spelling कुंटल; the Bhojpuri
+    numbers पनरह, सोरह, पचीस; Bhojpuri "का करीं" no longer counts as Awadhi "का करी" (phrases match whole words);
+    हमार no longer counts as Awadhi (Bhojpuri uses it too). The 2 misses are places outside the rules' list; the call
+    then asks for the place.
+  - With Groq in front: **13 of 13**. Groq's free 8,000 tokens a minute ran out after 4 quick questions, so on a busy
+    demo the rules carry the load.
+  - The answer comes in Bhojpuri when two or more Bhojpuri words survive the recogniser, otherwise in Hindi.
+  - Twilio's `<Gather>` now gets our crop, unit and district words as `hints` (untested until a real call).
+  - Live place and road lookups try once (4 s) and then fall back (district centre, straight line x1.3). A stalled
+    Nominatim had taken 223 s with the collector's retries, which would have dropped the call. The overnight roads
+    collector keeps its retries.
 - [ ] Next steps:
   - Telegram: after the merge to main, check `getWebhookInfo` points at Render and that the bot answers.
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.

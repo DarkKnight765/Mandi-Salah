@@ -21,7 +21,7 @@ from .collectors.http import make_client, redact
 from .config import settings
 from .language import compose, parse
 from .language.numbers import to_ascii_digits
-from .language.rules_parser import _words_to_digits
+from .language.rules_parser import CROPS as CROP_WORDS, DISTRICTS as DISTRICT_WORDS, _words_to_digits
 from .language.slots import Slots
 from .whatsapp import FIELDS, answer_text, merge, note
 
@@ -33,6 +33,10 @@ DISTRICTS = {"1": "Lucknow", "2": "Barabanki", "3": "Sitapur", "4": "Unnao", "5"
 CALL_WORDS = {"call", "phone", "कॉल", "फोन", "फ़ोन"}
 KEEP = (*FIELDS, "language", "intent", "parser")    # the slots carried from step to step
 TRIES = 3                                            # asking for the same thing this often, then goodbye
+# words the phone recogniser should expect (Gather hints): our crops, units and districts, so a Bhojpuri caller's
+# place and crop come through even when the rest of the sentence is heard as Hindi
+HINTS = ", ".join(w for words in (*CROP_WORDS.values(), *DISTRICT_WORDS.values(), ["क्विंटल", "कुंटल", "बोरी", "बोरा"])
+                  for w in words if not w.isascii())
 
 
 def signature_ok(url: str, params: dict, header: str | None, token: str) -> bool:
@@ -62,7 +66,8 @@ def _ask(prompt: str, slots: Slots, ask: str, tries: int) -> str:
     url = escape(f"{PATH}?{urlencode({**state, 'step': 'heard', 'ask': ask, 'tries': tries})}")
     how = ('input="speech"' if ask == "all" else 'input="speech dtmf" finishOnKey="#"' if ask == "quantity"
            else 'input="speech dtmf" numDigits="1"')
-    return (f'<Gather {how} language="hi-IN" speechTimeout="auto" timeout="6" action="{url}" method="POST">'
+    return (f'<Gather {how} language="hi-IN" hints="{HINTS}" speechTimeout="auto" timeout="6" action="{url}" '
+            f'method="POST">'
             f'{_say(prompt)}</Gather><Redirect method="POST">{url}</Redirect>')
 
 

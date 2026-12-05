@@ -123,7 +123,7 @@ def cmd_roads(con) -> int:
             cached = {r[0] for r in con.execute("SELECT market FROM road_km WHERE origin = ?", (key,))}
             if all(m["market"] in cached for m in near):
                 continue
-            geo.road_km(con, client, o, near)
+            geo.road_km(con, client, o, near, retries=2, timeout=20)
             done += 1
             if i % 25 == 0:
                 print(f"roads: {i}/{len(mandis)} mandis", flush=True)

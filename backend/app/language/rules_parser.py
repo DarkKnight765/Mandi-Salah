@@ -23,10 +23,10 @@ VEHICLES = {
 }
 # Distinctive words per language (whole-word match). Hindi is the default when none match.
 MARKERS = {
-    "awadhi": ["hamre", "hamaar", "baatai", "ahai", "bechi", "ruki", "kai", "tohaar", "kaa kari",
-               "हमरे", "हमार", "बाटै", "बाटइ", "अहै", "हवै", "बेची", "रुकी", "कै", "तोहार", "का करी", "मा"],
-    "bhojpuri": ["ba", "bate", "bani", "hamni", "raua", "rauwa", "hokhi", "karin", "bechin", "rukin", "lage",
-                 "बा", "बाटे", "बानी", "हमनी", "रउआ", "रउरा", "होखी", "करीं", "बेचीं", "रुकीं", "लगे", "बाड़े", "नइखे"],
+    "awadhi": ["hamre", "baatai", "ahai", "bechi", "ruki", "kai", "tohaar", "kaa kari",
+               "हमरे", "बाटै", "बाटइ", "अहै", "हवै", "बेची", "रुकी", "कै", "तोहार", "का करी", "मा"],
+    "bhojpuri": ["ba", "bate", "bani", "hamni", "hamra", "jaib", "raua", "rauwa", "hokhi", "karin", "bechin", "rukin", "lage",
+                 "बा", "बाटे", "बानी", "हमनी", "हमरा", "जाइब", "रखीं", "रउआ", "रउरा", "होखी", "करीं", "बेचीं", "रुकीं", "लगे", "बाड़े", "नइखे"],
 }
 ENGLISH = ["should", "sell", "wait", "my", "have", "today", "store", "the"]
 DISTRICTS = {
@@ -56,9 +56,10 @@ def _has(text: str, words: list[str]) -> bool:
 
 def dialect_scores(text: str) -> dict[str, int]:
     """How many of each dialect's own words the text uses."""
-    low = text.lower()
-    tokens = _TOKEN.findall(low)
-    return {lang: sum(1 for w in words if (w in low if " " in w else w in tokens)) for lang, words in MARKERS.items()}
+    tokens = _TOKEN.findall(text.lower())
+    joined = f" {' '.join(tokens)} "        # a phrase counts only as whole words: Awadhi "का करी" is not in "का करीं"
+    return {lang: sum(1 for w in words if (f" {w} " in joined if " " in w else w in tokens))
+            for lang, words in MARKERS.items()}
 
 
 def detect_language(text: str) -> str:
