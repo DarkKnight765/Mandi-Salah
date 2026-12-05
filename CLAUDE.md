@@ -55,6 +55,13 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
 - **Calls (user, 5 Dec):** the priority is that a caller speaking Bhojpuri is *understood*; the reply may be in
   Hindi or Bhojpuri. No speech service has a Bhojpuri recogniser, so the phone's hi-IN recognition writes it down and
   our parser must read Bhojpuri as written that way.
+  - The call opens with a language menu: 1 Hindi, 2 Awadhi, 3 Bhojpuri. The key picks the language of every prompt and
+    of the answer, whatever the recogniser hears. No key: Hindi prompts, and the answer in the dialect the words show.
+  - Voice: Google's `hi-IN-Wavenet-E` through Twilio (`TWILIO_VOICE`; `Polly.Aditi` is the basic fallback). It is a
+    Twilio "Neural" voice at US$0.0032 per 100 characters, about 3 US cents a call from the trial credit. No service has an
+    Awadhi or Bhojpuri voice; the Hindi voice reads them.
+- **Everything free until 9 Dec 2026, 11 pm (user, 5 Dec).** Free trials are fine (Twilio's trial credit pays for calls
+  and the voice).
 - **Speech-to-text and text-to-speech:** Bhashini (free, Government of India) first; local faster-whisper as the
   speech-to-text fallback. In IVR calls, Twilio's Hindi voice.
 - **Channels:**
@@ -376,7 +383,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     `python -m app.ivr call +91...` for the demo.
   - The farmer speaks (Twilio's `<Gather input="speech" language="hi-IN">`) or uses the keypad: crop 1-5,
     quantity + #, district 1-9 (the demo region). After three failed asks for the same thing it says goodbye.
-  - The answer is `voice_text` in Polly.Aditi's Hindi voice, in the farmer's dialect. "Press 1 to hear it again",
+  - The answer is `voice_text` in the Hindi voice (`TWILIO_VOICE`), in the language picked from the opening menu (else
+    the farmer's dialect). "Press 1 to hear it again",
     and an SMS copy via TextBee (`whatsapp.answer_text`, shortened as for SMS). Logged with channel `ivr`.
   - State between steps rides in the action URL, which Twilio signs, so no number or call state is stored.
     `X-Twilio-Signature` is checked against `PUBLIC_BASE_URL` (or `RENDER_EXTERNAL_URL`) + path + query. It was
@@ -408,12 +416,16 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Live place and road lookups try once (4 s) and then fall back (district centre, straight line x1.3). A stalled
     Nominatim had taken 223 s with the collector's retries, which would have dropped the call. The overnight roads
     collector keeps its retries.
+- [x] (5 Dec) **Language menu on calls**: "1 Hindi, 2 Awadhi, 3 Bhojpuri" (each line in its own language), then every
+  prompt and the answer in that language. All 10 call prompts now exist in Awadhi and Bhojpuri (`ivr_*` in
+  `data/language/templates.yaml`, `reviewed: false`: **a native speaker must check them**). Voice switched to Google's
+  WaveNet Hindi. Tested with simulated signed Twilio steps (106 tests); no real call yet.
 - [ ] Next steps:
   - Telegram: after the merge to main, check `getWebhookInfo` points at Render and that the bot answers.
   - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - IVR goes live with: a Twilio top-up, a bought number (`TWILIO_FROM_NUMBER`), the farmer's number verified on
     the trial, and the `TWILIO_*` keys in `.env` and Render (declared in `render.yaml`). Then a real call to check
-    Polly.Aditi reading Awadhi/Bhojpuri and hi-IN speech recognition on dialect speech.
+    the WaveNet voice reading Awadhi/Bhojpuri, the language menu, and hi-IN speech recognition on dialect speech.
   - Bhashini, when keys arrive: WhatsApp voice notes (now "please type") and dialect-aware speech-to-text.
   - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. The keys
     were re-checked 5 Dec: system-user token valid, never expires; test number VERIFIED, quality GREEN.

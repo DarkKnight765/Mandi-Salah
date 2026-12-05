@@ -1,5 +1,8 @@
 """IVR channel (Twilio): a callback to a basic phone. The farmer speaks (Twilio's hi-IN speech-to-text) or presses keys,
 the same engine answers, Twilio's Hindi voice reads the answer with numbers as words, and a copy goes by SMS.
+The call opens with a language menu (1 Hindi, 2 Awadhi, 3 Bhojpuri): the key picks the language of every prompt
+and of the answer, whatever the speech recogniser makes of the caller's words. No key: Hindi prompts, and the
+answer in the dialect the words show.
 
 A call starts when the farmer texts "call" to the SMS number, or from the command line for the demo:
     python -m app.ivr call +91XXXXXXXXXX
@@ -26,7 +29,7 @@ from .language.slots import Slots
 from .whatsapp import FIELDS, answer_text, merge, note
 
 PATH = "/api/ivr"
-VOICE = "Polly.Aditi"            # Twilio's Hindi voice (Amazon Polly, hi-IN); it reads Awadhi and Bhojpuri text too
+LANGS = {"1": "hi", "2": "awadhi", "3": "bhojpuri"}                 # the opening menu
 CROPS = {"1": "potato", "2": "paddy", "3": "wheat", "4": "mustard", "5": "onion"}
 DISTRICTS = {"1": "Lucknow", "2": "Barabanki", "3": "Sitapur", "4": "Unnao", "5": "Hardoi", "6": "Rae Bareli",
              "7": "Ayodhya", "8": "Sultanpur", "9": "Lakhimpur Kheri"}            # the keypad menu in ivr_need_location
@@ -57,13 +60,18 @@ def _twiml(*verbs: str) -> str:
 
 
 def _say(text: str) -> str:
-    return f'<Say voice="{VOICE}" language="hi-IN">{escape(text)}</Say>' if text else ""
+    # a Hindi voice reads Awadhi and Bhojpuri too: no service offers a voice of their own
+    return f'<Say voice="{settings.twilio_voice}" language="hi-IN">{escape(text)}</Say>' if text else ""
 
 
-def _ask(prompt: str, slots: Slots, ask: str, tries: int) -> str:
+def _url(**q) -> str:
+    return escape(f"{PATH}?{urlencode({k: v for k, v in q.items() if v is not None})}")
+
+
+def _ask(prompt: str, slots: Slots, ask: str, tries: int, lang: str | None) -> str:
     """Listen for an answer. With nothing heard Twilio moves on to the Redirect: the same step, with nothing in it."""
     state = {k: v for k in KEEP if (v := getattr(slots, k)) is not None}
-    url = escape(f"{PATH}?{urlencode({**state, 'step': 'heard', 'ask': ask, 'tries': tries})}")
+    url = _url(**state, step="heard", ask=ask, tries=tries, lang=lang)
     how = ('input="speech"' if ask == "all" else 'input="speech dtmf" finishOnKey="#"' if ask == "quantity"
            else 'input="speech dtmf" numDigits="1"')
     return (f'<Gather {how} language="hi-IN" hints="{HINTS}" speechTimeout="auto" timeout="6" action="{url}" '
@@ -71,9 +79,9 @@ def _ask(prompt: str, slots: Slots, ask: str, tries: int) -> str:
             f'{_say(prompt)}</Gather><Redirect method="POST">{url}</Redirect>')
 
 
-def _close(advice_id: str, voice_text: str, extra: str = "") -> str:
-    t = compose.templates()["hi"]
-    again = escape(f"{PATH}?{urlencode({'step': 'again', 'id': advice_id})}")
+def _close(advice_id: str, voice_text: str, extra: str, lang: str | None) -> str:
+    t = compose.templates()[lang or "hi"]
+    again = _url(step="again", id=advice_id, lang=lang)
     return _twiml(_say(voice_text), _say(extra),
                   f'<Gather input="dtmf" numDigits="1" timeout="5" action="{again}" method="POST">'
                   f'{_say(t["ivr_repeat"])}</Gather>', _say(t["ivr_bye"]), "<Hangup/>")
@@ -97,15 +105,21 @@ def _heard(ask: str, said: str, keys: str) -> Slots:
 def handle(con, params: dict, query: dict, advise, send_sms) -> str:
     """One step of the call, as TwiML. params: Twilio's POST fields; query: this step's URL query.
     advise(slots, origin, query) -> (advice_id, record), as the web app's; send_sms(to, body) sends the copy."""
-    t = compose.templates()["hi"]
-    step = query.get("step", "start")
+    tt = compose.templates()
+    step, keys = query.get("step", "start"), (params.get("Digits") or "").strip()
     if step == "start":
-        return _twiml(_ask(t["ivr_welcome"], Slots(), "all", 0))
-    keys = (params.get("Digits") or "").strip()
+        menu = " ".join(tt[lang]["ivr_language"] for lang in LANGS.values())
+        url = _url(step="lang")
+        return _twiml(f'<Gather input="dtmf" numDigits="1" timeout="5" action="{url}" method="POST">'
+                      f'{_say(tt["hi"]["ivr_hello"] + " " + menu)}</Gather><Redirect method="POST">{url}</Redirect>')
+    lang = LANGS.get(keys) if step == "lang" else query.get("lang") if query.get("lang") in LANGS.values() else None
+    t = tt[lang or "hi"]
+    if step == "lang":
+        return _twiml(_ask(t["ivr_welcome"], Slots(), "all", 0, lang))
     if step == "again":
         row = con.execute("SELECT recommendation_json FROM advice_log WHERE id = ?", (query.get("id"),)).fetchone()
         if keys == "1" and row:
-            return _close(query["id"], json.loads(row[0])["answer"]["voice_text"])
+            return _close(query["id"], json.loads(row[0])["answer"]["voice_text"], "", lang)
         return _twiml(_say(t["ivr_bye"]), "<Hangup/>")
 
     slots = Slots(**{k: v for k, v in query.items() if k in KEEP})
@@ -115,13 +129,16 @@ def handle(con, params: dict, query: dict, advise, send_sms) -> str:
     heard = any(getattr(new, k) is not None for k in FIELDS) or new.intent != "advice"
     if heard:
         slots = merge(slots, new)
+    if lang:                                    # the key the caller pressed outranks what the recogniser heard
+        slots.language = lang
 
     if missing := slots.missing():
         nxt = missing[0]
         tries = tries + 1 if (nxt == ask or not heard) else 0
         if tries >= TRIES:
             return _twiml(_say(t["ivr_give_up"]), "<Hangup/>")
-        return _twiml(_ask(("" if heard else t["ivr_not_heard"] + " ") + t[f"ivr_need_{nxt}"], slots, nxt, tries))
+        return _twiml(_ask(("" if heard else t["ivr_not_heard"] + " ") + t[f"ivr_need_{nxt}"], slots, nxt, tries,
+                           lang))
 
     advice_id, record = advise(slots, None, said or None)
     ans = record["answer"]
@@ -130,14 +147,14 @@ def handle(con, params: dict, query: dict, advise, send_sms) -> str:
         if tries >= TRIES:
             return _twiml(_say(t["ivr_give_up"]), "<Hangup/>")
         slots = slots.model_copy(update={"village": None, "district": None})
-        return _twiml(_ask(ans["voice_text"] + " " + t["ivr_need_location"], slots, "location", tries))
+        return _twiml(_ask(ans["voice_text"] + " " + t["ivr_need_location"], slots, "location", tries, lang))
 
     # an outbound callback rings the farmer, who is "To"; a call they make to us would have them as "From"
     farmer = params.get("To") if params.get("Direction", "").startswith("outbound") else params.get("From")
     copy = bool(farmer and settings.textbee_api_key and settings.textbee_device_id)
     if copy:
         send_sms(farmer, answer_text(advice_id, record, sms=True))
-    return _close(advice_id, ans["voice_text"], t["ivr_sms_sent"] if copy else "")
+    return _close(advice_id, ans["voice_text"], t["ivr_sms_sent"] if copy else "", lang)
 
 
 def sorry() -> str:

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from_number: str = ""
+    # Google's Hindi WaveNet voice (a Twilio "Neural" voice, billed per 100 characters); "Polly.Aditi" is the basic one
+    twilio_voice: str = "Google.hi-IN-Wavenet-E"
 
     textbee_api_key: str = ""
     textbee_device_id: str = ""
