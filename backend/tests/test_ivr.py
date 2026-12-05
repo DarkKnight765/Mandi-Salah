@@ -39,6 +39,9 @@ def sign(url, params, token=TOKEN):
 def step(api, path, token=TOKEN, **fields):
     """Twilio fetching one step of the call: POST fields, signed over the full public URL."""
     params = {"CallSid": "CA1", "Direction": "outbound-api", "From": "+15550001111", "To": FARMER, **fields}
+    if path.startswith("http"):                 # every next step is absolute (the trial's proxy), on our address
+        assert path.startswith(BASE + "/api/ivr?")
+        path = path.removeprefix(BASE)
     r = api.post(path, data=params, headers={"X-Twilio-Signature": sign(BASE + path, params, token)})
     return r if r.status_code != 200 else ET.fromstring(r.text)
 

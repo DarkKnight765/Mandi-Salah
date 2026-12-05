@@ -460,7 +460,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     without it. The first real call (5 Dec, 6 s) hung up at once: Render refused Twilio's step with 403, as the trial
     fetches TwiML through its own proxy. So a step that fails the signature is answered only if its CallSid is a call
     live on our account (`ivr.live_call`, Twilio API, once per call), and refusals are logged (header present, user
-    agent; no secrets). The trial allows 5 s per step; on Render the answer step takes 2.7 s. Then a real call checks
+    agent; no secrets). The trial allows 5 s per step; on Render the answer step takes 2.7 s. The second real call
+    (19 s) got the menu (200) but its next step never reached Render: relative action URLs resolve against the
+    trial's proxy, so every action and redirect URL is now absolute (`_url`). Then a real call checks
     the WaveNet voice reading Awadhi/Bhojpuri, the language menu, and hi-IN speech recognition on dialect speech.
   - Measure speech accuracy per language (user requirement) on the team's recordings: Whisper for voice notes, and a
     real call for Twilio's hi-IN recognition.
