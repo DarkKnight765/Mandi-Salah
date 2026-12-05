@@ -19,7 +19,9 @@ from .engine.lookup import COMMODITY_NAMES
 
 def main() -> int:
     out = settings.data_dir / "snapshot.db"
-    out.unlink(missing_ok=True)
+    # a run cut off mid-build leaves a -journal; SQLite would "roll it back" into the next snapshot, so drop it too
+    for stale in (out, out.with_name(out.name + "-journal")):
+        stale.unlink(missing_ok=True)
     db.connect().execute("VACUUM INTO ?", (str(out),))
     snap = sqlite3.connect(out)
     snap.execute("DELETE FROM advice_log")

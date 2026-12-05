@@ -245,8 +245,17 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Checked there: health with 3 Dec prices; the site and its deep links; a question answered in 1 s; mandi pages
     1.3–2.7 s; the dashboard 5 s; the webhook rejects a wrong verify token and unsigned posts.
   - The memory cap (above) is deployed (PR #4).
-- [x] (4 Dec) **WhatsApp live on the Meta test number +1 555 188 4695** (app MandiSalah 2156755354981309, WABA
-  1133208349325893, business 1153690711017117; the Meta account is a teammate's, Render is ours).
+- [x] (5 Dec) **WhatsApp moved to the user's own Meta app** and checked end to end: a real "hi" was answered, delivered
+  and read in 3 s. Test number **+1 555 180 1773** (phone number ID 1465266353343436), app "HELLO" 29213799614927875,
+  WABA 1491243862961409 ("Test Messaging Account"). The same four `WA_*` keys are in `.env` and on Render.
+  - The webhook was set in the new dashboard: **Use cases → Connect on WhatsApp → Step 2. Production setup →
+    Configure Webhooks**, with **messages** subscribed. The app still had to be subscribed to the WABA by API
+    (`POST /{waba}/subscribed_apps`); the dashboard doesn't do it. The token can't list its WABA (it lacks
+    `business_management`), so the WABA ID comes from the dashboard.
+  - The system-user token **expires 2 Feb 2027** (not "Never"): regenerate it with no expiry after the finals.
+  - The old app below no longer gets replies: Render now checks the new app's secret.
+- [x] (4 Dec) **WhatsApp live on the Meta test number +1 555 188 4695** (superseded 5 Dec, above; app MandiSalah
+  2156755354981309, WABA 1133208349325893, business 1153690711017117; the Meta account is a teammate's, Render is ours).
   - `WA_ACCESS_TOKEN` is now a **permanent system-user token** (never expires); the first one was the 24 h token and had
     lapsed. Same value in `.env` and Render.
   - The app had to be subscribed to the WABA (`POST /{waba}/subscribed_apps`): until then Meta delivered nothing to us.
@@ -262,7 +271,12 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     outside OneDrive: the branch checked out in the repo and any uncommitted work are never touched. Only
     `snapshot.db.gz` is committed; if main moves meanwhile, it retries once from the new main.
   - `collect_daily.cmd --dry-run` tests the publish half with `git push --dry-run` (passed 4 Dec, 25 s).
+    `collect_daily.cmd --publish` publishes without pulling (to recover a run that pulled but was cut off).
   - The task runs when the laptop wakes if 18:30 was missed, also on battery, with a 1 h limit.
+  - **It runs windowless** (`conhost.exe --headless cmd.exe /c ...collect_daily.cmd`, set 5 Dec). On 4 Dec it ran as a
+    visible console: Modern Standby paused it from 18:55 to 19:13, the pull then worked, and the window was closed
+    during the snapshot build (exit `0xC000013A`), so Render kept 3 Dec prices. `snapshot.py` now also deletes the
+    `-journal` such a cut-off run leaves. 4 Dec was published by hand on 5 Dec with `--publish`.
   - Log: `backend/data/collector.log`, no longer tracked by git.
 - [x] Question -> answer works end to end on real data (2 Dec 2026), via `uvicorn app.main:app` (from `backend/`).
   - `engine/lookup.py`: each mandi's latest price within 7 days, as the median across that day's rows.
@@ -383,7 +397,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   ("हमरा लगे ... बा ... बानी"), which gpt-oss had called Awadhi. 8 of 8 live sample sentences right.
 - [x] (5 Dec) **Telegram channel** (`app/telegram.py`, `POST /api/telegram/webhook`): bot **@mandisalahbot**
   (t.me/mandisalahbot). `TELEGRAM_BOT_TOKEN` is in `.env` and in Render's Environment (set 5 Dec through the user's own
-  Chrome over its remote-debugging port; the other 11 variables were left untouched). It answers once this code is on main.
+  Chrome over its remote-debugging port; the other 11 variables were left untouched). **Live since PR #13 (merged
+  5 Dec):** the service set its own webhook on start, and the first two real messages were answered within about 1 s each.
   - Same conversation code as WhatsApp and SMS (`whatsapp.reply`): memory, location pins, "voice soon", the answer
     link. Logged with channel `telegram`. Private chats only. Re-deliveries are answered once (`wa_seen`, id `tg:<update_id>`).
   - Only `TELEGRAM_BOT_TOKEN` to set. The webhook secret is derived from it and checked against
@@ -392,11 +407,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - httpx's INFO logging is off in `main.py`: it printed full URLs, and Telegram's URL holds the bot token.
   - 100 tests.
 - [ ] Next steps:
-  - Telegram: after the merge to main, check `getWebhookInfo` points at Render and that the bot answers.
-  - Finish the CEDA backfill (potato + paddy), calibrate the hold rule, rerun the backtest.
   - IVR goes live with: a Twilio top-up, a bought number (`TWILIO_FROM_NUMBER`), the farmer's number verified on
     the trial, and the `TWILIO_*` keys in `.env` and Render (declared in `render.yaml`). Then a real call to check
     Polly.Aditi reading Awadhi/Bhojpuri and hi-IN speech recognition on dialect speech.
   - Bhashini, when keys arrive: WhatsApp voice notes (now "please type") and dialect-aware speech-to-text.
-  - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. The keys
-    were re-checked 5 Dec: system-user token valid, never expires; test number VERIFIED, quality GREEN.
+  - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. Rechecked
+    5 Dec on the new app: test number VERIFIED, quality GREEN, CONNECTED.
