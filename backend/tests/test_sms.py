@@ -27,9 +27,11 @@ def phone(api, monkeypatch):  # noqa: F811
 
 
 def post(api, i, text, sender=PHONE, secret=SECRET, age=0):
-    body = json.dumps({"event": "MESSAGE_RECEIVED", "timestamp": "2026-12-04T10:30:00Z", "data": {
-        "_id": f"m{i}", "sender": sender, "message": text, "receivedAt": "2026-12-04T10:30:00Z",
-        "device": {"_id": "dev", "enabled": True, "model": "test"}}}, separators=(",", ":"), ensure_ascii=False).encode()
+    # TextBee's real payload, flat (webhook.service.ts deliverNotification)
+    body = json.dumps({"smsId": f"m{i}", "message": text, "deviceId": "dev", "webhookSubscriptionId": "sub",
+                       "webhookEvent": "MESSAGE_RECEIVED", "idempotencyKey": f"k{i}", "sender": sender,
+                       "receivedAt": "2026-12-04T10:30:00.000Z", "simUsed": {"slot": 1}},
+                      separators=(",", ":"), ensure_ascii=False).encode()
     t = str(int(time.time()) - age)                      # TextBee's signature version 2: HMAC of "<t>.<body>"
     sig = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
     return api.post("/api/sms/webhook", content=body,
@@ -58,3 +60,13 @@ def test_a_farmer_texts_in_pieces_and_gets_the_answer_by_sms(phone):
 
     post(phone, 2, "Lucknow")                                           # TextBee re-delivers: no second SMS
     assert len(phone.sms) == 2 and phone.sent == []                    # and nothing went out on WhatsApp
+
+
+def test_the_gateway_never_answers_its_own_reply(phone, monkeypatch):
+    monkeypatch.setattr(sms, "_sent", {})
+    sms._sent[sms._norm("एह हफ्ता लखनऊ मंडी में बेच दीं।\nस्रोत: Agmarknet, 05-12-2026")] = time.time()
+    post(phone, 1, "एह हफ्ता लखनऊ मंडी में बेच दीं। स्रोत: Agmarknet, 05-12-2026")   # the copy, back at the gateway
+    post(phone, 2, "एह हफ्ता लखनऊ मंडी में बेच दीं।")                              # or one part of it
+    assert phone.sms == []
+    post(phone, 3, "Hamre paas 40 kuntal aloo hai")                                 # a farmer's text still gets a reply
+    assert len(phone.sms) == 1

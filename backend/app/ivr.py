@@ -71,7 +71,10 @@ def live_call(call_sid: str) -> bool:
         return False
     if r.status_code != 200 or r.json().get("status") not in ("queued", "ringing", "in-progress"):
         return False
-    _live.update({k: t for k, t in _live.items() if time.time() - t < 600} | {call_sid: time.time()})
+    now = time.time()
+    for old in [k for k, t in _live.items() if now - t >= 600]:
+        del _live[old]
+    _live[call_sid] = now
     return True
 
 

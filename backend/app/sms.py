@@ -31,14 +31,33 @@ def signature_ok(raw: bytes, header: str | None, secret: str, now: float | None 
 
 def message(payload: dict) -> dict | None:
     """A received SMS in the WhatsApp message shape, so both channels share one conversation code."""
-    d = payload.get("data") or {}
-    if payload.get("event") != "MESSAGE_RECEIVED" or not d.get("message") or not d.get("_id"):
+    # TextBee's payload is flat (webhook.service.ts deliverNotification, read 6 Dec): webhookEvent, smsId, sender,
+    # message, receivedAt. Our first guess nested it under "data", so every real SMS was ignored with a 200
+    if payload.get("webhookEvent") != "MESSAGE_RECEIVED" or not payload.get("message") or not payload.get("smsId"):
         return None
-    sender = (d.get("sender") or "").replace(" ", "")
+    sender = (payload.get("sender") or "").replace(" ", "")
     if not PHONE.fullmatch(sender):
         note("ignored an SMS from a non-phone sender", channel="sms")
         return None
-    return {"from": sender, "id": f"sms:{d['_id']}", "type": "text", "text": {"body": d["message"]}}
+    if _ours(payload["message"]):
+        note("ignored our own reply coming back", channel="sms")
+        return None
+    return {"from": sender, "id": f"sms:{payload['smsId']}", "type": "text", "text": {"body": payload["message"]}}
+
+
+_sent: dict[str, float] = {}   # each SMS body sent in the last 15 min (in memory only) -> when
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _ours(text: str) -> bool:
+    """An SMS we sent, coming back: the gateway phone texting itself (a call to the gateway's own number sends its copy
+    there) would otherwise answer its own answer, again and again. A long reply may arrive in parts, so a part counts.
+    Short texts ("call", "aloo") never match."""
+    t, now = _norm(text), time.time()
+    return len(t) >= 20 and any(t in body for body, at in _sent.items() if now - at < 900)
 
 
 def send_sms(to: str, body: str) -> None:
@@ -46,6 +65,10 @@ def send_sms(to: str, body: str) -> None:
     if not (settings.textbee_api_key and settings.textbee_device_id):
         note("reply not sent: TEXTBEE_API_KEY or TEXTBEE_DEVICE_ID not set", True, "sms")
         return
+    now = time.time()
+    for old in [b for b, t in _sent.items() if now - t >= 900]:
+        del _sent[old]
+    _sent[_norm(body)] = now
     with make_client(20) as c:
         r = request_with_retry(c, "POST", f"{API}/gateway/devices/{settings.textbee_device_id}/send-sms",
                                max_retries=2, headers={"x-api-key": settings.textbee_api_key},
