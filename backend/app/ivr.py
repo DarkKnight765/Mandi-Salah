@@ -174,8 +174,9 @@ def call(to: str) -> bool:
         return False
     try:
         with make_client(20) as c:      # no retries: a retried create could ring the farmer twice
+            # no Method: POST is Twilio's default, and the trial refuses the parameter (400 "limited parameter access")
             r = c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json", auth=(sid, token),
-                       data={"To": to, "From": settings.twilio_from_number, "Url": public_url(PATH), "Method": "POST"})
+                       data={"To": to, "From": settings.twilio_from_number, "Url": public_url(PATH)})
     except httpx.HTTPError as e:
         note(f"call failed: {type(e).__name__}", True, "ivr")
         return False
