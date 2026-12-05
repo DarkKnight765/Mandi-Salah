@@ -452,8 +452,10 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     real dialect speech: the team's 10 recordings per language will measure that.
   - A note that can't be heard gets "please send it again, or type" in the farmer's language.
 - [ ] Next steps:
-  - IVR goes live with: a Twilio top-up, a bought number (`TWILIO_FROM_NUMBER`), the farmer's number verified on
-    the trial, and the `TWILIO_*` keys in `.env` and Render (declared in `render.yaml`). Then a real call to check
+  - IVR (5 Dec): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
+    Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
+    parameter access"; dropped, POST is the default) but accepts our own `Url`. A call then needs the farmer's
+    number added as a **verified recipient** in the Twilio console (else 422 code 573002). Then a real call checks
     the WaveNet voice reading Awadhi/Bhojpuri, the language menu, and hi-IN speech recognition on dialect speech.
   - Measure speech accuracy per language (user requirement) on the team's recordings: Whisper for voice notes, and a
     real call for Twilio's hi-IN recognition.

@@ -165,7 +165,7 @@ def test_the_callback_asks_twilio_to_ring(monkeypatch):
     req = sent[0]
     form = dict(httpx.QueryParams(req.content.decode()))
     assert str(req.url) == "https://api.twilio.com/2010-04-01/Accounts/AC1/Calls.json"
-    assert form == {"To": FARMER, "From": "+15550001111", "Url": f"{BASE}/api/ivr", "Method": "POST"}
+    assert form == {"To": FARMER, "From": "+15550001111", "Url": f"{BASE}/api/ivr"}   # Method: the trial refuses it
     assert req.headers["authorization"] == "Basic " + base64.b64encode(f"AC1:{TOKEN}".encode()).decode()
 
     monkeypatch.setattr(settings, "public_base_url", "")
