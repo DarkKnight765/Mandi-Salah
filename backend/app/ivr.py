@@ -89,7 +89,9 @@ def _say(text: str) -> str:
 
 
 def _url(**q) -> str:
-    return escape(f"{PATH}?{urlencode({k: v for k, v in q.items() if v is not None})}")
+    # absolute: on the 2026 trial Twilio fetches our TwiML through its own proxy, and a relative next step resolved
+    # away from us (the first trial call's second step never reached Render, 5 Dec)
+    return escape(public_url(f"{PATH}?{urlencode({k: v for k, v in q.items() if v is not None})}"))
 
 
 def _ask(prompt: str, slots: Slots, ask: str, tries: int, lang: str | None) -> str:
