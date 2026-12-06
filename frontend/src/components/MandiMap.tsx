@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import type { Dashboard } from '../lib/api'
-import { GOLD, INK, PAPER, RED, square } from '../lib/map'
+import { GOLD, INK, PAPER, RED, WHITE, square } from '../lib/map'
 
 type Point = Dashboard['map'][number]
 const UP_BOUNDS: [[number, number], [number, number]] = [[77.05, 23.85], [84.65, 30.42]]
@@ -32,7 +32,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
 
     map.on('load', () => {
       if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', PAPER)
-      map.addImage('sq-reported', square(14, null, INK, 3), { pixelRatio: 2 })
+      map.addImage('sq-reported', square(18, WHITE, INK, 4), { pixelRatio: 2 })
       map.addImage('sq-check', square(24, GOLD, INK, 3), { pixelRatio: 2 })
       map.addImage('sq-below', square(24, RED, null), { pixelRatio: 2 })
       map.addSource('mandis', {
@@ -55,7 +55,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
         layout: { 'icon-image': 'sq-check', 'icon-allow-overlap': true, 'icon-size': 0.8 } })
       map.addLayer({ id: 'below', type: 'symbol', source: 'mandis', filter: ['in', ['get', 'kind'], ['literal', ['below', 'low']]],
         layout: { 'icon-image': 'sq-below', 'icon-allow-overlap': true,
-          'icon-size': ['interpolate', ['linear'], ['get', 'gap'], 0, 0.55, 300, 0.85, 700, 1.2] } })
+          'icon-size': ['interpolate', ['linear'], ['get', 'gap'], 0, 0.75, 300, 1, 700, 1.3] } })
 
       // hover: a card with the mandi's name, latest price and status; click (or tap): open the mandi's page
       const card = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '260px', offset: 10 })

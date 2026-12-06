@@ -10,6 +10,7 @@ export const INK: RGBA = [22, 20, 18, 255]
 export const RED: RGBA = [193, 18, 31, 255]
 export const GOLD: RGBA = [242, 169, 0, 255]
 export const PAPER = '#fbfaf6'
+export const WHITE: RGBA = [251, 250, 246, 255]   // PAPER, as pixels
 
 // a bundled app must point MapLibre at its worker file once (MapLibre 6 docs, Vite 8 / Rolldown snippet)
 maplibregl.setWorkerUrl(workerUrl)

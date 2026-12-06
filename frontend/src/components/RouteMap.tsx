@@ -1,6 +1,6 @@
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { INK, PAPER, RED, square } from '../lib/map'
+import { INK, PAPER, RED, WHITE, square } from '../lib/map'
 
 type Place = { lat: number; lon: number }
 type Line = { type: 'LineString'; coordinates: [number, number][] }
@@ -37,7 +37,7 @@ export default function RouteMap({ from, to, region, straightNote }: {
 
     map.on('load', async () => {
       if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', PAPER)
-      map.addImage('sq-from', square(22, [251, 250, 246, 255], INK, 5), { pixelRatio: 2 })
+      map.addImage('sq-from', square(22, WHITE, INK, 5), { pixelRatio: 2 })
       map.addImage('sq-to', square(28, RED, INK, 3), { pixelRatio: 2 })
       map.addSource('ends', {
         type: 'geojson',
