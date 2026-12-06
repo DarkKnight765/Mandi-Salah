@@ -32,7 +32,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
 
     map.on('load', () => {
       if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', PAPER)
-      map.addImage('sq-reported', square(18, WHITE, INK, 4), { pixelRatio: 2 })
+      map.addImage('sq-reported', square(20, INK, WHITE, 2), { pixelRatio: 2 })   // solid ink: white vanished on the pale map
       map.addImage('sq-check', square(24, GOLD, INK, 3), { pixelRatio: 2 })
       map.addImage('sq-below', square(24, RED, null), { pixelRatio: 2 })
       map.addSource('mandis', {
