@@ -1,11 +1,24 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
-import { getAnswer, type Advice, type AnswerLang, type Facts } from '../lib/api'
+import { getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, vehicleName, type UiLang } from '../lib/i18n'
 import { useSpeaker } from '../lib/speech'
+
+const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
+
+/** Google Maps directions from where we located the farmer (their pin, or the place they typed or said) to the mandi.
+ *  A mandi we could only place at its district centre is looked up by name instead. */
+const atDistrictCentre = (o: Option) => /district-(centre|fallback)$/.test(o.geocode_source ?? '')
+
+function directions(from: { lat: number; lon: number }, o: Option) {
+  return 'https://www.google.com/maps/dir/?' + new URLSearchParams({
+    api: '1', travelmode: 'driving', origin: `${from.lat},${from.lon}`,
+    destination: atDistrictCentre(o) ? `${o.market.replace(/\s*APMC$/, '')}, ${o.district}, Uttar Pradesh` : `${o.lat},${o.lon}`,
+  })
+}
 
 const DIALECTS: [AnswerLang, string][] = [['hi', 'हिंदी'], ['awadhi', 'अवधी'], ['bhojpuri', 'भोजपुरी'], ['en', 'English']]
 
@@ -92,6 +105,34 @@ export default function Answer() {
     s.vehicle ? vehicleName(s.vehicle, lang) : f.options?.length ? `${vehicleName(f.options[0].vehicle, lang)} (${t.assumed})` : null,
     s.village || s.district || f.origin?.label,
   ].filter(Boolean)
+
+  // the road to the advised mandi, for any answer that names one
+  const best = f.origin && f.options?.find((o) => o.market === f.best_mandi)
+  const place = s.village || s.district || f.origin?.label || ''
+  const route = f.origin && best && (
+    <section aria-labelledby="route-h" className="order-first border-t-2 border-ink pt-2 lg:order-none">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
+        <h2 id="route-h" className="text-[0.95rem] font-bold">{t.routeTo(m(best.market))}</h2>
+        <p className="text-sm text-muted">{t.byRoad(num(best.road_km), best.distance_how === 'estimate')}</p>
+      </div>
+      <Suspense fallback={<div className="h-64 w-full border border-rule bg-paper-dim lg:h-72" />}>
+        <RouteMap from={f.origin} to={best} region={t.routeRegion(place, m(best.market))} straightNote={t.straightNote} />
+      </Suspense>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{m(best.market)}</li>
+      </ul>
+      {atDistrictCentre(best) && <p className="pt-1 text-xs text-muted">{t.approxNote}</p>}
+      <a href={directions(f.origin, best)} target="_blank" rel="noreferrer"
+         className="mt-3 flex min-h-11 items-center justify-center gap-2 bg-ink px-4 font-semibold text-white hover:bg-ink/90">
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
+          <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M6 10V7.5h3.5M8 5.5l2 2-2 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+        </svg>
+        {t.directions}
+      </a>
+    </section>
+  )
 
   const answerLang = data.answer.lang === 'en' ? 'en' : 'hi'
   // the dialect line echoes only the action clause; the figures are stated once, in the line below it
@@ -190,6 +231,8 @@ export default function Answer() {
             ? <Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} />
             : f.options?.length ? <p className="border-t-2 border-ink pt-2 text-sm text-muted">{t.noOutlook}</p> : null}
           <Odds f={f} lang={lang} />
+          {/* phone: straight after the advice (order-first); desktop: under the odds, where the column has room */}
+          {route}
           {table && <div className="lg:hidden">{table}</div>}
         </div>
       </div>

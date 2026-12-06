@@ -7,6 +7,9 @@ export interface Option {
   market: string
   date: string
   district: string
+  lat: number
+  lon: number
+  geocode_source?: string
   modal_price: number
   road_km: number
   distance_how: 'road' | 'estimate'
@@ -48,7 +51,7 @@ export interface Facts {
   crop: string
   today: string
   qty_qtl?: number
-  origin?: { label: string; how: string } | null
+  origin?: { lat: number; lon: number; label: string; how: string } | null
   window_days?: number
   best_mandi?: string
   compare_mandi?: string
