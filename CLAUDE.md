@@ -230,8 +230,8 @@ python -m uvicorn app.main:app --port 8000
 python -m pytest -q
 cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
 ```
-- `frontend/node_modules` is a junction to `C:\Users\harsh\.node_modules\mandi-salah-frontend`, so OneDrive doesn't
-  sync it.
+- `frontend/node_modules` is a real folder in the main checkout (checked 6 Dec; no longer a junction). The work
+  worktree `C:\Users\harsh\.mandi-salah-work` links its own `frontend/node_modules` to it with a junction.
 - Deploy:
   - `render.yaml` (Blueprint) + `Dockerfile`: the web app and API as one service on Render's free plan, Singapore.
   - Check locally first: `docker build -t mandi-salah .` then
@@ -405,8 +405,10 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - `compose.render` now returns `voice_text` with every answer: the same text with numbers and dates as words.
     A test checks it has no digits in any dialect. Older log entries get it on read.
   - Checked in Playwright with a fake recogniser and a fake voice (headless has neither), at 390 and 1440 px.
-- [x] (4 Dec) **IVR callback** (`app/ivr.py`, `POST /api/ivr`). Built and tested with signed simulated requests;
-  **no real call yet** (the Twilio trial has no balance or number).
+- [x] (4 Dec) **IVR callback** (`app/ivr.py`, `POST /api/ivr`). Built and tested with signed simulated requests.
+  **Real calls work since 6 Dec** (PRs #17-#20): a 74 s Bhojpuri call answered with the SMS copy delivered; then a
+  farmer-style SMS "call" to the TextBee phone reached Render in 2 s, Twilio rang the phone 1 s later, and the 80 s
+  call ended with the SMS copy handed to the gateway.
   - Starts when the farmer texts "call" / "कॉल" to the SMS number (on failure they get `ivr_call_failed` by SMS), or
     `python -m app.ivr call +91...` for the demo.
   - The farmer speaks (Twilio's `<Gather input="speech" language="hi-IN">`) or uses the keypad: crop 1-5,
@@ -458,8 +460,15 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Checked live with Groq on two synthetic clips (an English voice reading romanized Hindi): about 1 s each. Not yet on
     real dialect speech: the team's 10 recordings per language will measure that.
   - A note that can't be heard gets "please send it again, or type" in the farmer's language.
+- [x] (6 Dec) **Road to the advised mandi on the answer page** (`components/RouteMap.tsx`): under the advice on a phone,
+  under the odds on desktop. OSRM's public router draws the road in the browser (the same router as the engine's road
+  km; a dashed straight line, labelled, if it fails in 8 s). "Directions in Google Maps" opens
+  `google.com/maps/dir/?api=1` from the located origin (the farmer's pin, or the place typed or said) to the mandi's
+  point; a mandi placed only at its district centre (`geocode_source` district-centre / district-fallback) is looked up
+  by name instead, with a note. Checked at 390 and 1440 px in both UI languages: Google gave 32.1 km for a 32 km row.
+  The shared MapLibre setup moved to `lib/map.ts`.
 - [ ] Next steps:
-  - IVR (5 Dec): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
+  - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
     parameter access"; dropped, POST is the default) but accepts our own `Url`. A call then needs the farmer's
     number added as a **verified tester** (One Console → Make a voice call → To → Add a verified tester; else 422
@@ -469,8 +478,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     live on our account (`ivr.live_call`, Twilio API, once per call), and refusals are logged (header present, user
     agent; no secrets). The trial allows 5 s per step; on Render the answer step takes 2.7 s. The second real call
     (19 s) got the menu (200) but its next step never reached Render: relative action URLs resolve against the
-    trial's proxy, so every action and redirect URL is now absolute (`_url`). Then a real call checks
-    the WaveNet voice reading Awadhi/Bhojpuri, the language menu, and hi-IN speech recognition on dialect speech.
+    trial's proxy, so every action and redirect URL is now absolute (`_url`). Still to check: the WaveNet voice
+    reading Awadhi, and hi-IN speech recognition on more dialect speech. On the trial only verified testers (5 at
+    most) get the call-back, so add a judge's phone first; about 70 free minutes remain.
   - Measure speech accuracy per language (user requirement) on the team's recordings: Whisper for voice notes, and a
     real call for Twilio's hi-IN recognition.
   - WhatsApp beyond the test number's 5 allowed phones needs Meta business verification and a real number. Rechecked
