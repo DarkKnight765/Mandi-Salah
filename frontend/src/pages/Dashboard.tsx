@@ -169,7 +169,7 @@ export default function Dashboard() {
           <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
             <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />{c.legendLow(s.has_msp && s.buying_open)}</li>
             <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-marigold" />{c.legendCheck}</li>
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-2.5 border-[1.5px] border-ink" />{c.legendReported}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-2.5 border-2 border-ink bg-paper" />{c.legendReported}</li>
           </ul>
         </section>
 
