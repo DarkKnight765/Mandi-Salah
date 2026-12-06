@@ -112,7 +112,17 @@ def test_variety_sentences_in_every_language_keep_placeholders_and_speak_digits_
 
 def test_msp_without_purchase_dates_does_not_claim_buying_is_closed():
     from app.engine import msp
-    st = msp.msp_status("maize", date(2026, 12, 6))
-    assert st["msp_rs_per_qtl"] == 2410 and st["window"] is None
-    facts = {"action": "msp_only", "crop": "maize", "msp": st}
-    assert compose.plan_parts(facts) == ["msp_no_dates"]
+    st = msp.msp_status("groundnut", date(2026, 12, 6))
+    assert st["msp_rs_per_qtl"] == 7517 and st["window"] is None and st["status"] == "no_dates"
+    assert compose.plan_parts({"action": "msp_only", "crop": "groundnut", "msp": st}) == ["msp_pss"]
+
+
+def test_coarse_grains_are_bought_only_in_their_listed_districts():
+    from app.engine import msp
+    here = msp.msp_status("maize", date(2026, 12, 6), district="Hardoi")
+    assert here["status"] == "open" and here["window"]["end"] == "2026-12-31"
+    assert compose.plan_parts({"action": "msp_only", "crop": "maize", "msp": here}) == \
+        ["msp_open", "msp_quality", "msp_centre_how"]                      # no allowance announced for maize
+    away = msp.msp_status("maize", date(2026, 12, 6), district="Lucknow")
+    assert away["status"] == "not_here" and away["window"] is None
+    assert compose.plan_parts({"action": "msp_only", "crop": "maize", "msp": away}) == ["msp_not_here"]

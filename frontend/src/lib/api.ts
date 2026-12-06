@@ -1,7 +1,7 @@
 // Shapes returned by the FastAPI backend (backend/app/main.py). Every number on screen comes from these.
 
 export type AnswerLang = 'hi' | 'awadhi' | 'bhojpuri' | 'en'
-export type Action = 'move' | 'sell_here' | 'hold' | 'store' | 'no_price' | 'no_location' | 'msp_only'
+export type Action = 'move' | 'sell_here' | 'hold' | 'store' | 'sell_msp' | 'no_price' | 'no_location' | 'msp_only'
 
 export interface Option {
   market: string
@@ -35,15 +35,41 @@ export interface Calendar {
   sell_window: string[]
 }
 
+type Words = { en: string; hi: string }
+
 export interface Msp {
   known: boolean
   has_msp: boolean
   msp_rs_per_qtl?: number
+  season?: string
+  buying?: 'centres' | 'pss' | 'cci' | 'none'
+  status?: 'open' | 'upcoming' | 'over' | 'no_dates' | 'not_here'
   procurement_open?: boolean
-  window?: { region?: string; start?: string; end?: string } | null
+  window?: { region?: string; start?: string; end?: string; source?: string; source_url?: string } | null
+  usual?: Words | null
+  allowance_rs_per_qtl?: number
+  quality?: { moisture_max_pct?: number; more?: Words } | null
+  centres?: { portal: string; portal_url: string; register_url?: string; helpline: string; payment_hours: number
+    needs?: Words; farmer_id?: Words; finder_url?: string; source_url?: string } | null
+  last_season?: string | null
+  last_season_url?: string | null
+  schemes?: string[]
+  scheme_info?: Record<string, { name: Words; office: Words; reported: Words; source: string; source_url: string; verify?: boolean }>
+  pss?: { portal: string; portal_url: string } | null
+  pulses_full?: boolean
   note?: string
   source?: string
   source_url?: string
+  verify?: boolean
+}
+
+/** Selling at a government purchase centre at MSP against the mandi sale advised (only while buying is open). */
+export interface MspCentre {
+  msp: number; allowance: number; transport_per_qtl: number; km: number; km_from: string | null; net_per_qtl: number
+  mandi: string; mandi_price: number; mandi_net_per_qtl: number; gain_per_qtl: number; gain_total: number
+  /** the nearest centre on UP's public list (names are in Hindi only); null when the nearest mandi stands in */
+  centre?: { name: string; agency: string; block: string; place: string; location: string; address: string
+    lat: number; lon: number } | null
 }
 
 export interface Facts {
@@ -58,6 +84,8 @@ export interface Facts {
   gain_per_qtl?: number
   gain_total?: number
   msp: Msp
+  msp_centre?: MspCentre | null
+  msp_gap?: number
   source?: string
   price_date?: string
   assumed?: boolean

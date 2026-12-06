@@ -57,6 +57,14 @@ decision:
     assumed transport, mandi and storage charges above. Replaces the 2 Dec rule (never wait, 14 days), which was
     chosen on partial history and before the horizon was part of the grid."
 
+# selling at a government purchase centre at MSP instead of the mandi (only while buying is open in the district)
+msp_centre:
+  min_gain_rs_per_qtl: 50     # a centre sale needs registration, a quality check and a wait for the bank payment,
+                              # so it must beat the mandi by more than a switch between mandis does (20)
+  # the centre's location isn't in our data: the trip to the nearest mandi with a price stands in for it
+  assumption: true
+  source: "placeholder rule; purchase-centre locations are not in our data"
+
 # simple holding cost when the crop is kept at home (no cold storage)
 holding:
   interest_pct_per_month: 1.0   # cost of waiting for the money

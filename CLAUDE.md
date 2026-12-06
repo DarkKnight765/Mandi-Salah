@@ -186,6 +186,11 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   lists, commodity ids: Potato 24, Paddy(Common) 2, Paddy(Fine/Grade A) 620, Wheat 1, Mustard 12, Onion 23).
 
 **Other data**
+- **UP purchase centres: eproc.up.gov.in public report** (`CentreCountReport_Agency.aspx`, no login or captcha;
+  checked 7 Dec 2026). A district list per crop (`CenterCountRepeat_District.aspx?Dcode=base64("0_15_<crop>")`, crop
+  1 paddy, 3 bajra, 4 maize, 5 jowar, year 15 = 2026-27), then one page per district listing every centre with agency,
+  block, location type and lat/lon. 4,973 paddy centres (the official count), 288 bajra, 120 maize, 97 jowar.
+  **We never store the in-charge's name or mobile**: the toll-free 1800-1800-150 is the contact we give.
 - mandi-api.vercel.app: unofficial and its endpoints have changed. Last resort only; never a demo dependency.
 - Geography: LGD has codes but no coordinates. Demo villages are hand-geocoded. Road distance comes from OSRM (cached);
   haversine×1.3 is the flagged fallback.
@@ -227,6 +232,7 @@ python -m app.collectors.run master      # Agmarknet master data: UP mandis (no 
 python -m app.collectors.run datagov     # today's UP prices (needs DATAGOV_API_KEY)
 python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # history; 40 calls/hour, resumable
 python -m app.collectors.run roads       # road km between neighbouring mandis (public OSRM), cached
+python -m app.collectors.run centres    # UP purchase centres (eproc public report) -> data/purchase_centres.csv.gz
 python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
 python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
 python -m app.crops                      # feed labels and commodities the crop catalogue doesn't map yet
@@ -248,7 +254,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       instead (slowest 74 s locally).
     - Don't run local speech models (faster-whisper) on Render: they need 150 MB to 1.5 GB. Use Bhashini there.
 
-## Status (updated 6 Dec 2026)
+## Status (updated 7 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -503,6 +509,37 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     - The IVR keypad still offers the first 5 crops; speech accepts every crop.
     - The new Awadhi and Bhojpuri sentences need native review.
   - 127 tests.
+- [x] (7 Dec) **MSP and government buying, covered properly** (the challenge asks for "the MSP scheme that applies,
+  weighing his volume and transport cost" and names "poor awareness of MSP schemes and procurement windows").
+  - **The engine weighs the purchase centre against the mandi** (`decide.msp_centre`): while UP's agencies are buying
+    in the farmer's district, MSP + the state allowance − the trip to the **nearest centre on the state's list**
+    (straight line × 1.3, flagged) against the mandi sale's take-home. At least Rs 50/qtl more
+    (`costs.yaml msp_centre`, an assumption) makes the advice `sell_msp`: "sell at a government purchase centre". The
+    answer names the centre and its distance, and the page maps the road to it. With no centre within 60 km the
+    nearest mandi stands in. The backtest passes `weigh_msp=False` (its evidence is mandi against mandi).
+  - Real data, 7 Dec: paddy in Sitapur → `sell_msp`, +Rs 441/qtl (mandis at Rs 2,100 against MSP 2,441), centre 2 km.
+    Paddy in Lucknow → the mandi wins by Rs 6/qtl, and the answer says so.
+  - **Purchase windows by division** (`places.DIVISIONS`, UP's 18 divisions and 75 districts; every spelling in the
+    data maps). Paddy KMS 2026-27: west 12 Oct 2026–15 Feb 2027 (Meerut, Saharanpur, Moradabad, Bareilly, Agra,
+    Aligarh, Jhansi divisions + Hardoi, Sitapur, Lakhimpur Kheri; UNI 9 Oct); east 1 Nov 2026–28 Feb 2027 (the other
+    divisions + Lucknow, Rae Bareli, Unnao; Amrit Vichar 30 Oct). A test checks every district has one.
+    Maize, bajra and jowar: bought at centres until 31 Dec 2026 **only in listed districts** (UP Tak, 9 Oct); elsewhere
+    the status is `not_here` and the answer says the farmer's district isn't one of them.
+  - **How to sell there**, in all four languages and on the page: Farmer ID (AgriStack) or registration on
+    fcs.up.gov.in (eproc), documents, biometric e-POP at the centre, moisture limit (paddy 17%, maize/bajra 14%; the
+    page lists the other DFPD limits), Rs 20/qtl unloading and cleaning on top of MSP (paddy), payment within 48 h,
+    the toll-free helpline (read digit by digit by voice). SMS leaves the quality limits out (the link has them).
+  - **Every other kind of crop:** pulses and oilseeds under PM-AASHA's PSS (NAFED/NCCF on the state's request; last
+    season's UP window for gram, masur and mustard; tur approved for UP on 30 Sep 2026), the pulses mission's 100%
+    buying of tur, urad and masur (register on esamyukti.in), no buyer in UP (barley, cotton: CCI's states leave UP
+    out), wheat (RMS 2027-28 MSP 2610, the usual late-March-to-June window until dates are out), and no MSP at all
+    (potato: UP's potato price stabilisation scheme, news-sourced, shown with a "government order not yet seen" tag).
+  - Rabi RMS 2027-28 MSPs confirmed by DD News and All India Radio; their `verify` flags are gone.
+  - 137 tests (`tests/test_msp.py`: windows, the centre against the mandi, the nearest centre, closed windows,
+    PSS, templates alike in four languages, the helpline by voice, the centre page parser dropping personal details).
+  - **Limits:** the centre trip uses an estimated road distance; the allowance and some dates are from news reports
+    of official announcements; the new Awadhi and Bhojpuri sentences need native review; centre names are in Hindi
+    only (the state's list), so English answers show them in Devanagari.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
