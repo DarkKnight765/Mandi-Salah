@@ -74,6 +74,11 @@ export interface Facts {
   outlook_samples?: number
   outlook_pooled?: boolean
   calendar?: Calendar | null
+  variety?: string | null                       // the farmer's variety (a catalogue key), if they named one
+  variety_found?: boolean | null                // compared on it (true), not reported nearby (false), none named (null)
+  compared?: { en: string; hi: string }         // the price class compared, in words: "Desi · FAQ"
+  compared_variety?: { en: string; hi: string }
+  nearby_varieties?: string[]
 }
 
 export interface Slots {
@@ -128,15 +133,13 @@ export const getAnswer = (id: string, lang?: AnswerLang) =>
 
 export const health = () => call<{ ok: boolean; latest_price_date: string | null }>('/api/health')
 
-export type DashCrop = 'paddy' | 'wheat' | 'mustard' | 'potato' | 'onion'
-export const CROPS: DashCrop[] = ['paddy', 'wheat', 'mustard', 'potato', 'onion']
 
 interface Nearby { commodity: string; variety: string; market: string; district: string; date: string; modal_price: number;
   nearby_median: number; peers: number; ratio: number }
 
 export interface Dashboard {
-  crop: DashCrop
-  crops: DashCrop[]
+  crop: string
+  crops: string[]
   today: string
   since: string
   days: number
@@ -148,7 +151,7 @@ export interface Dashboard {
     msp: number; gap: number; pct_below: number; buying_until: string | null }[]
   low: (Nearby & { gap: number; pct_below: number })[]
   unusual: Nearby[]
-  reporting: { date: string; collected: boolean; mandis: number; rows: number; crops: Record<DashCrop, number> }[]
+  reporting: { date: string; collected: boolean; mandis: number; rows: number; crops: Record<string, number> }[]
   map: { market: string; district: string; lat: number; lon: number; below_gap: number | null; low_gap: number | null;
     unusual: boolean; price: number; date: string }[]
   arrivals?: Record<string, {
@@ -163,11 +166,11 @@ export interface Dashboard {
   names_hi: Record<string, string>
 }
 
-export const getDashboard = (crop: DashCrop, days = 7) => call<Dashboard>(`/api/dashboard?days=${days}&crop=${crop}`)
+export const getDashboard = (crop: string, days = 7) => call<Dashboard>(`/api/dashboard?days=${days}&crop=${crop}`)
 
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }
-  crop: DashCrop
+  crop: string
   qty_qtl: number
   today: string
   prices: { date: string; variety: string; grade: string; min_price: number | null; max_price: number | null; modal_price: number }[]
@@ -179,7 +182,7 @@ export interface MandiView {
   names_hi: Record<string, string>
 }
 
-export const getMandi = (market: string, crop: DashCrop, qty: number) =>
+export const getMandi = (market: string, crop: string, qty: number) =>
   call<MandiView>(`/api/mandi/${encodeURIComponent(market)}?crop=${crop}&qty=${qty}`)
 
 export interface BacktestStats {

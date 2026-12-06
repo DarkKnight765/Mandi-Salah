@@ -6,34 +6,29 @@ recent day within a window instead of demanding today's price.
 from datetime import date, timedelta
 from statistics import median
 
+from .. import crops
+
 WINDOW_DAYS = 7
 
-# our crop -> commodity names as stored (data.gov.in spelling first, then CEDA's)
-COMMODITY_NAMES = {
-    "potato": ["Potato"],
-    "paddy": ["Paddy(Common)", "Paddy"],
-    "paddy:grade_a": ["Paddy(Fine/Superfine/Grade A)"],
-    "wheat": ["Wheat"],
-    "mustard": ["Mustard"],
-    "onion": ["Onion"],
-}
+
+def commodity_names(crop: str) -> list[str]:
+    """The crop's commodity names as stored (data.gov.in spelling, and CEDA's for history): data/crops.yaml."""
+    return crops.commodities(crop)
 
 
-def commodity_names(crop: str, variety: str | None = None) -> list[str]:
-    return COMMODITY_NAMES.get(f"{crop}:{variety}") or COMMODITY_NAMES[crop]
-
-
-def latest_prices(con, crop: str, variety: str | None, on: date, window_days: int = WINDOW_DAYS) -> list[dict]:
+def latest_prices(con, crop: str, on: date, window_days: int = WINDOW_DAYS) -> list[dict]:
     """One row per mandi: its latest day in [on - window, on], the median modal price across that day's
-    variety/grade rows, and the mandi's coordinates. Mandis without coordinates are skipped."""
-    names = commodity_names(crop, variety)
+    variety/grade rows, and the mandi's coordinates. Mandis without coordinates are skipped. Only the crop's own
+    rows count (basmati filed under "Paddy(Common)" is basmati, not common paddy)."""
+    names = commodity_names(crop)
+    only, labels = crops.label_filter(crop, "p.variety")
     rows = con.execute(
         f"""SELECT p.market, p.date, p.modal_price, p.variety, p.grade, p.source,
                    m.district, m.lat, m.lon, m.geocode_source
             FROM prices p JOIN mandis m ON m.name = p.market
             WHERE p.commodity IN ({','.join('?' * len(names))}) AND p.date BETWEEN ? AND ?
-              AND p.modal_price > 0 AND m.lat IS NOT NULL""",
-        [*names, (on - timedelta(days=window_days)).isoformat(), on.isoformat()]).fetchall()
+              AND p.modal_price > 0 AND m.lat IS NOT NULL{only}""",
+        [*names, (on - timedelta(days=window_days)).isoformat(), on.isoformat(), *labels]).fetchall()
     latest: dict[str, str] = {}
     for r in rows:
         latest[r["market"]] = max(latest.get(r["market"], ""), r["date"])

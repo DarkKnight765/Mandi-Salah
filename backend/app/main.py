@@ -9,14 +9,13 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
-from typing import Literal
 
 import anyio
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 
-from . import dashboard, db, ivr, sms, telegram, whatsapp
+from . import crops, dashboard, db, ivr, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -225,21 +224,35 @@ def names_hi(facts: dict) -> dict[str, str]:
     return {m: compose.mandi_name(m, "hi") for m in markets if m}
 
 
+def known_crop(crop: str) -> str:
+    if crop not in crops.keys():
+        raise HTTPException(404, "unknown crop")
+    return crop
+
+
+@app.get("/api/crops")
+def crop_list(response: Response):
+    """The crop catalogue for the web app: names and varieties (data/crops.yaml)."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return crops.public()
+
+
 @app.get("/api/mandi/{market}")
-def mandi_view(market: str, crop: Literal["paddy", "wheat", "mustard", "potato", "onion"] = "paddy",
-               qty: float = Query(40, gt=0, le=5000)):
+def mandi_view(market: str, crop: str = "paddy", qty: float = Query(40, gt=0, le=5000)):
     """One mandi, opened from the officials' map: its prices this fortnight, this week's flags, and the plan for a
     farmer's load sold here (take-home, outlook) against what nearby mandis would pay after transport."""
+    known_crop(crop)
     con = db.connect()
     m = con.execute("SELECT name, district, lat, lon FROM mandis WHERE name = ?", (market,)).fetchone()
     if not m or m["lat"] is None:
         raise HTTPException(404, "no such mandi")
     today = today_ist()
-    names = [n for k, ns in lookup.COMMODITY_NAMES.items() if k.split(":")[0] == crop for n in ns]
+    names = lookup.commodity_names(crop)
+    only, labels = crops.label_filter(crop)
     prices = [dict(r) for r in con.execute(
         f"SELECT date, variety, grade, min_price, max_price, modal_price FROM prices WHERE market = ? AND commodity IN "
-        f"({','.join('?' * len(names))}) AND date >= ? AND modal_price > 0 ORDER BY date DESC, variety, grade",
-        [market, *names, (today - timedelta(days=13)).isoformat()])]
+        f"({','.join('?' * len(names))}) AND date >= ? AND modal_price > 0{only} ORDER BY date DESC, variety, grade",
+        [market, *names, (today - timedelta(days=13)).isoformat(), *labels])]
     week = dashboard.build(con, today, 7, crop)
     flags = {k: [x for x in week[k] if x["market"] == market] for k in ("below_msp", "low", "unusual")}
 
@@ -279,7 +292,8 @@ def evidence():
 
 
 @app.get("/api/dashboard")
-def dashboard_view(days: int = 7, crop: Literal["paddy", "wheat", "mustard", "potato", "onion"] = "paddy"):
+def dashboard_view(days: int = 7, crop: str = "paddy"):
+    known_crop(crop)
     con = db.connect()
     d = dashboard.build(con, today_ist(), max(1, min(days, 31)), crop)
     d["arrivals"] = dashboard.arrivals(con, today_ist())

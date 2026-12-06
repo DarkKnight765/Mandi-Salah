@@ -1,0 +1,238 @@
+# Crops and varieties the advisor knows. This is the one place to add a crop or a variety; the parser, the engine,
+# the dashboard, the phone hints, the snapshot and the web app all read it.
+#
+#   en, hi        names (Awadhi and Bhojpuri use the Hindi name)
+#   words         what a farmer may say or type for it (whole words; romanized lower case and Devanagari). A crop
+#                 found by several words goes to the longest match ("basmati dhan" is basmati, not paddy).
+#   commodities   the exact commodity names in the price feed (data.gov.in; "Paddy" and "Potato" are also CEDA's)
+#   only_feed     optional, for crops that share a commodity: the feed's variety labels that belong to this crop.
+#                 Every other crop on that commodity leaves these labels out (basmati rows filed under
+#                 "Paddy(Common)" never count as common paddy).
+#   varieties     key -> en, hi, words, feed. feed lists the feed's variety labels for it; an empty list means the
+#                 feed publishes no separate price, and the answer says so instead of guessing. A key also names
+#                 the MSP grade in rules/msp.yaml when it has its own MSP (grade_a, maldandi, long_staple).
+#
+# The first five crops get their own buttons on the dashboard; the rest are in its "more crops" list.
+# Varieties come from what UP mandis reported to data.gov.in between Dec 2025 and Dec 2026 (labels used by at
+# least ~3 mandis), plus well-known UP varieties the feed never names (feed: []).
+# To see feed labels and commodities not mapped here yet: python -m app.crops
+
+# labels that mean "no particular variety": shown as "ordinary" / "सामान्य"
+ordinary_labels: [Other, Local, Basmati, F.A.Q., F.A.Q, FAQ, Average, Average (Whole), Potato, Onion, Tomato, Garlic, Mustard,
+                  Paddy, Green Chilly, Green Ginger, Black Gram (Whole), Arhar (Whole)]
+
+crops:
+  potato:
+    en: Potato
+    hi: आलू
+    words: [aloo, alu, aaloo, potato, आलू, आलु]
+    commodities: [Potato]
+    varieties:
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Desi]}
+      badshah: {en: Badshah, hi: बादशाह, words: [badshah, बादशाह], feed: [Badshah]}
+      chandramukhi: {en: Chandramukhi, hi: चंद्रमुखी, words: [chandramukhi, chandermukhi, चंद्रमुखी, चन्द्रमुखी],
+                     feed: [Chandermukhi]}
+      chipsona: {en: Chipsona (chips), hi: चिप्सोना, words: [chipsona, chips, चिप्सोना, चिप्स], feed: [Chips]}
+      pahari: {en: Pahari (hill), hi: पहाड़ी, words: [pahari, pahadi, पहाड़ी, पहाडी],
+               feed: [Haldwani, Kufri Giriraj, Kufri Megha]}
+      red: {en: Red, hi: लाल, words: [lal, red, लाल], feed: [Red]}
+      bahar: {en: Kufri Bahar (3797), hi: कुफ़री बहार, words: [bahar, "3797", बहार], feed: []}
+      pukhraj: {en: Kufri Pukhraj, hi: पुखराज, words: [pukhraj, पुखराज], feed: []}
+      sindhuri: {en: Kufri Sindhuri, hi: सिंदूरी, words: [sindhuri, सिंदूरी, सिन्दूरी], feed: []}
+      jyoti: {en: Kufri Jyoti, hi: ज्योति, words: [jyoti, ज्योति], feed: []}
+
+  paddy:
+    en: Paddy
+    hi: धान
+    words: [dhan, dhaan, paddy, धान]
+    commodities: [Paddy(Common), Paddy]
+    varieties:
+      common: {en: Common (mota), hi: मोटा, words: [common, mota, moti, मोटा, मोटी, कॉमन], feed: [Common, Paddy Coarse]}
+      grade_a: {en: Fine (grade A), hi: महीन (ग्रेड ए), words: [grade a, ग्रेड ए, fine, mahin, महीन, patla, पतला],
+                feed: [Fine, Paddy fine]}
+      sarvati: {en: Sarvati, hi: सरबती, words: [sarvati, sarbati, सरबती, सर्वती], feed: [Sarvati]}
+      kalanamak: {en: Kalanamak, hi: काला नमक, words: [kalanamak, kala namak, काला नमक, कालानमक], feed: [Kalanamak]}
+      masuri: {en: Masuri (Sona / Swarna), hi: मसूरी, words: [masuri, mahsuri, swarna, मसूरी, सोना मसूरी, स्वर्णा],
+               feed: [Samba Masuri, Sona Mahsuri, Masuri, Sona Masuri (OLD), Swarna Masuri (New), Swarna Masuri (OLD)]}
+      red: {en: Red, hi: लाल, words: [lal, red, लाल], feed: [Red]}
+
+  wheat:
+    en: Wheat
+    hi: गेहूं
+    words: [gehun, gehu, gehoon, gehoo, wheat, गेहूं, गेहूँ, गेहूं, गोहूं]
+    commodities: [Wheat]
+    varieties:
+      dara: {en: Dara, hi: दड़ा, words: [dara, दड़ा, दारा], feed: [Dara, Dara Mill Quality]}
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Deshi]}
+      sharbati: {en: Sharbati, hi: शरबती, words: [sharbati, sarbati, शरबती, सरबती], feed: [Sharbati, MP Sharbati]}
+      pbw343: {en: PBW-343, hi: पीबीडब्ल्यू-343, words: [pbw343, pbw 343, pbw-343, "343"], feed: [PBW-343]}
+      hd2329: {en: HD-2329, hi: एचडी-2329, words: ["2329", hd 2329, hd-2329], feed: ["2329", HD-2329]}
+      hd2967: {en: HD-2967, hi: एचडी-2967, words: ["2967", hd 2967, hd-2967], feed: []}
+      dbw187: {en: DBW-187 (Karan Vandana), hi: करण वंदना, words: [dbw187, dbw 187, dbw-187, karan vandana, करण वंदना],
+               feed: []}
+      sonalika: {en: Sonalika, hi: सोनालिका, words: [sonalika, सोनालिका], feed: [Sonalika]}
+      kalyan: {en: Kalyan, hi: कल्याण, words: [kalyan, कल्याण], feed: [Kalyan]}
+      lokwan: {en: Lokwan, hi: लोकवन, words: [lokwan, lok1, lok 1, लोकवन],
+               feed: [Lokwan, Lok-1, Lokwan Binar, Lok -1 (Nilami Rate), Lokwan Gujrat]}
+      hybrid: {en: Hybrid, hi: हाइब्रिड, words: [hybrid, हाइब्रिड], feed: [Hybrid]}
+
+  mustard:
+    en: Mustard
+    hi: सरसों
+    words: [sarson, sarso, mustard, rai, सरसों, सरसो, राई, लाही]
+    commodities: [Mustard]
+    varieties:
+      black: {en: Black, hi: काली, words: [kali, kala, black, काली, काला], feed: [Sarson(Black), Lohi Black]}
+      yellow: {en: Yellow, hi: पीली, words: [peeli, pili, yellow, पीली], feed: []}
+
+  onion:
+    en: Onion
+    hi: प्याज
+    words: [pyaj, pyaaz, pyaz, piyaz, onion, प्याज, प्याज़, पियाज]
+    commodities: [Onion]
+    varieties:
+      red: {en: Red, hi: लाल, words: [lal, red, लाल], feed: [Red]}
+      white: {en: White, hi: सफ़ेद, words: [safed, white, सफ़ेद, सफेद], feed: []}
+
+  basmati:
+    en: Basmati paddy
+    hi: बासमती धान
+    words: [basmati, बासमती, pusa, पूसा, sugandha, सुगंधा, "1121", "1509", "1401"]
+    commodities: [Paddy(Basmati), Paddy(Common)]
+    only_feed: [Basmati, SuperFine(Basmati), Basmati 1509, "1121", Sugandha]
+    varieties:
+      pusa1121: {en: Pusa 1121, hi: पूसा 1121, words: ["1121", pusa 1121], feed: ["1121"]}
+      pusa1509: {en: Pusa 1509, hi: पूसा 1509, words: ["1509", pusa 1509], feed: [Basmati 1509]}
+      sugandha: {en: Sugandha, hi: सुगंधा, words: [sugandha, सुगंधा], feed: [Sugandha]}
+      pusa1401: {en: Pusa 1401, hi: पूसा 1401, words: ["1401", pusa 1401], feed: []}
+      superfine: {en: Super fine, hi: सुपर फ़ाइन, words: [super fine, superfine, सुपर फाइन, सुपर फ़ाइन], feed: [SuperFine(Basmati)]}
+
+  maize:
+    en: Maize
+    hi: मक्का
+    words: [makka, makki, maize, corn, bhutta, मक्का, मक्की, भुट्टा]
+    commodities: [Maize]
+    varieties:
+      yellow: {en: Yellow, hi: पीली, words: [peeli, pili, peela, yellow, पीली, पीला], feed: [Yellow]}
+      hybrid: {en: Hybrid, hi: हाइब्रिड, words: [hybrid, हाइब्रिड], feed: [Hybrid, Hybrid/Local]}
+
+  bajra:
+    en: Bajra
+    hi: बाजरा
+    words: [bajra, bajara, बाजरा]
+    commodities: [Bajra(Pearl Millet/Cumbu)]
+    varieties:
+      hybrid: {en: Hybrid, hi: हाइब्रिड, words: [hybrid, हाइब्रिड], feed: [Hybrid]}
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Deshi]}
+
+  jowar:
+    en: Jowar
+    hi: ज्वार
+    words: [jowar, juar, jwar, sorghum, ज्वार, जुआर]
+    commodities: [Jowar(Sorghum)]
+    varieties:
+      white: {en: White, hi: सफ़ेद, words: [safed, white, सफ़ेद, सफेद], feed: [Jowar ( White)]}
+      maldandi: {en: Maldandi, hi: मालदंडी, words: [maldandi, मालदंडी], feed: []}
+
+  barley:
+    en: Barley
+    hi: जौ
+    words: [jau, barley, जौ]
+    commodities: [Barley(Jau), Barley (Jau)]
+    varieties:
+      dara: {en: Dara, hi: दड़ा, words: [dara, दड़ा, दारा], feed: [Dara]}
+
+  gram:
+    en: Gram (chana)
+    hi: चना
+    words: [chana, channa, chanaa, gram, chickpea, चना, चने]
+    commodities: [Bengal Gram(Gram)(Whole), Bengal Gram (Gram)(Whole)]
+    varieties:
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Desi (Whole)]}
+      kabuli: {en: Kabuli, hi: काबुली, words: [kabuli, काबुली], feed: []}
+
+  masur:
+    en: Masur (lentil)
+    hi: मसूर
+    words: [masur, masoor, lentil, मसूर]
+    commodities: [Lentil(Masur)(Whole), Lentil (Masur)(Whole)]
+    varieties:
+      gola: {en: Gola, hi: गोला, words: [gola, गोला], feed: [Masoor Gola]}
+      kala: {en: Black (kala), hi: काली, words: [kala, kali, black, काला, काली], feed: [Kala Masoor New]}
+
+  arhar:
+    en: Arhar (tur)
+    hi: अरहर
+    words: [arhar, tur, toor, अरहर, तूर]
+    commodities: [Arhar(Tur/Red Gram)(Whole), Arhar (Tur/Red Gram)(Whole)]
+    varieties: {}
+
+  urad:
+    en: Urad
+    hi: उड़द
+    words: [urad, udad, urd, उड़द, उरद]
+    commodities: [Black Gram(Urd Beans)(Whole), Black Gram (Urd Beans)(Whole)]
+    varieties: {}
+
+  soybean:
+    en: Soybean
+    hi: सोयाबीन
+    words: [soyabean, soybean, soya, सोयाबीन, सोया]
+    commodities: [Soyabean]
+    varieties: {}
+
+  groundnut:
+    en: Groundnut
+    hi: मूंगफली
+    words: [mungfali, moongfali, moongphali, groundnut, peanut, मूंगफली, मूँगफली]
+    commodities: [Groundnut]
+    varieties: {}
+
+  sesame:
+    en: Sesame (til)
+    hi: तिल
+    words: [til, sesame, तिल]
+    commodities: [Sesamum(Sesame,Gingelly,Til)]
+    varieties:
+      white: {en: White, hi: सफ़ेद, words: [safed, white, सफ़ेद, सफेद], feed: [White]}
+      black: {en: Black, hi: काला, words: [kala, kali, black, काला, काली], feed: []}
+
+  cotton:
+    en: Cotton
+    hi: कपास
+    words: [kapas, cotton, rui, कपास, रुई]
+    commodities: [Cotton]
+    varieties:
+      medium_staple: {en: Medium staple, hi: मध्यम रेशा, words: [medium staple, मध्यम रेशा], feed: []}
+      long_staple: {en: Long staple, hi: लंबा रेशा, words: [long staple, lamba resha, लंबा रेशा], feed: []}
+
+  tomato:
+    en: Tomato
+    hi: टमाटर
+    words: [tamatar, tomato, टमाटर]
+    commodities: [Tomato]
+    varieties:
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Deshi]}
+      hybrid: {en: Hybrid, hi: हाइब्रिड, words: [hybrid, हाइब्रिड], feed: [Hybrid]}
+
+  green_chilli:
+    en: Green chilli
+    hi: हरी मिर्च
+    words: [hari mirch, mirch, mirchi, chilli, chili, हरी मिर्च, मिर्च, मिर्ची]
+    commodities: [Green Chilli]
+    varieties: {}
+
+  garlic:
+    en: Garlic
+    hi: लहसुन
+    words: [lahsun, lehsun, lasun, garlic, लहसुन, लहसन]
+    commodities: [Garlic]
+    varieties:
+      desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Desi]}
+
+  ginger:
+    en: Ginger
+    hi: अदरक
+    words: [adrak, adarak, ginger, अदरक, अदरख]
+    commodities: [Ginger(Green)]
+    varieties: {}

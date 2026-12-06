@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import Masthead from './components/Masthead'
 import './index.css'
+import { loadCrops } from './lib/crops'
 import { UiLangContext, type UiLang } from './lib/i18n'
 import Answer from './pages/Answer'
 import Ask from './pages/Ask'
@@ -41,4 +42,5 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+// crop and variety names come from the backend's catalogue; render once they're in (or failed: keys show instead)
+loadCrops().then(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>))

@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import CropSwitch from '../components/CropSwitch'
+import { findCrop } from '../lib/crops'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
-import { CROPS, getMandi, type MandiView } from '../lib/api'
+import { getMandi, type MandiView } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
@@ -65,7 +66,7 @@ export default function Mandi() {
   const c = copy[lang]
   const { market = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const crop = CROPS.find((x) => x === params.get('crop')) ?? 'paddy'
+  const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
   const qty = Math.min(5000, Math.max(1, Number(params.get('qty')) || 40))
   const [load, setLoad] = useState(String(qty))
   const [d, setD] = useState<MandiView | null>(null)

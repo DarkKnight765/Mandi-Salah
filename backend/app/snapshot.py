@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import db
 from .config import settings
 from .engine.decide import today_ist
-from .engine.lookup import COMMODITY_NAMES
+from . import crops
 
 
 def main() -> int:
@@ -29,10 +29,10 @@ def main() -> int:
     snap.execute("DELETE FROM wa_sessions")
     snap.execute("DELETE FROM wa_seen")
     # keep what the deployed app reads, so the file stays small enough to commit: the last month of every commodity
-    # (dashboard, live lookup), and for the five crops the outlook covers only this season's window in past years
+    # (dashboard, live lookup), and for the catalogue's crops the outlook covers only this season's window in past years
     # (the outlook looks +/-21 days around today plus a 14-day horizon; 45 days covers it). Refresh the snapshot daily
     # and the window moves with the calendar.
-    ours = sorted({n for names in COMMODITY_NAMES.values() for n in names})
+    ours = sorted({n for c in crops.keys() for n in crops.commodities(c)})
     today = today_ist()
     cutoff = (today - timedelta(days=31)).isoformat()
     doy = today.timetuple().tm_yday

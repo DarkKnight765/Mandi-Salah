@@ -48,10 +48,10 @@ def roads(monkeypatch):
 
 
 def test_latest_price_per_mandi_uses_latest_day_median_and_window(con):
-    rows = {r["market"]: r for r in lookup.latest_prices(con, "potato", None, TODAY)}
+    rows = {r["market"]: r for r in lookup.latest_prices(con, "potato", TODAY)}
     assert rows["Near APMC"]["modal_price"] == 1250 and rows["Near APMC"]["date"] == "2026-12-01"
     assert rows["Far APMC"]["modal_price"] == 1400                      # the 10-day-old 9999 is ignored
-    assert lookup.latest_prices(con, "onion", None, TODAY) == []
+    assert lookup.latest_prices(con, "onion", TODAY) == []
 
 
 def test_moves_when_the_farther_mandi_pays_enough_more(con, roads):

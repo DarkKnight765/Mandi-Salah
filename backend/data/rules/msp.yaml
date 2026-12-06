@@ -1,6 +1,6 @@
 # MSP and procurement rules for Uttar Pradesh. Fixed rules, never model guesses.
 # Every value carries a source and the date it was checked. "verify: true" means a second official source is still needed.
-checked_on: 2026-11-26
+checked_on: 2026-12-06   # paddy, wheat, mustard, potato, onion: 2026-11-26
 
 crops:
   paddy:
@@ -64,5 +64,163 @@ crops:
   onion:
     msp: null
     note: "Onion has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  maize:
+    season: KMS 2026-27
+    msp:
+      default: 2410
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  bajra:
+    season: KMS 2026-27
+    msp:
+      default: 2900
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  jowar:
+    season: KMS 2026-27
+    msp:
+      default: 4023
+      maldandi: 4073            # default: hybrid
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  arhar:
+    season: KMS 2026-27
+    msp:
+      default: 8450
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  urad:
+    season: KMS 2026-27
+    msp:
+      default: 8200
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  groundnut:
+    season: KMS 2026-27
+    msp:
+      default: 7517
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  soybean:
+    season: KMS 2026-27
+    msp:
+      default: 5708            # yellow soybean
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  sesame:
+    season: KMS 2026-27
+    msp:
+      default: 10346
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  cotton:
+    season: KMS 2026-27
+    msp:
+      default: 8267
+      long_staple: 8667            # default: medium staple
+    source: "CCEA decision on Kharif MSP for marketing season 2026-27, PIB release 2260618 (13 May 2026)"
+    source_url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+    procurement:
+      windows: []
+      note: "Government purchase dates for this crop in UP are not in our rules; ask at the purchase centre."
+
+  barley:
+    season: RMS 2027-28
+    msp:
+      default: 2286   # 2150 (RMS 2026-27) + 136
+    source: "RMS 2027-28 = the RMS 2026-27 MSP (PIB release 2173566) plus the 2027-28 increase reported by All India Radio News (1 Oct 2026); the same sum gives the wheat (2585+25) and mustard (6200+413) figures above"
+    source_url: https://newsonair.gov.in/union-cabinet-hikes-minimum-support-prices-for-rabi-crops-for-2027-28-marketing-season/
+    source_url_base: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2173566
+    verify: true
+    procurement:
+      windows: []
+      note: "No purchase dates announced for the 2027 season yet."
+
+  gram:
+    season: RMS 2027-28
+    msp:
+      default: 5958   # 5875 (RMS 2026-27) + 83
+    source: "RMS 2027-28 = the RMS 2026-27 MSP (PIB release 2173566) plus the 2027-28 increase reported by All India Radio News (1 Oct 2026); the same sum gives the wheat (2585+25) and mustard (6200+413) figures above"
+    source_url: https://newsonair.gov.in/union-cabinet-hikes-minimum-support-prices-for-rabi-crops-for-2027-28-marketing-season/
+    source_url_base: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2173566
+    verify: true
+    procurement:
+      windows: []
+      note: "No purchase dates announced for the 2027 season yet."
+
+  masur:
+    season: RMS 2027-28
+    msp:
+      default: 7390   # 7000 (RMS 2026-27) + 390
+    source: "RMS 2027-28 = the RMS 2026-27 MSP (PIB release 2173566) plus the 2027-28 increase reported by All India Radio News (1 Oct 2026); the same sum gives the wheat (2585+25) and mustard (6200+413) figures above"
+    source_url: https://newsonair.gov.in/union-cabinet-hikes-minimum-support-prices-for-rabi-crops-for-2027-28-marketing-season/
+    source_url_base: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2173566
+    verify: true
+    procurement:
+      windows: []
+      note: "No purchase dates announced for the 2027 season yet."
+
+  basmati:
+    msp: null
+    note: "Basmati paddy has no MSP of its own; the paddy MSP covers common and grade A paddy."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  tomato:
+    msp: null
+    note: "Tomato has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  green_chilli:
+    msp: null
+    note: "Green chilli has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  garlic:
+    msp: null
+    note: "Garlic has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
+    source: "List of crops covered by MSP (CACP)"
+    source_url: https://cacp.da.gov.in/
+
+  ginger:
+    msp: null
+    note: "Ginger has no MSP. It is not one of the crops for which the Government of India announces a minimum support price."
     source: "List of crops covered by MSP (CACP)"
     source_url: https://cacp.da.gov.in/

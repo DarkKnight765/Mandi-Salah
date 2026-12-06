@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
-import { getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
-import { cropName, day, mandiName, num, rupees, useUi, vehicleName, type UiLang } from '../lib/i18n'
+import { ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
+import { findCrop } from '../lib/crops'
+import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type UiLang } from '../lib/i18n'
 import { useSpeaker } from '../lib/speech'
 
 const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
@@ -73,6 +74,8 @@ export default function Answer() {
   const [data, setData] = useState<Advice | null>(null)
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState<AnswerLang | null>(null)
+  const [reasking, setReasking] = useState(false)
+  const navigate = useNavigate()
   const speaker = useSpeaker(data?.answer.lang === 'en' ? 'en' : 'hi')
 
   useEffect(() => {
@@ -90,6 +93,18 @@ export default function Answer() {
       .finally(() => setSwitching(null))
   }
 
+  // the same question for another variety: a new answer, compared on that variety where nearby mandis report it
+  const pickVariety = (v: string) => {
+    if (!data) return
+    const o = data.facts.origin
+    const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
+    setReasking(true)
+    ask({ slots: { ...data.slots, variety: v || null }, lang: data.answer.lang, ...pin })
+      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(`/answer/${r.id}`)))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setReasking(false))
+  }
+
   if (error && !data) {
     return <main className="mx-auto max-w-2xl px-4 py-10"><p className="text-lg">{t.notFound}</p>
       <p className="mt-1 text-sm text-muted">{error}</p><Link to="/" className="mt-4 inline-block font-semibold">{t.askAgain}</Link></main>
@@ -99,8 +114,11 @@ export default function Answer() {
   const f = data.facts
   const m = (s?: string) => (s ? mandiName(s, lang, data.names_hi) : '')
   const s = data.slots
+  const crop = cropName(f.crop, lang)
+  const variety = f.variety ? varietyName(f.crop, f.variety, lang) : ''
+  const varieties = findCrop(f.crop)?.varieties ?? []
   const asked = [
-    cropName(f.crop, lang),
+    variety ? `${variety} ${crop}` : crop,
     f.qty_qtl ? `${num(f.qty_qtl)} ${lang === 'hi' ? 'क्विंटल' : 'qtl'}` : null,
     s.vehicle ? vehicleName(s.vehicle, lang) : f.options?.length ? `${vehicleName(f.options[0].vehicle, lang)} (${t.assumed})` : null,
     s.village || s.district || f.origin?.label,
@@ -203,6 +221,28 @@ export default function Answer() {
                 {f.assumed && <> · {lang === 'hi' ? 'ख़र्च' : 'costs'} <span className="font-semibold text-assumed">{t.assumed}</span></>}
               </p>
             )}
+            {f.compared && f.options?.length ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-y border-rule py-2">
+                <p className="text-sm">{t.comparedOn}: <b className="font-semibold">{f.compared[lang]}</b></p>
+                {varieties.length > 0 && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <span className="whitespace-nowrap">{t.yourVariety}</span>
+                    <select value={f.variety ?? ''} disabled={reasking} aria-busy={reasking}
+                            onChange={(e) => pickVariety(e.target.value)}
+                            className="min-h-10 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait">
+                      <option value="">{t.anyVariety}</option>
+                      {varieties.map((v) => <option key={v.key} value={v.key}>{v[lang]}{v.in_feed ? '' : t.notInFeed}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+            ) : null}
+            {f.variety_found === false && variety && f.compared_variety && (
+              <p role="note" className="mt-2 border-2 border-marigold bg-marigold-wash px-3 py-2 text-sm font-medium">
+                {t.varietyMissing(variety, lang === 'hi' ? crop : crop.toLowerCase(), f.compared_variety[lang])}
+              </p>
+            )}
+            {error && <p className="mt-1 text-xs text-muted">{error}</p>}
             {f.price_check && (
               <p role="note" className="mt-3 border-2 border-marigold bg-marigold-wash px-3 py-2 text-sm font-medium">{t.checkPriceNote}</p>
             )}

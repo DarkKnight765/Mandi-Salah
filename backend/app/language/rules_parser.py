@@ -5,17 +5,11 @@ Dialect markers are common, distinctive words; the lists need review by native s
 """
 import re
 
+from .. import crops
 from ..engine.units import UNIT_ALIASES
 from .numbers import WORD_TO_NUMBER, to_ascii_digits
 from .slots import Slots
 
-CROPS = {
-    "potato": ["aloo", "alu", "aaloo", "potato", "आलू", "आलु"],
-    "paddy": ["dhan", "dhaan", "paddy", "धान"],
-    "wheat": ["gehun", "gehu", "gehoon", "gehoo", "wheat", "गेहूं", "गेहूँ", "गेहूं", "गोहूं"],
-    "mustard": ["sarson", "sarso", "mustard", "rai", "सरसों", "सरसो", "राई", "लाही"],
-    "onion": ["pyaj", "pyaaz", "pyaz", "piyaz", "onion", "प्याज", "प्याज़", "पियाज"],
-}
 VEHICLES = {
     "tractor_trolley": ["tractor", "trolley", "trali", "ट्रैक्टर", "ट्रेक्टर", "ट्राली", "ट्रॉली"],
     "pickup": ["pickup", "pick-up", "tempo", "chhota hathi", "पिकअप", "टेम्पो", "छोटा हाथी"],
@@ -86,12 +80,8 @@ def parse(text: str) -> Slots:
     low = _words_to_digits(raw.lower())
     s = Slots(language=detect_language(raw), parser="rules")
 
-    for crop, words in CROPS.items():
-        if _has(low, words):
-            s.crop = crop
-            break
-    if s.crop == "paddy" and _has(low, ["grade a", "ग्रेड ए", "fine", "महीन"]):
-        s.variety = "grade_a"
+    s.crop = crops.find_crop(low)               # crop and variety words live in data/crops.yaml
+    s.variety = crops.find_variety(s.crop, low) if s.crop else crops.variety_word(low)
 
     m = _QTY.search(low)
     if m:
