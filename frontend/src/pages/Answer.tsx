@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import Calendar from '../components/Calendar'
+import MspPanel from '../components/MspPanel'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
 import { ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
@@ -32,6 +33,7 @@ function headline(f: Facts, m: (s?: string) => string, lang: UiLang) {
       case 'move': case 'sell_here': return <>{em(m(f.best_mandi))} में इस हफ़्ते बेचें</>
       case 'hold': return <>{n} दिन रुकें, फिर {em(m(f.best_mandi))} में बेचें</>
       case 'store': return <>कोल्ड स्टोर में रखें, {n} दिन बाद {em(m(f.best_mandi))} में बेचें</>
+      case 'sell_msp': return <>सरकारी क्रय केंद्र पर {em('MSP')} पर बेचें</>
       case 'no_price': return <>आस-पास {crop} का हाल का भाव नहीं आया</>
       case 'no_location': return <>अपना गाँव या ज़िला बताएँ</>
       default: return <>{crop} का MSP</>
@@ -41,6 +43,7 @@ function headline(f: Facts, m: (s?: string) => string, lang: UiLang) {
     case 'move': case 'sell_here': return <>Sell at {em(m(f.best_mandi))} this week</>
     case 'hold': return <>Wait {n} days, then sell at {em(m(f.best_mandi))}</>
     case 'store': return <>Cold-store it, sell at {em(m(f.best_mandi))} in {n} days</>
+    case 'sell_msp': return <>Sell at a government centre at {em('MSP')}</>
     case 'no_price': return <>No mandi near you reported {crop} this week</>
     case 'no_location': return <>Tell us your village or district</>
     default: return <>MSP for {crop}</>
@@ -54,6 +57,12 @@ function why(f: Facts, m: (s?: string) => string, lang: UiLang) {
     return lang === 'hi'
       ? <>भाड़ा और ख़र्च काटकर {m(f.compare_mandi)} से {b(`${rupees(f.gain_per_qtl)} प्रति क्विंटल ज़्यादा`)}: आपके {q} क्विंटल पर लगभग {b(rupees(f.gain_total ?? 0))}।</>
       : <>You keep {b(`${rupees(f.gain_per_qtl)} more a quintal`)} than at {m(f.compare_mandi)} after transport and charges: about {b(rupees(f.gain_total ?? 0))} on your {q} quintals.</>
+  }
+  const c = f.msp_centre
+  if (f.action === 'sell_msp' && c) {
+    return lang === 'hi'
+      ? <>भाड़ा काटकर केंद्र पर {b(`${rupees(c.net_per_qtl)} प्रति क्विंटल`)} बचेगा, {m(c.mandi)} मंडी में {rupees(c.mandi_net_per_qtl)}: {b(`${rupees(c.gain_per_qtl)} ज़्यादा`)}, आपके {q} क्विंटल पर लगभग {b(rupees(c.gain_total))}।</>
+      : <>After transport you keep {b(`${rupees(c.net_per_qtl)} a quintal`)} at the centre against {rupees(c.mandi_net_per_qtl)} at {m(c.mandi)} mandi: {b(`${rupees(c.gain_per_qtl)} more`)}, about {b(rupees(c.gain_total))} on your {q} quintals.</>
   }
   if (f.action === 'sell_here') {
     return lang === 'hi'
@@ -124,24 +133,33 @@ export default function Answer() {
     s.village || s.district || f.origin?.label,
   ].filter(Boolean)
 
-  // the road to the advised mandi, for any answer that names one
+  // the road to the advised mandi, or to the purchase centre when the advice is to sell there at MSP
   const best = f.origin && f.options?.find((o) => o.market === f.best_mandi)
   const place = s.village || s.district || f.origin?.label || ''
-  const route = f.origin && best && (
+  const spot = f.action === 'sell_msp' ? f.msp_centre?.centre : null
+  const dest = !f.origin ? null : spot
+    ? { name: spot.name, lat: spot.lat, lon: spot.lon, km: f.msp_centre!.km, est: true, approx: false,
+        url: 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', travelmode: 'driving',
+          origin: `${f.origin.lat},${f.origin.lon}`, destination: `${spot.lat},${spot.lon}` }) }
+    : best && f.action !== 'sell_msp'
+      ? { name: m(best.market), lat: best.lat, lon: best.lon, km: best.road_km, est: best.distance_how === 'estimate',
+          approx: atDistrictCentre(best), url: directions(f.origin, best) }
+      : null
+  const route = f.origin && dest && (
     <section aria-labelledby="route-h" className="order-first border-t-2 border-ink pt-2 lg:order-none">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
-        <h2 id="route-h" className="text-[0.95rem] font-bold">{t.routeTo(m(best.market))}</h2>
-        <p className="text-sm text-muted">{t.byRoad(num(best.road_km), best.distance_how === 'estimate')}</p>
+        <h2 id="route-h" className="text-[0.95rem] font-bold">{t.routeTo(dest.name)}</h2>
+        <p className="text-sm text-muted">{t.byRoad(num(dest.km), dest.est)}</p>
       </div>
       <Suspense fallback={<div className="h-64 w-full border border-rule bg-paper-dim lg:h-72" />}>
-        <RouteMap from={f.origin} to={best} region={t.routeRegion(place, m(best.market))} straightNote={t.straightNote} />
+        <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote} />
       </Suspense>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{m(best.market)}</li>
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{dest.name}</li>
       </ul>
-      {atDistrictCentre(best) && <p className="pt-1 text-xs text-muted">{t.approxNote}</p>}
-      <a href={directions(f.origin, best)} target="_blank" rel="noreferrer"
+      {dest.approx && <p className="pt-1 text-xs text-muted">{t.approxNote}</p>}
+      <a href={dest.url} target="_blank" rel="noreferrer"
          className="mt-3 flex min-h-11 items-center justify-center gap-2 bg-ink px-4 font-semibold text-white hover:bg-ink/90">
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
           <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -163,9 +181,6 @@ export default function Answer() {
     <>
       {f.msp.has_msp ? (
         <p><b className="font-semibold text-ink">{t.msp} {rupees(f.msp.msp_rs_per_qtl ?? 0)}</b> {t.perQtl}
-          {f.msp.window?.end && (lang === 'hi'
-            ? ` · सरकारी ख़रीद ${f.msp.procurement_open ? `${day(f.msp.window.end, lang, true)} तक चालू` : 'अभी बंद'}`
-            : ` · government buying ${f.msp.procurement_open ? `open until ${day(f.msp.window.end, lang, true)}` : 'closed now'}`)}
           {f.msp.source_url && <> · <a href={f.msp.source_url} target="_blank" rel="noreferrer">{lang === 'hi' ? 'स्रोत' : 'source'}</a></>}
         </p>
       ) : f.msp.known ? <p>{t.noMsp(cropName(f.crop, lang))}</p> : null}
@@ -267,10 +282,13 @@ export default function Answer() {
         </div>
 
         <div className="flex flex-col gap-4 lg:pt-4">
+          {/* a centre sale is the advice itself: the panel leads the column (and follows the advice on a phone) */}
+          {f.action === 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
           {f.calendar
             ? <Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} />
             : f.options?.length ? <p className="border-t-2 border-ink pt-2 text-sm text-muted">{t.noOutlook}</p> : null}
           <Odds f={f} lang={lang} />
+          {f.action !== 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
           {/* phone: straight after the advice (order-first); desktop: under the odds, where the column has room */}
           {route}
           {table && <div className="lg:hidden">{table}</div>}

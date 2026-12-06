@@ -3,6 +3,7 @@
 Steps: locate the farmer -> each nearby mandi's latest price -> road km -> net take-home for the load -> rank.
 "Move" only when the best mandi beats the nearest by at least the configured gain; otherwise sell at the nearest.
 Then: would waiting HORIZON days beat selling now? (forecast.py, from past price moves at this mandi and season.)
+Then, while the government buys this crop at MSP in the farmer's district: would its purchase centre pay more?
 """
 import math
 from datetime import date, datetime, timedelta, timezone
@@ -22,10 +23,12 @@ def today_ist() -> date:
 
 
 def decide(con, slots, *, today: date, origin: dict | None = None, client=None, rule_overrides: dict | None = None,
-           baseline: str | None = None) -> dict:
+           baseline: str | None = None, weigh_msp: bool = True) -> dict:
     """slots must have crop and quantity. origin: {lat, lon, label, how}, else located from village/district.
     rule_overrides: trial values for the `decision` rules, used only by the backtest's calibration.
-    baseline: the mandi every other is compared against (default: the nearest one), e.g. the mandi an official opened."""
+    baseline: the mandi every other is compared against (default: the nearest one), e.g. the mandi an official opened.
+    weigh_msp: compare a government purchase centre at MSP too (the backtest turns it off: its evidence is mandi
+    against mandi, and the purchase windows in the rules are this season's only)."""
     if slots.intent == "msp":
         return {"crop": slots.crop, "action": "msp_only", "today": today.isoformat(),
                 "msp": msp.msp_status(slots.crop, today, slots.variety, slots.district)}
@@ -90,6 +93,10 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     action = "move" if move else "sell_here"
 
     action, outlook = outlook_at(con, slots, sell_at, today, rule, action)
+    centre = msp_centre(msp_info, sell_at, nearest, qty, fleet, outlook, action, origin, slots) if weigh_msp else None
+    if centre and centre["gain_per_qtl"] >= rules.load("costs")["msp_centre"]["min_gain_rs_per_qtl"]:
+        action = "sell_msp"
+    gap = msp_info["msp_rs_per_qtl"] - sell_at["modal_price"] if msp_info.get("has_msp") else 0
 
     return {
         **base,
@@ -100,6 +107,8 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "gain_per_qtl": round(gain_q) if move else 0,
         "gain_total": round(best["net_total"] - nearest["net_total"]) if move else 0,
         "msp": msp_info,
+        "msp_centre": centre,                      # the purchase centre at MSP against the mandi sale, while buying is open
+        "msp_gap": round(gap) if gap > 0 else 0,   # how far the mandi price sits below MSP
         "source": sell_at["source"],
         "price_date": date.fromisoformat(sell_at["date"]),
         "assumed": any(o["assumed"] for o in options) or not slots.vehicle,
@@ -110,6 +119,33 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         **variety_facts(slots, cls, bool(with_variety), in_reach),
         "options": ranked,
     }
+
+
+def msp_centre(msp_info: dict, sell_at: dict, nearest: dict, qty: float, fleet: dict, outlook: dict,
+               action: str, origin: dict, slots) -> dict | None:
+    """Selling at a government purchase centre at MSP against the mandi sale advised, per quintal and for the load.
+    Only while UP's agencies are buying in the farmer's district. A centre takes no commission and the state pays an
+    allowance on top of MSP. The trip is to the nearest centre on the state's list (road km estimated from the
+    straight line); with none within reach, the trip to the nearest mandi stands in. A hold or store answer is
+    credited with its median gain from waiting."""
+    if not (msp_info.get("procurement_open") and msp_info.get("buying") == "centres"):
+        return None
+    spot = msp.nearest_centre(slots.crop, origin["lat"], origin["lon"])
+    if spot:
+        km = spot["road_km"]
+        v = fleet[slots.vehicle] if slots.vehicle else min(fleet.values(), key=lambda v: takehome.transport_cost(qty, v, km))
+        where = {k: spot[k] for k in ("name", "agency", "block", "place", "location", "address", "lat", "lon")}
+    else:
+        km, v, where = nearest["road_km"], fleet[nearest["vehicle"]], None
+    transport = takehome.transport_cost(qty, v, km) / qty
+    allowance = msp_info.get("allowance_rs_per_qtl") or 0
+    net = msp_info["msp_rs_per_qtl"] + allowance - transport
+    mandi_net = sell_at["net_per_qtl"] + (outlook.get("hold_median_gain", 0) if action in ("hold", "store") else 0)
+    return {"msp": msp_info["msp_rs_per_qtl"], "allowance": allowance, "transport_per_qtl": round(transport),
+            "km": round(km), "km_from": None if spot else nearest["market"], "centre": where, "vehicle": v.key,
+            "net_per_qtl": round(net), "mandi": sell_at["market"], "mandi_price": sell_at["modal_price"],
+            "mandi_net_per_qtl": round(mandi_net), "gain_per_qtl": round(net - mandi_net),
+            "gain_total": round((net - mandi_net) * qty), "assumed": True}
 
 
 def variety_facts(slots, cls: str, found: bool, in_reach: list[dict]) -> dict:

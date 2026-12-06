@@ -16,8 +16,11 @@ from ..config import BACKEND
 from .numbers import format_inr, hindi_words
 
 LANGS = ("hi", "awadhi", "bhojpuri", "en")
-MONEY = {"gain_per_qtl", "gain_total", "p10", "p90", "hold_cost", "msp"}
-COUNTS = {"hold_days", "hold_wins", "out_of", "window_days"}
+MONEY = {"gain_per_qtl", "gain_total", "p10", "p90", "hold_cost", "msp", "msp_gap", "allowance", "mandi_price",
+         "centre_gain_per_qtl", "centre_gain_total", "mandi_over"}
+COUNTS = {"hold_days", "hold_wins", "out_of", "window_days", "moisture_max", "pay_hours", "centre_km"}
+PHONE = {"helpline"}                 # read out digit by digit
+WEB = {"portal"}                     # a site's name; spoken from names.portals_voice
 NO_ANSWER = ("no_price", "no_location", "msp_only")   # actions with no mandi to recommend
 _PH = re.compile(r"\{(\w+)\}")
 _DIGIT = re.compile(r"[0-9०-९]")
@@ -57,6 +60,13 @@ def format_value(key: str, value, lang: str, voice: bool) -> str:
         return f"₹{format_inr(value)}"
     if key in COUNTS:
         return hindi_words(value) if (voice and lang != "en") else str(int(value))
+    if key in PHONE:
+        if not voice:
+            return str(value)
+        digits = [d for d in str(value) if d.isdigit()]
+        return " ".join(hindi_words(int(d)) for d in digits) if lang != "en" else " ".join(digits)
+    if key in WEB:
+        return templates()["names"]["portals_voice"].get(value, value) if voice and lang != "en" else str(value)
     if isinstance(value, date):
         return date_text(value, lang, voice)
     if voice and lang != "en":         # a variety name like "पूसा 1121", read out as words
@@ -90,17 +100,48 @@ def plan_parts(facts: dict) -> list[str]:
         elif facts.get("nearby_varieties"):
             parts.append("variety_hint")
         parts.append("outlook" if facts.get("p10") is not None else "outlook_unavailable")
-    msp = facts.get("msp") or {}
-    if msp.get("known"):
-        if not msp.get("has_msp"):
-            parts.append("msp_none")
-        else:
-            # closed only when we know the purchase dates; otherwise say we don't have them
-            parts.append("msp_open" if msp.get("procurement_open") else "msp_closed" if msp.get("window") else "msp_no_dates")
+    parts += msp_parts(facts)
     if not no_answer:
         parts.append("source")
         if facts.get("assumed"):
             parts.append("assumed_note")
+    return parts
+
+
+def msp_parts(facts: dict) -> list[str]:
+    """The MSP sentences: the crop's MSP, whether and how the government buys it here and now, and (while its purchase
+    centres are open) whether a centre beats the mandi after transport."""
+    msp = facts.get("msp") or {}
+    if not msp.get("known"):
+        return []
+    if not msp.get("has_msp"):
+        return ["msp_none"] + [f"scheme_{s}" for s in msp.get("schemes") or []]
+    status, centre = msp.get("status"), facts.get("msp_centre")
+    if msp.get("buying") == "centres":
+        how = (["msp_centre_near"] if (centre or {}).get("centre") else []) + \
+              (["msp_quality"] if (msp.get("quality") or {}).get("moisture_max_pct") else []) +               (["msp_allowance"] if msp.get("allowance_rs_per_qtl") else []) + ["msp_centre_how"]
+        if facts["action"] == "sell_msp":
+            return how                                    # the lead sentence already gave the MSP and the gain
+        if status == "open":
+            if centre is None:                            # no mandi to compare (an MSP question, no price near)
+                return ["msp_open"] + how
+            return ["msp_centre_close"] + how if centre["gain_per_qtl"] > 0 else ["msp_mandi_better"]
+        if status == "upcoming":
+            return ["msp_upcoming"]
+        if status == "over":
+            return ["msp_closed"]
+        if status == "not_here":
+            return ["msp_not_here"]
+        return ["msp_next_season"] if msp.get("usual") else ["msp_no_dates"]
+    if msp.get("buying") == "none":
+        return ["msp_not_bought"]
+    parts = ["msp_cci"] if msp.get("buying") == "cci" else ["msp_pss"]
+    if facts.get("msp_gap"):
+        parts.append("msp_below")
+    if msp.get("usual") and msp.get("buying") == "pss":
+        parts.append("msp_pss_season")                    # when UP bought it last season; this season's dates aren't out
+    if msp.get("pulses_full"):
+        parts.append("msp_pulses_full")
     return parts
 
 
@@ -125,8 +166,23 @@ def values_for(facts: dict, lang: str) -> dict:
         })
     if msp.get("has_msp"):
         vals["msp"] = msp["msp_rs_per_qtl"]
-        if msp.get("window"):
-            vals["window_end"] = date.fromisoformat(msp["window"]["end"])
+        if w := msp.get("window"):
+            vals["window_start"], vals["window_end"] = date.fromisoformat(w["start"]), date.fromisoformat(w["end"])
+        if usual := msp.get("usual"):
+            vals["usual"] = usual.get(lang) or usual["hi" if lang != "en" else "en"]
+        if centres := msp.get("centres"):
+            vals.update(portal=centres["portal"], helpline=centres["helpline"], pay_hours=centres["payment_hours"])
+        if (msp.get("quality") or {}).get("moisture_max_pct"):
+            vals["moisture_max"] = msp["quality"]["moisture_max_pct"]
+        if msp.get("allowance_rs_per_qtl"):
+            vals["allowance"] = msp["allowance_rs_per_qtl"]
+        if pss := msp.get("pss"):
+            vals["portal"] = pss["portal"]
+    if c := facts.get("msp_centre"):
+        vals.update(centre_gain_per_qtl=max(c["gain_per_qtl"], 0), centre_gain_total=max(c["gain_total"], 0),
+                    mandi_price=c["mandi_price"], mandi_over=max(-c["gain_per_qtl"], 0))
+        if spot := c.get("centre"):                      # the state's list names centres in Hindi only
+            vals.update(centre_name=spot["name"], centre_place=spot["place"] or spot["block"], centre_km=c["km"])
     return vals
 
 

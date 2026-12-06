@@ -163,8 +163,9 @@ def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
     body = ans["text"]
     if sms and ans["part_texts"]:
         # each SMS part holds ~67 Devanagari characters: drop the "name your variety" hint, and for a move or sell
-        # answer the outlook sentence (the link has the calendar); a hold or store answer keeps it, its odds are the reason
-        drop = ("variety_hint", "outlook") if facts["action"] in ("move", "sell_here") else ("variety_hint",)
+        # answer the outlook sentence (the link has the calendar); a hold or store answer keeps it, its odds are the reason.
+        # The purchase centre's quality limits are on the link too.
+        drop = ("variety_hint", "msp_quality") + (("outlook",) if facts["action"] in ("move", "sell_here", "sell_msp") else ())
         body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith(drop))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
         say = compose.templates()[ans["lang"]]

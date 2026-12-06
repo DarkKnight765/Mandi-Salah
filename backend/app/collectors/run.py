@@ -4,6 +4,7 @@
     python -m app.collectors.run datagov                # today's UP prices (DATAGOV_API_KEY)
     python -m app.collectors.run ceda --from 2019-01-01 # history for the demo districts (CEDA_API_KEY)
     python -m app.collectors.run roads                  # road km between neighbouring mandis (public OSRM), cached
+    python -m app.collectors.run centres                # UP purchase centres (eproc public report) -> data/purchase_centres.csv.gz
 """
 import argparse
 import sys
@@ -14,8 +15,17 @@ import httpx
 
 from .. import db
 from ..config import settings
-from . import agmarknet, ceda, datagov, geocode
+from . import agmarknet, ceda, centres, datagov, geocode
 from .http import make_client, redact
+
+
+def cmd_centres(con) -> int:
+    with make_client() as client:
+        rows = centres.fetch(client, settings.data_dir / "raw" / "eproc")
+    centres.write_csv(rows, settings.data_dir / "purchase_centres.csv.gz")
+    by = {c: sum(r["crop"] == c for r in rows) for c in centres.CROPS}
+    print(f"purchase centres with coordinates: {by}")
+    return len(rows)
 
 
 def cmd_master(con) -> int:
@@ -138,6 +148,7 @@ def main(argv=None) -> int:
     sub.add_parser("geocode")
     sub.add_parser("datagov")
     sub.add_parser("roads")
+    sub.add_parser("centres")
     h = sub.add_parser("history", help="past days from data.gov.in's variety-wise dataset (fills the gap after CEDA)")
     h.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2025, 10, 15))
     h.add_argument("--to", dest="end", type=date.fromisoformat, default=date.today() - timedelta(days=1))
@@ -163,6 +174,8 @@ def main(argv=None) -> int:
             n = cmd_history(con, args.start, args.end, args.crops)
         elif args.cmd == "datagov":
             n = cmd_datagov(con)
+        elif args.cmd == "centres":
+            n = cmd_centres(con)
         elif args.cmd == "roads":
             n = cmd_roads(con)
         else:

@@ -52,7 +52,8 @@ def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), e
             n0, t = len(out), start
             while origin and t <= end:
                 f = decide(con, Slots(crop=crop, quantity=QTY, vehicle=VEHICLE, district=district),
-                           today=t - timedelta(days=1), origin=origin, client=client, rule_overrides=overrides)
+                           today=t - timedelta(days=1), origin=origin, client=client, rule_overrides=overrides,
+                           weigh_msp=False)
                 if f.get("options"):
                     opts = {o["market"]: o for o in f["options"]}
                     near, pick = opts[f["compare_mandi"]], opts[f["best_mandi"]]
