@@ -1,13 +1,10 @@
 // Interface strings (English first, Hindi toggle). The farmer's answer itself comes from the backend templates.
 import { createContext, useContext } from 'react'
+import { findCrop } from './crops'
 
 export type UiLang = 'en' | 'hi'
 
 const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
-const CROPS: Record<string, [string, string]> = {
-  potato: ['Potato', 'आलू'], paddy: ['Paddy', 'धान'], wheat: ['Wheat', 'गेहूं'], mustard: ['Mustard', 'सरसों'],
-  onion: ['Onion', 'प्याज'],
-}
 const VEHICLES: Record<string, [string, string]> = {
   tractor_trolley: ['tractor-trolley', 'ट्रैक्टर-ट्रॉली'], pickup: ['pickup', 'पिकअप'], truck: ['truck', 'ट्रक'],
 }
@@ -35,6 +32,9 @@ export const T = {
     straightNote: 'Straight line: the road route could not be loaded.',
     approxNote: 'This mandi is marked at its district centre; Google Maps looks it up by name.',
     askAgain: 'Ask another question', loading: 'Working it out…', notFound: 'We could not find this answer.',
+    comparedOn: 'Prices compared on', yourVariety: 'Your variety', anyVariety: 'Not sure / any',
+    notInFeed: ' (no separate price)',
+    varietyMissing: (v: string, crop: string, base: string) => `Mandis near you don't report a separate price for ${v} ${crop}, so this is worked out on the price of ${base} ${crop}. Ask your arhtiya how much more or less ${v} fetches.`,
   },
   hi: {
     youAsked: 'आपका सवाल', realData: 'असल भाव',
@@ -58,6 +58,9 @@ export const T = {
     straightNote: 'सीधी रेखा: सड़क का रास्ता नहीं मिल पाया।',
     approxNote: 'नक्शे पर यह मंडी ज़िले के बीच में दिखी है; Google Maps इसे नाम से ढूँढेगा।',
     askAgain: 'नया सवाल पूछें', loading: 'हिसाब लग रहा है…', notFound: 'यह जवाब नहीं मिला।',
+    comparedOn: 'भाव की तुलना', yourVariety: 'आपकी किस्म', anyVariety: 'पता नहीं / कोई भी',
+    notInFeed: ' (अलग भाव नहीं आता)',
+    varietyMissing: (v: string, crop: string, base: string) => `आस-पास की मंडियाँ ${v} ${crop} का अलग भाव नहीं भेजतीं, इसलिए यह हिसाब ${base} ${crop} के भाव पर है। ${v} पर कितना ज़्यादा या कम मिलता है, आढ़ती से पूछ लें।`,
   },
 } as const
 
@@ -82,7 +85,9 @@ export function day(iso: string, lang: UiLang, withYear = false) {
   return `${d} ${mon}${withYear ? ` ${y}` : ''}`
 }
 
-export const cropName = (crop: string, lang: UiLang) => (CROPS[crop] ?? [crop, crop])[lang === 'hi' ? 1 : 0]
+export const cropName = (crop: string, lang: UiLang) => findCrop(crop)?.[lang] ?? crop
+export const varietyName = (crop: string, v: string, lang: UiLang) =>
+  findCrop(crop)?.varieties.find((x) => x.key === v)?.[lang] ?? v
 export const vehicleName = (v: string, lang: UiLang) => (VEHICLES[v] ?? [v, v])[lang === 'hi' ? 1 : 0]
 export const mandiName = (m: string, lang: UiLang, namesHi: Record<string, string>) =>
   lang === 'hi' && namesHi[m] ? namesHi[m] : m.replace(/\s*APMC$/, '')

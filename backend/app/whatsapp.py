@@ -12,7 +12,7 @@ import httpx
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
-from . import db
+from . import crops as catalogue, db
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
 from .language import compose, parse, rules_parser
@@ -77,13 +77,15 @@ def _save(con, who: str, slots: Slots, origin: dict | None) -> None:
 def merge(old: Slots, new: Slots) -> Slots:
     """What the farmer says now adds to, or corrects, what they said before."""
     out = old.model_copy(update={k: v for k in FIELDS if (v := getattr(new, k)) is not None})
+    if new.crop and new.crop != old.crop and new.variety is None:
+        out.variety = None                       # a new crop: the old crop's variety doesn't carry over
     if new.language != "hi":      # a bare "Barabanki" reads as Hindi; keep the dialect already heard
         out.language = new.language
     if new.intent != "advice":
         out.intent = new.intent
     if new.parser == "llm":
         out.parser = "llm"
-    return out
+    return Slots(**out.model_dump())             # maps a variety said before the crop was known
 
 
 UNITS = {"hi": {"qtl": "क्विंटल", "kg": "किलो", "tonne": "टन", "bag": "बोरी"},
@@ -95,7 +97,8 @@ def understood(slots: Slots, origin: dict | None) -> str:
     number or place is plain to see before the farmer relies on the answer."""
     script = "en" if slots.language == "en" else "hi"
     qty = f"{slots.quantity:g} {UNITS[script][slots.unit]}" if slots.quantity is not None and slots.unit else None
-    crop = compose.templates()["names"]["crops"][slots.crop][script] if slots.crop else None
+    crop = slots.crop and " ".join(x for x in (
+        slots.variety and catalogue.variety_name(slots.crop, slots.variety, script), catalogue.name(slots.crop, script)) if x)
     district = slots.district and (slots.district if script == "en" else next(
         (w for w in rules_parser.DISTRICTS.get(slots.district, []) if not w.isascii()), slots.district))
     place = slots.village or district or (origin or {}).get("label")
@@ -158,10 +161,11 @@ def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
     """The answer as a message, with the link to its page. Also the IVR's SMS copy after the call."""
     ans, facts = record["answer"], record["facts"]
     body = ans["text"]
-    if sms and ans["part_texts"] and facts["action"] in ("move", "sell_here"):
-        # each SMS part holds ~67 Devanagari characters: drop the outlook sentence (the link has the calendar); a
-        # hold or store answer keeps it, since its odds are the reason
-        body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith("outlook"))
+    if sms and ans["part_texts"]:
+        # each SMS part holds ~67 Devanagari characters: drop the "name your variety" hint, and for a move or sell
+        # answer the outlook sentence (the link has the calendar); a hold or store answer keeps it, its odds are the reason
+        drop = ("variety_hint", "outlook") if facts["action"] in ("move", "sell_here") else ("variety_hint",)
+        body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith(drop))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
         say = compose.templates()[ans["lang"]]
         body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"

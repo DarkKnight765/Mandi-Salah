@@ -8,18 +8,15 @@ price), and the page says so. Crops without open buying (or without an MSP) are 
 from datetime import date, timedelta
 from statistics import mean, median
 
-from .engine import lookup, msp
+from . import crops as catalogue
+from .engine import msp
 from .engine.geo import haversine_km
 
-CROPS = ("paddy", "wheat", "mustard", "potato", "onion")
 UNUSUAL = 0.4          # same rule as the farmer answer: more than 40% off nearby mandis' median that day = check it
 LOW = 0.2              # 20-40% below nearby mandis, same variety and grade, same day = a low-price hotspot
 NEAR_KM = 100          # "nearby" = within 100 km; a statewide median would flag geography (east UP potato is dearer)
 MIN_PEERS = 3          # need this many other nearby mandis that day for a median worth comparing against
 
-# stored commodity name -> (our crop, variety)
-COMMODITIES = {name: (key.split(":")[0], key.split(":")[1] if ":" in key else None)
-               for key, names in lookup.COMMODITY_NAMES.items() for name in names}
 
 
 def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
@@ -29,7 +26,9 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
         "FROM prices p LEFT JOIN mandis m ON m.name = p.market "
         "WHERE p.source = 'datagov' AND p.date BETWEEN ? AND ? AND p.modal_price > 0",
         (since.isoformat(), today.isoformat()))]
-    mine = [r for r in rows if COMMODITIES.get(r["commodity"], ("",))[0] == crop]
+    for r in rows:
+        r["crop"] = catalogue.owner(r["commodity"], r["variety"])   # the crop each row counts as (data/crops.yaml)
+    mine = [r for r in rows if r["crop"] == crop]
 
     # 1. MSP. While buying is open, only sales that could have gone to MSP count, and each one below it is listed.
     #    Closed (or no dates announced): just the context line, since the farmer had no MSP sale to choose.
@@ -40,8 +39,8 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
                "median_price": round(median(r["modal_price"] for r in mine)) if mine else None}
     below = []
     if st0["has_msp"]:
-        judged = [(r, msp.msp_status(crop, date.fromisoformat(r["date"]), COMMODITIES[r["commodity"]][1], r["district"]))
-                  for r in mine]
+        judged = [(r, msp.msp_status(crop, date.fromisoformat(r["date"]), catalogue.variety_of(crop, r["variety"]),
+                                     r["district"])) for r in mine]
         open_ = [(r, st) for r, st in judged if st["procurement_open"]]
         basis = open_ or judged
         for r, st in basis:
@@ -91,8 +90,8 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
         day_rows = [r for r in rows if r["date"] == d]
         reporting.append({"date": d, "collected": bool(day_rows), "mandis": len({r["market"] for r in day_rows}),
                           "rows": len(day_rows),
-                          "crops": {c: len({r["market"] for r in day_rows if COMMODITIES.get(r["commodity"], ("",))[0] == c})
-                                    for c in CROPS}})
+                          "crops": {c: len({r["market"] for r in day_rows if r["crop"] == c})
+                                    for c in catalogue.keys()}})
 
     # 4. the map: every mandi that reported this crop, with its latest price (median of that day's rows), marked with
     #    its worst shortfall and any odd price
@@ -119,7 +118,7 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
             points[u["market"]]["unusual"] = True
 
     latest = max((r["date"] for r in rows), default=None)
-    return {"crop": crop, "crops": list(CROPS), "today": today.isoformat(), "since": since.isoformat(), "days": days,
+    return {"crop": crop, "crops": catalogue.keys(), "today": today.isoformat(), "since": since.isoformat(), "days": days,
             "latest_price_date": latest, "source": "Agmarknet via data.gov.in", "msp": summary, "below_msp": below,
             "low": low, "unusual": unusual, "reporting": reporting,
             "map": sorted(points.values(), key=lambda m: m["market"])}

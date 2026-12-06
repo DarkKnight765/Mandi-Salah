@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ask, type NeedMore, type Slots } from '../lib/api'
-import { cropName, useUi } from '../lib/i18n'
+import { allCrops } from '../lib/crops'
+import { useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
 
 const EXAMPLES = [
@@ -9,7 +10,6 @@ const EXAMPLES = [
   'Hamre paas 30 kuntal dhan hai Sitapur mein, tractor se le jaabe. Aaj bechi ki ruki?',
   'हमरा लगे 40 क्विंटल आलू बा, ट्रैक्टर से लखनऊ ले जा सकत बानी, आज बेचीं कि रुकीं?',
 ]
-const CROPS = ['potato', 'paddy', 'wheat', 'mustard', 'onion']
 const DISTRICTS = ['Lucknow', 'Barabanki', 'Sitapur', 'Unnao', 'Hardoi', 'Rae Bareli', 'Ayodhya', 'Sultanpur',
   'Kanpur Nagar', 'Lakhimpur Kheri', 'Bahraich', 'Gonda', 'Agra', 'Farrukhabad', 'Kannauj']
 
@@ -133,7 +133,7 @@ export default function Ask() {
               <label className="flex flex-col gap-1"><span className="text-sm font-semibold">{c.crop}</span>
                 <select required className={field} value={extra.crop ?? ''} onChange={(e) => setExtra({ ...extra, crop: e.target.value })}>
                   <option value="" disabled>{c.pick}</option>
-                  {CROPS.map((k) => <option key={k} value={k}>{cropName(k, lang)}</option>)}
+                  {allCrops().map((k) => <option key={k.key} value={k.key}>{k[lang]}</option>)}
                 </select></label>
             )}
             {missing.has('quantity') && (

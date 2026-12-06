@@ -94,7 +94,10 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - Keys go in Render's environment settings, never in the repo. ngrok is no longer needed.
   - The Python venv is outside OneDrive at `C:\Users\harsh\.venvs\mandi-salah`.
 - **Scope:**
-  - Potato and paddy are proven end to end; wheat, mustard and onion get prices, take-home and MSP.
+  - Potato and paddy are proven end to end (backtest); wheat, mustard and onion get prices, take-home and MSP.
+  - **22 crops since 6 Dec** (user: more crops and varieties will follow), all from one catalogue,
+    `backend/data/crops.yaml`. Adding a crop or a variety means editing that file only (plus its MSP rule in
+    `data/rules/msp.yaml`). Sugarcane can't be added: the feed has no UP rows for it.
   - The demo region is about 15 mandis around Lucknow, Barabanki and Sitapur. The collector stores all UP data.
 - **UI:** explore 3 design directions (ledger / bhav board / civic clarity) as previews, then the user picks one.
   Impeccable (`.agent/skills/impeccable`) owns visual quality.
@@ -226,6 +229,7 @@ python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # his
 python -m app.collectors.run roads       # road km between neighbouring mandis (public OSRM), cached
 python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
 python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
+python -m app.crops                      # feed labels and commodities the crop catalogue doesn't map yet
 python -m uvicorn app.main:app --port 8000
 python -m pytest -q
 cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
@@ -244,7 +248,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       instead (slowest 74 s locally).
     - Don't run local speech models (faster-whisper) on Render: they need 150 MB to 1.5 GB. Use Bhashini there.
 
-## Status (updated 5 Dec 2026)
+## Status (updated 6 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -467,6 +471,38 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   point; a mandi placed only at its district centre (`geocode_source` district-centre / district-fallback) is looked up
   by name instead, with a note. Checked at 390 and 1440 px in both UI languages: Google gave 32.1 km for a 32 km row.
   The shared MapLibre setup moved to `lib/map.ts`.
+- [x] (6 Dec) **Crop catalogue and varieties** (`data/crops.yaml`, `app/crops.py`; `GET /api/crops` feeds the web app).
+  - 22 crops: the first 5 plus basmati paddy, maize, bajra, jowar, barley, gram, masur, arhar, urad, soybean,
+    groundnut, sesame, cotton, tomato, green chilli, garlic and ginger.
+  - Each crop lists the words farmers use (Roman and Devanagari), the feed's commodity names and its varieties. Each
+    variety lists its words and the feed's labels for it; an empty `feed: []` means no mandi reports it separately.
+  - `only_feed` lets two crops share a commodity: basmati takes the Basmati/1121/1509/Sugandha labels filed under
+    "Paddy(Common)", and paddy leaves them out (SQL `COALESCE(variety,'') NOT IN`, so CEDA's blank labels stay).
+  - The crop is chosen by whose words cover the most of the text, so "pusa 1121 dhan" is basmati, not paddy. A
+    variety said before the crop ("chipsona" as a follow-up) is kept as said and mapped once the crop is known.
+  - The engine compares on the farmer's variety wherever mandis within reach report it (`variety_found: true`).
+    Where none do (`false`), it compares on the usual class, and the answer says so plainly and suggests asking the
+    arhtiya. With no variety named, it lists the varieties reported nearby (`variety_hint`; left out of the SMS).
+  - The answer page shows "Prices compared on: Desi · FAQ" and a variety menu that asks again for the variety
+    chosen. On the dashboard and mandi pages, the first 5 crops are buttons and the rest are in a menu.
+  - Fixed along the way: grade A paddy pointed at "Paddy(Fine/Superfine/Grade A)", a commodity with no rows. It now
+    uses the Fine and Paddy fine labels in Paddy(Common).
+  - MSP for the new crops (`msp.yaml`, checked 6 Dec):
+    - Kharif crops from PIB release 2260618: maize 2410, bajra 2900, jowar 4023 (maldandi 4073), arhar 8450, urad
+      8200, groundnut 7517, soybean 5708, sesame 10346, cotton 8267 (long staple 8667).
+    - Rabi RMS 2027-28 = the 2026-27 MSP (PIB 2173566) plus All India Radio's increase: barley 2286, gram 5958, masur
+      7390. The same sum gives the wheat and mustard figures already in the file. Marked `verify: true`.
+    - No MSP: basmati, tomato, green chilli, garlic, ginger.
+    - When we have no purchase dates, the answer now says so (`msp_no_dates`) instead of "buying is closed".
+  - **Limits:**
+    - The new crops have data.gov.in history only from 15 Oct 2025, so most get "not enough history" instead of an
+      outlook. A data.gov.in history backfill for them was skipped before the finals because of the snapshot size and
+      Render's 512 MB.
+    - The daily snapshot is built by the main checkout's code. Until that checkout runs this code, Render keeps only
+      the new crops' last 31 days. A test snapshot with this code was the same size (6.9 MB gzipped, 49 MB unpacked).
+    - The IVR keypad still offers the first 5 crops; speech accepts every crop.
+    - The new Awadhi and Bhojpuri sentences need native review.
+  - 127 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

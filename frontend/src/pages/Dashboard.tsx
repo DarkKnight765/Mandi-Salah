@@ -2,7 +2,8 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
 import CropSwitch from '../components/CropSwitch'
-import { CROPS, getDashboard, type Dashboard as Data } from '../lib/api'
+import { findCrop } from '../lib/crops'
+import { getDashboard, type Dashboard as Data } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
@@ -112,7 +113,7 @@ export default function Dashboard() {
   const c = copy[lang]
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const crop = CROPS.find((x) => x === params.get('crop')) ?? 'paddy'
+  const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})

@@ -1,10 +1,11 @@
 """What we extract from a farmer's question. Shared by the LLM parser and the rule-based fallback."""
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
+
+from .. import crops
 
 Language = Literal["hi", "awadhi", "bhojpuri", "en"]
-Crop = Literal["potato", "paddy", "wheat", "mustard", "onion"]
 Vehicle = Literal["tractor_trolley", "pickup", "truck"]
 Intent = Literal["advice", "price", "msp", "other"]
 
@@ -12,8 +13,8 @@ Intent = Literal["advice", "price", "msp", "other"]
 class Slots(BaseModel):
     language: Language = "hi"
     intent: Intent = "advice"
-    crop: Crop | None = None
-    variety: str | None = None          # e.g. "common" / "grade_a" for paddy
+    crop: str | None = None             # a key of data/crops.yaml
+    variety: str | None = None          # a variety key of that crop; the words as said while the crop is unknown
     quantity: float | None = None
     unit: str | None = None             # canonical: qtl | kg | tonne | bag
     village: str | None = None
@@ -21,6 +22,14 @@ class Slots(BaseModel):
     vehicle: Vehicle | None = None
     sell_within_days: int | None = None
     parser: Literal["llm", "rules"] = "rules"
+
+    @model_validator(mode="after")
+    def _catalogue(self):
+        if self.crop not in crops.keys():
+            self.crop = None
+        if self.crop and self.variety and self.variety not in crops.varieties(self.crop):
+            self.variety = crops.find_variety(self.crop, self.variety.lower())
+        return self
 
     def missing(self) -> list[str]:
         """Fields we must ask the farmer for before giving advice."""

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from . import rules
-from .lookup import commodity_names
+from .. import crops
 
 HORIZON = 14
 SEASON_DAYS = 21
@@ -33,10 +33,12 @@ def _frame(rows) -> pd.DataFrame:
     return wide.asfreq("D")
 
 
-def _load(con, names: list[str], on: date, market: str | None) -> pd.DataFrame:
+def _load(con, crop: str, on: date, market: str | None) -> pd.DataFrame:
+    names = crops.commodities(crop)
+    only, labels = crops.label_filter(crop)
     sql = (f"SELECT market, date, modal_price FROM prices WHERE commodity IN ({','.join('?' * len(names))}) "
-           f"AND date <= ? AND modal_price > 0" + (" AND market = ?" if market else ""))
-    return _frame(con.execute(sql, [*names, on.isoformat(), *([market] if market else [])]).fetchall())
+           f"AND date <= ? AND modal_price > 0{only}" + (" AND market = ?" if market else ""))
+    return _frame(con.execute(sql, [*names, on.isoformat(), *labels, *([market] if market else [])]).fetchall())
 
 
 def changes(s: pd.Series | pd.DataFrame, on: date, horizon: int) -> np.ndarray:
@@ -56,11 +58,11 @@ def changes(s: pd.Series | pd.DataFrame, on: date, horizon: int) -> np.ndarray:
 
 def history(con, crop, variety, market, on, horizon) -> tuple[pd.DataFrame, bool]:
     """This mandi's series if it has enough same-season cases, else every mandi's (pooled)."""
-    names = commodity_names(crop, variety)
-    own = _load(con, names, on, market)
+    # judged on the whole crop at the mandi: a single variety's own history is too thin for same-season odds
+    own = _load(con, crop, on, market)
     if len(changes(own, on, horizon)) >= MIN_SAMPLES:
         return own, False
-    return _load(con, names, on, None), True
+    return _load(con, crop, on, None), True
 
 
 def outlook(con, crop: str, variety: str | None, market: str, on: date, horizon: int = HORIZON,

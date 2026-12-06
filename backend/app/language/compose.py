@@ -11,6 +11,7 @@ from functools import lru_cache
 
 import yaml
 
+from .. import crops
 from ..config import BACKEND
 from .numbers import format_inr, hindi_words
 
@@ -20,6 +21,7 @@ COUNTS = {"hold_days", "hold_wins", "out_of", "window_days"}
 NO_ANSWER = ("no_price", "no_location", "msp_only")   # actions with no mandi to recommend
 _PH = re.compile(r"\{(\w+)\}")
 _DIGIT = re.compile(r"[0-9०-९]")
+AND = {"hi": "और", "awadhi": "अउर", "bhojpuri": "आ", "en": "and"}
 
 
 @lru_cache
@@ -57,6 +59,8 @@ def format_value(key: str, value, lang: str, voice: bool) -> str:
         return hindi_words(value) if (voice and lang != "en") else str(int(value))
     if isinstance(value, date):
         return date_text(value, lang, voice)
+    if voice and lang != "en":         # a variety name like "पूसा 1121", read out as words
+        return re.sub(r"\d+", lambda m: hindi_words(int(m.group())), str(value))
     return str(value)
 
 
@@ -80,13 +84,19 @@ def plan_parts(facts: dict) -> list[str]:
     no_answer = facts["action"] in NO_ANSWER
     parts = [] if facts["action"] == "msp_only" else [facts["action"] if no_answer else f"action_{facts['action']}"]
     if not no_answer:
+        found = facts.get("variety_found")
+        if found is not None:
+            parts.append("variety_used" if found else "variety_missing")
+        elif facts.get("nearby_varieties"):
+            parts.append("variety_hint")
         parts.append("outlook" if facts.get("p10") is not None else "outlook_unavailable")
     msp = facts.get("msp") or {}
     if msp.get("known"):
         if not msp.get("has_msp"):
             parts.append("msp_none")
         else:
-            parts.append("msp_open" if msp.get("procurement_open") else "msp_closed")
+            # closed only when we know the purchase dates; otherwise say we don't have them
+            parts.append("msp_open" if msp.get("procurement_open") else "msp_closed" if msp.get("window") else "msp_no_dates")
     if not no_answer:
         parts.append("source")
         if facts.get("assumed"):
@@ -98,7 +108,14 @@ def values_for(facts: dict, lang: str) -> dict:
     t = templates()["names"]
     msp = facts.get("msp") or {}
     vals = {k: facts[k] for k in MONEY | COUNTS if facts.get(k) is not None}
-    vals.update({"crop": t["crops"][facts["crop"]][_script(lang)], "out_of": 10})
+    crop = facts["crop"]
+    vals.update({"crop": crops.name(crop, lang), "out_of": 10})
+    if facts.get("variety") in crops.varieties(crop):
+        vals["variety"] = crops.variety_name(crop, facts["variety"], lang)
+    if facts.get("compared_variety"):
+        vals["compared"] = facts["compared_variety"][_script(lang)]
+    if nearby := [crops.variety_name(crop, v, lang) for v in facts.get("nearby_varieties") or []]:
+        vals["examples"] = nearby[0] if len(nearby) == 1 else f"{', '.join(nearby[:-1])} {AND[lang]} {nearby[-1]}"
     if facts.get("best_mandi"):
         vals.update({
             "best_mandi": mandi_name(facts["best_mandi"], lang),

@@ -73,12 +73,12 @@ def test_no_look_ahead_future_prices_cannot_change_a_past_decision(make):
 
 def test_outlook_pairs_must_finish_by_the_decision_date(make):
     con = make(lambda d: 1000 + 5 * doy(d))
-    s = forecast._load(con, ["Potato"], ON, "Near APMC")["Near APMC"]
+    s = forecast._load(con, "potato", ON, "Near APMC")["Near APMC"]
     r = forecast.changes(s, ON, 14)
     assert len(r) >= forecast.MIN_SAMPLES
     # a spike on the decision day itself may only enter as the END of the pair that starts 14 days earlier
     con.execute("UPDATE prices SET modal_price = 2000 WHERE date = ?", (ON.isoformat(),))
-    s2 = forecast._load(con, ["Potato"], ON, "Near APMC")["Near APMC"]
+    s2 = forecast._load(con, "potato", ON, "Near APMC")["Near APMC"]
     assert len(forecast.changes(s2, ON, 14)) == len(r)
 
 

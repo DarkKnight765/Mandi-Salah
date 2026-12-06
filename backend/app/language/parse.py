@@ -1,6 +1,7 @@
 """Question -> Slots. The LLM first (handles free speech in all three languages), rules as the fallback."""
 from pydantic import ValidationError
 
+from .. import crops
 from . import llm, rules_parser
 from .slots import Slots
 
@@ -14,8 +15,8 @@ SLOT_SCHEMA = {
     "properties": {
         "language": {"type": "string", "enum": ["hi", "awadhi", "bhojpuri", "en"]},
         "intent": {"type": "string", "enum": ["advice", "price", "msp", "other"]},
-        "crop": _nullable({"type": "string", "enum": ["potato", "paddy", "wheat", "mustard", "onion"]}),
-        "variety": _nullable({"type": "string", "enum": ["common", "grade_a"]}),
+        "crop": _nullable({"type": "string", "enum": crops.keys()}),
+        "variety": _nullable({"type": "string"}),
         "quantity": _nullable({"type": "number"}),
         "unit": _nullable({"type": "string", "enum": ["qtl", "kg", "tonne", "bag"]}),
         "village": _nullable({"type": "string"}),
@@ -28,6 +29,12 @@ SLOT_SCHEMA = {
     "additionalProperties": False,
 }
 
+def _crop_words(n: int = 2) -> str:
+    """'potato (aloo, alu), paddy (dhan, dhaan), ...' from the catalogue, the first romanised words of each crop."""
+    return ", ".join(f"{k} ({', '.join([w for w in c['words'] if w.isascii() and w != k][:n])})"
+                     for k, c in crops.all_crops().items())
+
+
 PARSE_SYSTEM = """You read a question from a farmer in Uttar Pradesh, India, and fill in fields. The text may come \
 from speech recognition and contain errors. It may be in Hindi, Awadhi, Bhojpuri, Hinglish or English, in Devanagari \
 or Roman script.
@@ -37,8 +44,8 @@ Fields:
 for Bhojpuri (e.g. bā, bāte, bānī, hamnī, raua, karīṁ, laage), "hi" for standard Hindi or Hinglish, "en" for English.
 - intent: "advice" if they want to know whether to sell, wait, store or move the crop; "price" if they only ask the \
 rate; "msp" if they ask about MSP or government purchase; otherwise "other".
-- crop: aloo -> potato, dhan -> paddy, gehun -> wheat, sarson/rai/lahi -> mustard, pyaj -> onion. null if not said.
-- variety: paddy only, "grade_a" if they say grade A or fine/mahin, "common" if they say common/mota; else null.
+- crop: one of these keys, by the words farmers use: {crops}. Basmati paddy is "basmati", not "paddy". null if not said.
+- variety: the variety or type of the crop in the farmer's own words, as said (e.g. desi, chipsona, pahari, mota, mahin, pusa 1121, sharbati, kabuli); null if they name none.
 - quantity and unit: only what they said. kuntal/quintal -> qtl, kilo -> kg, ton -> tonne, bori/bora/bag -> bag. \
 Never convert units and never guess a quantity.
 - village and district: place names they mention, district in its usual English spelling (e.g. Barabanki, \
@@ -47,7 +54,7 @@ a district they named. null if not said.
 - vehicle: tractor/trolley -> tractor_trolley, pickup/tempo/chhota hathi -> pickup, truck -> truck. null if not said.
 - sell_within_days: aaj/today -> 0, kal/tomorrow -> 1, is hafte/this week -> 7. null if not said.
 
-Return only the fields. Do not answer the question."""
+Return only the fields. Do not answer the question.""".replace("{crops}", _crop_words())
 
 
 def parse_query(text: str) -> Slots:
@@ -59,10 +66,17 @@ def parse_query(text: str) -> Slots:
         slots = Slots(**data, parser="llm")
     except ValidationError:
         return rules
-    # the dictionary-based district and vehicle matches are reliable; use them to fill gaps
-    for field in ("crop", "quantity", "unit", "district", "vehicle"):
+    # crops that share the feed's commodities (paddy and basmati): the catalogue's longest word decides
+    if rules.crop and slots.crop and rules.crop != slots.crop and set(crops.commodities(rules.crop)) & set(
+            crops.commodities(slots.crop)):
+        slots.crop = rules.crop
+    # the dictionary-based matches are reliable; use them to fill gaps
+    for field in ("crop", "variety", "quantity", "unit", "district", "vehicle"):
         if getattr(slots, field) is None and getattr(rules, field) is not None:
             setattr(slots, field, getattr(rules, field))
+    if slots.crop and slots.variety is None:
+        slots.variety = crops.find_variety(slots.crop, text.lower())
+    slots = Slots(**slots.model_dump())        # maps the variety to the catalogue for the crop settled on
     # models mix up Awadhi, Bhojpuri and Hindi (gpt-oss on Groq, 4 Dec: one miss each way); a dialect the rules
     # pick out with two or more of its own words outvotes the model
     if rules.language in ("awadhi", "bhojpuri") and rules_parser.dialect_scores(text)[rules.language] >= 2:

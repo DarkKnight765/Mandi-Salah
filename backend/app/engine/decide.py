@@ -8,6 +8,7 @@ import math
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
+from .. import crops
 from . import forecast, geo, lookup, msp, rules, takehome, units
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -36,12 +37,18 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     if not origin:
         return {**base, "action": "no_location", "msp": msp.msp_status(slots.crop, today, slots.variety, district)}
 
-    prices = lookup.latest_prices(con, slots.crop, slots.variety, today)
+    prices = lookup.latest_prices(con, slots.crop, today)
     for p in prices:
         p["straight_km"] = geo.haversine_km(origin["lat"], origin["lon"], p["lat"], p["lon"])
     prices.sort(key=lambda p: p["straight_km"])
     # nothing within reach is "no recent price near you", never a far-off mandi the farmer would not drive to
-    cands = [p for p in prices if p["straight_km"] <= RADIUS_KM][:MAX_CANDIDATES]
+    in_reach = [p for p in prices if p["straight_km"] <= RADIUS_KM]
+    # The farmer's variety: compared on it where mandis within reach report it. Where none does (or the feed never
+    # names it, like Chipsona), the usual class is compared and the answer says so: no variety price is guessed.
+    wanted = crops.variety_labels(slots.crop, slots.variety)
+    of_variety = lambda c: c.partition("|")[0] in wanted
+    with_variety = [p for p in in_reach if any(map(of_variety, p["classes"]))] if wanted else []
+    cands = (with_variety or in_reach)[:MAX_CANDIDATES]
     district = district or (cands[0]["district"] if cands else None)
     msp_info = msp.msp_status(slots.crop, today, slots.variety, district)
     if not cands:
@@ -53,8 +60,9 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     # not a better offer for common paddy, so a mandi without that class drops out of the comparison.
     nearest_p = next((p for p in cands if p["market"] == baseline), None) or min(cands, key=lambda p: km[p["market"]][0])
     reach = lambda c: sum(c in p["classes"] for p in cands)
-    cls = max(nearest_p["classes"], key=lambda c: (reach(c), nearest_p["class_rows"][c], c))
-    cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls)}
+    allowed = of_variety if with_variety else (lambda c: True)
+    cls = max((c for c in nearest_p["classes"] if allowed(c)), key=lambda c: (reach(c), nearest_p["class_rows"][c], c))
+    cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls), "cls": cls}
              for p in cands if cls in p["classes"]]
     fleet, ch = takehome.vehicles(), takehome.charges()
     options = []
@@ -99,7 +107,27 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "distance_estimated": any(o["distance_how"] == "estimate" for o in options),
         "price_check": sell_at["unusual_price"],   # the recommended mandi's price looks out of line: verify first
         "price_class": sell_at["price_class"],     # the variety and grade every mandi was compared on
+        **variety_facts(slots, cls, bool(with_variety), in_reach),
         "options": ranked,
+    }
+
+
+def variety_facts(slots, cls: str, found: bool, in_reach: list[dict]) -> dict:
+    """What the answer says about varieties: the class compared (in words), whether the farmer's own variety could be
+    compared, and which varieties mandis within reach do report (for "name your variety")."""
+    crop = slots.crop
+    variety = slots.variety if slots.variety in crops.varieties(crop) else None
+    label = cls.partition("|")[0]
+    counts: dict[str, int] = {}
+    for p in in_reach:
+        for v in {crops.variety_of(crop, c.partition("|")[0]) for c in p["classes"]} - {None, crops.variety_of(crop, label)}:
+            counts[v] = counts.get(v, 0) + 1
+    return {
+        "variety": variety,
+        "variety_found": found if variety else None,
+        "compared": {lang: crops.class_name(crop, cls, lang) for lang in ("en", "hi")},
+        "compared_variety": {lang: crops.label_name(crop, label, lang) for lang in ("en", "hi")},
+        "nearby_varieties": sorted(counts, key=lambda v: (-counts[v], v))[:3],
     }
 
 
@@ -136,10 +164,14 @@ def calendar(con, slots, sell_at: dict, today: date, action: str, hold_days: int
     if not steps:
         return None
     anchor = sell_at["modal_price"]
-    names = lookup.commodity_names(slots.crop, slots.variety)
+    names = lookup.commodity_names(slots.crop)
+    # the actual-price cells show the class the anchor price is (same variety and grade), so the two line up
+    label, _, grade = sell_at.get("cls", "|").partition("|")
     past = con.execute(f"SELECT date, modal_price FROM prices WHERE market = ? AND commodity IN "
-                       f"({','.join('?' * len(names))}) AND date BETWEEN ? AND ? AND modal_price > 0",
-                       [sell_at["market"], *names, (today - timedelta(days=7)).isoformat(), today.isoformat()])
+                       f"({','.join('?' * len(names))}) AND date BETWEEN ? AND ? AND modal_price > 0 "
+                       f"AND COALESCE(variety, '') = ? AND COALESCE(grade, '') = ?",
+                       [sell_at["market"], *names, (today - timedelta(days=7)).isoformat(), today.isoformat(),
+                        label, grade])
     recent: dict[str, list[float]] = {}
     for r in past:
         recent.setdefault(r["date"], []).append(r["modal_price"])

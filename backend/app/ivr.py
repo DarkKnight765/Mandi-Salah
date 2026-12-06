@@ -25,7 +25,8 @@ from .collectors.http import make_client, redact
 from .config import settings
 from .language import compose, parse
 from .language.numbers import to_ascii_digits
-from .language.rules_parser import CROPS as CROP_WORDS, DISTRICTS as DISTRICT_WORDS, _words_to_digits
+from . import crops as catalogue
+from .language.rules_parser import DISTRICTS as DISTRICT_WORDS, _words_to_digits
 from .language.slots import Slots
 from .whatsapp import FIELDS, answer_text, merge, note
 
@@ -39,7 +40,8 @@ KEEP = (*FIELDS, "language", "intent", "parser")    # the slots carried from ste
 TRIES = 3                                            # asking for the same thing this often, then goodbye
 # words the phone recogniser should expect (Gather hints): our crops, units and districts, so a Bhojpuri caller's
 # place and crop come through even when the rest of the sentence is heard as Hindi
-HINTS = ", ".join(w for words in (*CROP_WORDS.values(), *DISTRICT_WORDS.values(), ["क्विंटल", "कुंटल", "बोरी", "बोरा"])
+HINTS = ", ".join(w for words in (*(c["words"] for c in catalogue.all_crops().values()), *DISTRICT_WORDS.values(),
+                                   ["क्विंटल", "कुंटल", "बोरी", "बोरा"])
                   for w in words if not w.isascii())
 
 
