@@ -47,7 +47,8 @@ const copy = {
     price: 'Price', short: 'Below MSP', until: 'Buying until', showAll: (n: number) => `Show all ${n}`,
     low: 'Low-price hotspots', lowLead: '20–40% below the median of at least 3 mandis within 100 km that day, same variety and grade.',
     lowBy: 'Below nearby',
-    unusual: 'Prices to check', unusualLead: 'More than 40% away from the median of at least 3 mandis within 100 km that day, same variety and grade. Usually a data-entry slip.',
+    unusual: 'Prices to check', unusualLead: 'More than 40% away from the median of at least 3 mandis within 100 km that day, same variety and grade; for crops with an MSP, also any price over twice or under half the UP median for the week (marked UP). Usually a data-entry slip.',
+    upWide: 'UP',
     nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
     loading: 'Loading the last week of prices…',
   },
@@ -86,7 +87,8 @@ const copy = {
     price: 'भाव', short: 'MSP से कम', until: 'ख़रीद कब तक', showAll: (n: number) => `सभी ${n} दिखाएँ`,
     low: 'कम भाव वाली मंडियाँ', lowLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 20–40% कम, वही किस्म और ग्रेड।',
     lowBy: 'आस-पास से कम',
-    unusual: 'जाँचने लायक भाव', unusualLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 40% से ज़्यादा अलग, वही किस्म और ग्रेड। अक्सर लिखने की गलती।',
+    unusual: 'जाँचने लायक भाव', unusualLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 40% से ज़्यादा अलग, वही किस्म और ग्रेड; MSP वाली फ़सलों में हफ़्ते के UP मध्य भाव के दोगुने से ज़्यादा या आधे से कम भी (UP लिखा)। अक्सर लिखने की गलती।',
+    upWide: 'UP',
     nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
     loading: 'पिछले हफ़्ते के भाव आ रहे हैं…',
   },
@@ -255,7 +257,7 @@ export default function Dashboard() {
                   </th>
                   <td className="py-2 pr-2">{day(u.date, lang)}</td>
                   <td className="py-2 text-right">{num(u.modal_price)}</td>
-                  <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
+                  <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.scope === 'up' ? c.upWide : u.peers})</span></td>
                   <td className="py-2 text-right font-bold">×{u.ratio.toFixed(2)}</td>
                 </tr>
               ))}

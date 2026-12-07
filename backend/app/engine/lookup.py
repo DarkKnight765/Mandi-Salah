@@ -9,6 +9,20 @@ from statistics import median
 from .. import crops
 
 WINDOW_DAYS = 7
+SLIP = 2.0        # over twice, or under half, the UP-wide median of the same class: an entry slip (MSP crops only)
+MIN_UP = 5        # mandis reporting that class across UP, for its median to mean anything
+
+
+def slip_test(has_msp: bool, up_prices: list[float]):
+    """-> price -> True for a likely entry slip, judged against the UP-wide median for the same variety and grade.
+    A crop with an MSP sells at much the same price across UP (over a year of data.gov.in prices, 0.1% of wheat and
+    5% of mustard sat 40% off the UP median), so this catches slips even when the neighbours carry slips too, which
+    a nearby median can't (mustard near Lucknow, Dec 2026: three of five mandis at Rs 15,000-18,000 while UP's median
+    was about Rs 8,000). Never for potato or onion: their prices differ by region (east UP potato at twice the west's)."""
+    if not has_msp or len(up_prices) < MIN_UP:
+        return lambda price: False
+    mid = median(up_prices)
+    return lambda price: not mid / SLIP <= price <= mid * SLIP
 
 
 def commodity_names(crop: str) -> list[str]:

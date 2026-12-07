@@ -215,3 +215,21 @@ def test_mandi_page_plans_a_sale_there_against_what_nearby_mandis_pay(con, roads
     far = api.get("/api/mandi/Far APMC?crop=potato").json()          # compared against Far itself, nothing beats it
     assert (far["advice"]["action"], far["advice"]["compare_mandi"], far["plan"]["best_mandi"]) == ("sell_here", "Far APMC", "Far APMC")
     assert api.get("/api/mandi/Nowhere APMC").status_code == 404
+
+
+def test_slips_among_the_neighbours_never_become_the_advice(con, monkeypatch):
+    # mustard near Lucknow, Dec 2026: three of five nearby mandis carried slips, so their median was itself a slip
+    near = [("Far APMC", 18000), ("S1 APMC", 17900), ("S2 APMC", 15000), ("N3 APMC", 8100), ("Near APMC", 7500)]
+    far = [("Agra APMC", 8000), ("X1 APMC", 7800), ("X2 APMC", 8200), ("X3 APMC", 7900)]   # elsewhere in UP
+    con.executemany("INSERT INTO mandis (name, district, lat, lon, geocode_source) VALUES (?, ?, ?, ?, 'test')", [
+        ("S1 APMC", "Lucknow", 26.80, 81.10), ("S2 APMC", "Lucknow", 26.95, 80.80), ("N3 APMC", "Unnao", 26.70, 81.00),
+        ("X1 APMC", "Agra", 27.50, 78.50), ("X2 APMC", "Agra", 27.00, 78.20), ("X3 APMC", "Varanasi", 25.30, 83.00)])
+    db.upsert_prices(con, [price(m, "x", TODAY - timedelta(days=1), v, commodity="Mustard") for m, v in near + far])
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {
+        m["market"]: (geo.haversine_km(origin["lat"], origin["lon"], m["lat"], m["lon"]) * 1.3, "road") for m in mandis})
+    f = decide_mod.decide(con, Slots(crop="mustard", quantity=20), today=TODAY, origin=NEAR)
+    flagged = {o["market"]: o["unusual_price"] for o in f["options"]}
+    # UP's median is 8,100: 18,000 and 17,900 are over twice it; 15,000 then sits 85% above the sound nearby 8,100
+    assert flagged == {"Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}
+    assert f["best_mandi"] in ("N3 APMC", "Near APMC") and not f["price_check"]
+    assert not lookup.slip_test(False, [500, 600, 600, 700, 1400])(1400)   # potato, onion: east UP is dearer, fine

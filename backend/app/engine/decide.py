@@ -76,9 +76,12 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         options.append({**p, **takehome.net_take_home(p["modal_price"], qty, v, dist, ch),
                         "distance_how": how, "vehicle": v.key})
     # Agmarknet has occasional entry slips (e.g. common paddy at 1.7x its neighbours). Flag, don't drop: it's real data.
-    mid = median(o["modal_price"] for o in options)
+    # Gross slips first (against UP's median), so slips among the neighbours can't skew the nearby median.
+    slip = lookup.slip_test(msp_info.get("has_msp", False), [p["classes"][cls] for p in prices if cls in p["classes"]])
+    sound = [o["modal_price"] for o in options if not slip(o["modal_price"])]
+    mid = median(sound) if sound else 0
     for o in options:
-        o["unusual_price"] = len(options) >= 3 and abs(o["modal_price"] / mid - 1) > UNUSUAL
+        o["unusual_price"] = slip(o["modal_price"]) or (len(sound) >= 3 and abs(o["modal_price"] / mid - 1) > UNUSUAL)
     ranked = takehome.rank(options)
     nearest = next((o for o in options if o["market"] == baseline), None) or min(options, key=lambda o: o["road_km"])
     # never send a farmer on a trip on a price that looks like a slip: a flagged mandi stays in the table, marked

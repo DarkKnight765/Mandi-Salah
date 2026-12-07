@@ -54,6 +54,21 @@ def test_hindi_with_number_word_and_bags():
     assert (s.crop, s.quantity, s.unit, s.district) == ("paddy", 40, "bag", "Sitapur")
 
 
+def test_every_up_district_is_understood_in_roman_and_devanagari():
+    from app.engine.places import DIVISIONS, same_district
+    for name in (d for ds in DIVISIONS.values() for d in ds):
+        hit = rules_parser.parse(f"40 quintal aloo {name.lower()}").district
+        assert hit and same_district(hit, name), (name, hit)
+    for name, words in rules_parser.DISTRICTS.items():         # each Devanagari name, alone, finds its own district
+        for w in (w for w in words if not w.isascii()):
+            assert rules_parser.parse(f"40 कुंतल आलू {w}").district == name, (w, name)
+    assert len({k for ds in DIVISIONS.values() for k in ds}) == 75 == len(rules_parser.DISTRICTS)
+    said = {"फैजाबाद": "Ayodhya", "बदायूं": "Budaun", "राय बरेली": "Rae Bareli", "kanpur dehat": "Kanpur Dehat",
+            "rampur gaon, sitapur": "Sitapur", "हमारी बस्ती बहराइच में": "Bahraich"}   # spellings, common words
+    for text, name in said.items():
+        assert rules_parser.parse(f"धान 20 क्विंटल {text}").district == name, text
+
+
 def test_hinglish_msp_question():
     s = rules_parser.parse("gehun ka MSP kya hai")
     assert s.crop == "wheat" and s.intent == "msp"
