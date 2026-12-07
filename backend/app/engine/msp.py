@@ -7,7 +7,7 @@ How the government buys a crop (`buying` in the rules):
   none     an MSP is announced but no agency buys the crop in UP (barley, cotton)
 
 status: open | upcoming | over (the farmer's window) · no_dates (none announced) · not_here (windows exist, none for
-this district: coarse grains are bought only in listed districts)
+this district: coarse grains are bought only in listed districts) · by_district (windows exist, no district given)
 """
 import csv
 import gzip
@@ -39,7 +39,8 @@ def msp_status(crop: str, on: date, variety: str | None = None, district: str | 
     key = (variety or "").lower().replace(" ", "_").replace("-", "_")
     windows = c.get("windows", [])
     window = _window_for(windows, district, on)
-    status = ("not_here" if windows and not window else "no_dates" if not window else
+    status = ("by_district" if windows and not district else "not_here" if windows and not window else
+              "no_dates" if not window else
               "upcoming" if on < window["start"] else "over" if on > window["end"] else "open")
     out = {
         "crop": crop, "known": True, "has_msp": True, "season": c["season"],
@@ -65,15 +66,13 @@ def msp_status(crop: str, on: date, variety: str | None = None, district: str | 
 
 
 def _window_for(windows: list[dict], district: str | None, on: date) -> dict | None:
-    """The purchase window for the farmer's district (by division or district name). Without a district (a state-wide
-    summary): the window open on that day, else the first. A district no window lists gets none, never a guess."""
-    if not windows:
+    """The purchase window for the farmer's district (by division or district name). A district no window lists gets
+    none, never a guess; so does no district (the dates go by district)."""
+    if not windows or not district:
         return None
-    if district:
-        div = division(district)
-        return next((w for w in windows if div in w.get("divisions", [])
-                     or any(same_district(district, x) for x in w.get("districts", []))), None)
-    return next((w for w in windows if w["start"] <= on <= w["end"]), windows[0])
+    div = division(district)
+    return next((w for w in windows if div in w.get("divisions", [])
+                 or any(same_district(district, x) for x in w.get("districts", []))), None)
 
 
 @lru_cache(maxsize=1)

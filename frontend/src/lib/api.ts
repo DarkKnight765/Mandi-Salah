@@ -43,7 +43,7 @@ export interface Msp {
   msp_rs_per_qtl?: number
   season?: string
   buying?: 'centres' | 'pss' | 'cci' | 'none'
-  status?: 'open' | 'upcoming' | 'over' | 'no_dates' | 'not_here'
+  status?: 'open' | 'upcoming' | 'over' | 'no_dates' | 'not_here' | 'by_district'
   procurement_open?: boolean
   window?: { region?: string; start?: string; end?: string; source?: string; source_url?: string } | null
   usual?: Words | null
@@ -85,6 +85,8 @@ export interface Facts {
   gain_total?: number
   msp: Msp
   msp_centre?: MspCentre | null
+  /** the purchase centre the answer names (also for an MSP-only question with a place), km estimated */
+  centre_near?: { name: string; block: string; place: string; address: string; lat: number; lon: number; km: number } | null
   msp_gap?: number
   source?: string
   price_date?: string

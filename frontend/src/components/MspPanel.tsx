@@ -41,6 +41,8 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
       if (s.status === 'upcoming' && w?.start) return hi ? <>सरकारी ख़रीद {b(`${day(w.start, lang, true)} से`)} शुरू होगी।</>
         : <>Government buying {b(`starts on ${day(w.start, lang, true)}`)}.</>
       if (s.status === 'over') return hi ? <>इस मौसम की सरकारी ख़रीद बंद हो चुकी है।</> : <>This season's government buying has closed.</>
+      if (s.status === 'by_district') return hi ? <>सरकारी ख़रीद की तारीख़ें {b('ज़िले के हिसाब से')} अलग हैं; अपना गाँव या ज़िला बताकर दोबारा पूछें।</>
+        : <>Government buying dates {b('differ by district')}; ask again with your village or district.</>
       if (s.status === 'not_here') return hi ? <>इस मौसम की सरकारी ख़रीद {b('चुने हुए ज़िलों में ही')} है, और आपका ज़िला उनमें नहीं है।</>
         : <>This season the government buys it {b('only in listed districts')}, and yours is not one of them.</>
       return s.usual ? (hi ? <>{s.season} की ख़रीद की तारीख़ें अभी घोषित नहीं हुईं; आम तौर पर {b(s.usual.hi)}।</>
@@ -100,6 +102,16 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
               : <>The mandi pays {b(`${rupees(-c.gain_per_qtl)} more a quintal`)}, so the mandi is better right now.</>)}
         </p>
       )}
+      {!c && f.centre_near && f.origin && (
+        <p className="mt-1.5">
+          {hi ? 'नज़दीकी क्रय केंद्र: ' : 'Nearest purchase centre: '}<b className="font-semibold" lang="hi">{f.centre_near.name}</b>
+          <span lang="hi">, {f.centre_near.place || f.centre_near.block}</span>, ~{num(f.centre_near.km)} km
+          {' '}(<span className="font-semibold text-assumed">{hi ? 'अनुमानित' : 'estimated'}</span>) ·{' '}
+          {link('https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', travelmode: 'driving',
+            origin: `${f.origin.lat},${f.origin.lon}`, destination: `${f.centre_near.lat},${f.centre_near.lon}` }),
+            hi ? 'रास्ता देखें' : 'directions')}
+        </p>
+      )}
       {!c && f.msp_gap ? (
         <p className="mt-1.5">{hi ? <>आस-पास मंडी का भाव MSP से {b(`${rupees(f.msp_gap)} प्रति क्विंटल कम`)} है।</>
           : <>The mandi price near you is {b(`${rupees(f.msp_gap)} a quintal below MSP`)}.</>}</p>
@@ -118,8 +130,8 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
             )}
             <li>{hi ? <>भुगतान {b(`${s.centres.payment_hours} घंटे में`)} आधार से जुड़े बैंक खाते में{s.allowance_rs_per_qtl ? <>; उतराई-सफ़ाई के {b(`${rupees(s.allowance_rs_per_qtl)} प्रति क्विंटल`)} अलग से</> : null}।</>
               : <>Payment {b(`within ${s.centres.payment_hours} hours`)} to your Aadhaar-linked bank account{s.allowance_rs_per_qtl ? <>, plus {b(`${rupees(s.allowance_rs_per_qtl)} a quintal`)} for unloading and cleaning</> : null}.</>}</li>
-            <li>{hi ? <>{c?.centre ? 'और केंद्र और मदद' : 'नज़दीकी क्रय केंद्र'}: टोल-फ़्री {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> या {link(s.centres.finder_url, 'केंद्रों की सूची')}</>}।</>
-              : <>{c?.centre ? 'Other centres and help' : 'Nearest purchase centre'}: toll-free {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> or {link(s.centres.finder_url, 'the list of centres')}</>}.</>}</li>
+            <li>{hi ? <>{c?.centre || f.centre_near ? 'और केंद्र और मदद' : 'नज़दीकी क्रय केंद्र'}: टोल-फ़्री {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> या {link(s.centres.finder_url, 'केंद्रों की सूची')}</>}।</>
+              : <>{c?.centre || f.centre_near ? 'Other centres and help' : 'Nearest purchase centre'}: toll-free {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> or {link(s.centres.finder_url, 'the list of centres')}</>}.</>}</li>
           </ol>
         </>
       )}

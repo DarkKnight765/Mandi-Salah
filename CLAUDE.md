@@ -535,9 +535,22 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     out), wheat (RMS 2027-28 MSP 2610, the usual late-March-to-June window until dates are out), and no MSP at all
     (potato: UP's potato price stabilisation scheme, news-sourced, shown with a "government order not yet seen" tag).
   - Rabi RMS 2027-28 MSPs confirmed by DD News and All India Radio; their `verify` flags are gone.
-  - 137 tests (`tests/test_msp.py`: windows, the centre against the mandi, the nearest centre, closed windows,
+  - 137 tests at first (`tests/test_msp.py`: windows, the centre against the mandi, the nearest centre, closed windows,
     PSS, templates alike in four languages, the helpline by voice, the centre page parser dropping personal details).
-  - **Limits:** the centre trip uses an estimated road distance; the allowance and some dates are from news reports
+  - **On WhatsApp, Telegram and SMS** (one shared reply path, `whatsapp.reply_with_pin`):
+    - An MSP question that names a load ("40 quintal dhan, sitapur, msp pe bechu ya mandi me?") gets the full answer
+      that weighs the centre against the mandi, also when the load comes in a later message (`Slots.missing`,
+      `decide`). Only an MSP question without a load gets the MSP-only answer.
+    - The MSP-only answer uses the farmer's place: a typed place or a shared location (district from the nearest
+      mandi, `geo.district_at`) picks the district's window and names the nearest centre. With no place, the answer
+      says the dates go by district and asks for it (`by_district`), instead of quoting one region's dates.
+    - WhatsApp and Telegram send the named centre as a map pin after the text (`whatsapp.send_location`,
+      `telegram.send_venue`); SMS stays text and leaves out the quality limits and the allowance (on the link).
+    - The welcome message says MSP can be asked too; the rules parser knows "क्रय केंद्र", "kharid kendra" and the like.
+    - 139 tests (an end-to-end Telegram conversation: no place → asks; a Lucknow pin → 28 Feb and the centre pin;
+      then a load → `sell_msp`).
+  - **Limits:** the centre trip uses an estimated road distance; with only a district named, "nearest" is measured
+    from the district's centre point; the allowance and some dates are from news reports
     of official announcements; the new Awadhi and Bhojpuri sentences need native review; centre names are in Hindi
     only (the state's list), so English answers show them in Devanagari.
 - [ ] Next steps:

@@ -77,3 +77,45 @@ def test_webhook_and_replies_go_to_telegram(monkeypatch):
                     "allowed_updates": ["message"]}
     telegram.send_text(f"tg:{CHAT}", "नमस्ते")
     assert sent[-1] == ("https://api.telegram.org/bot123456:test-token/sendMessage", {"chat_id": CHAT, "text": "नमस्ते"})
+    telegram.send_venue(f"tg:{CHAT}", {"lat": 26.9, "lon": 80.95, "name": "केंद्र", "address": "पता"})
+    assert sent[-1] == ("https://api.telegram.org/bot123456:test-token/sendVenue",
+                        {"chat_id": CHAT, "latitude": 26.9, "longitude": 80.95, "title": "केंद्र", "address": "पता"})
+
+
+def test_whatsapp_sends_the_centre_as_a_location_message(monkeypatch):
+    from app import whatsapp
+    sent = []
+
+    def server(req):
+        sent.append((str(req.url), json.loads(req.content)))
+        return httpx.Response(200, json={"messages": [{"id": "wamid.1"}]})
+    real = httpx.Client
+    monkeypatch.setattr(whatsapp, "make_client", lambda timeout: real(transport=httpx.MockTransport(server)))
+    monkeypatch.setattr(settings, "wa_access_token", "test-token")
+    monkeypatch.setattr(settings, "wa_phone_number_id", "123")
+    whatsapp.send_location("919000000000", {"lat": 26.9, "lon": 80.95, "name": "केंद्र", "address": "पता"})
+    url, body = sent[-1]
+    assert url.endswith("/123/messages") and body["type"] == "location" and body["to"] == "919000000000"
+    assert body["location"] == {"latitude": 26.9, "longitude": 80.95, "name": "केंद्र", "address": "पता"}
+
+
+def test_msp_questions_get_the_district_window_the_nearest_centre_and_a_map_pin(bot, con, monkeypatch):  # noqa: F811
+    from test_msp import paddy
+    from app.engine import msp
+    centre = {"name": "Close Centre", "agency": "FCS", "block": "Blk", "place": "Pl", "location": "mandi",
+              "address": "Addr", "lat": 26.90, "lon": 80.95}
+    monkeypatch.setattr(msp, "_centres", lambda: {"paddy": [centre]})
+    bot.pins = []
+    monkeypatch.setattr(telegram, "send_venue", lambda to, pin: bot.pins.append((to, pin)))
+    paddy(con, 2100, 2150)
+    t = compose.templates()["hi"]
+
+    post(bot, 1, text="धान का MSP क्या है")              # no place: the dates go by district, so it asks
+    assert bot.tg[-1][1].startswith("धान का MSP ₹2,441 प्रति क्विंटल है। सरकारी ख़रीद की तारीख़ें ज़िले के हिसाब से")
+    assert bot.pins == []
+    post(bot, 2, location={"latitude": NEAR["lat"], "longitude": NEAR["lon"]})   # Lucknow buys with the east
+    assert "28 फ़रवरी 2027 तक चालू" in bot.tg[-1][1] and "Close Centre" in bot.tg[-1][1]
+    assert bot.pins[-1] == (f"tg:{CHAT}", {"lat": 26.90, "lon": 80.95, "name": "Close Centre", "address": "Addr, Blk"})
+    post(bot, 3, text="40 क्विंटल")                       # now with a load: the centre weighed against the mandi
+    body = bot.tg[-1][1]
+    assert body.startswith(t["action_sell_msp"].split("{")[0]) and len(bot.pins) == 2

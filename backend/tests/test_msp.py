@@ -3,7 +3,7 @@ answer says in every language. Money is worked out by hand below; the MSP and al
 import re
 from datetime import date, timedelta
 
-from app import db
+from app import db, whatsapp
 from app.engine import decide as decide_mod
 from app.engine import geo, msp, rules, takehome
 from app.engine.places import DIVISIONS
@@ -70,6 +70,8 @@ def test_the_trip_is_to_the_nearest_purchase_centre_on_the_state_list(con, roads
     r = compose.render(f, "hi")
     assert r["parts"][r["parts"].index("msp_centre_near"):][:2] == ["msp_centre_near", "msp_quality"]
     assert "Close Centre" in r["text"] and f"लगभग {round(km)} किलोमीटर" in r["text"]
+    sms = whatsapp.answer_text("id", {"facts": f, "answer": r}, sms=True)    # SMS: the centre stays, the extras go
+    assert "Close Centre" in sms and "नमी" not in sms and "उतराई" not in sms and "1800-1800-150" in sms
     # none within reach: the nearest mandi stands in
     assert msp.nearest_centre("paddy", 30.0, 78.0) is None and msp.nearest_centre("onion", 26.9, 80.95) is None
 

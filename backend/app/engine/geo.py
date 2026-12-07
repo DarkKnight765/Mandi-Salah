@@ -16,6 +16,14 @@ OSRM_TABLE = "https://router.project-osrm.org/table/v1/driving/"
 ROAD_FACTOR = 1.3  # straight line -> road; a rough rule for UP plains, used only as a flagged fallback
 
 
+def district_at(con, origin: dict) -> str | None:
+    """The district of the mandi nearest a point: a shared location comes without one. Near a district border this
+    can name the neighbour (the MSP window then follows that district)."""
+    rows = con.execute("SELECT district, lat, lon FROM mandis WHERE lat IS NOT NULL").fetchall()
+    best = min(rows, key=lambda r: haversine_km(origin["lat"], origin["lon"], r["lat"], r["lon"]), default=None)
+    return best["district"] if best else None
+
+
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     a = (math.sin((p2 - p1) / 2) ** 2
