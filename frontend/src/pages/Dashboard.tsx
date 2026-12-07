@@ -36,7 +36,7 @@ const copy = {
     map: (c: string) => `Where ${c} sold low this week`, mapRegion: (c: string) => `Map of mandis that reported ${c} this week`,
     mapBelow: (g: number) => `Sold ${rupees(g)} a quintal below MSP`, mapLow: (g: number) => `${rupees(g)} a quintal below nearby mandis`,
     mapCheck: 'A price far out of line with nearby mandis', mapReported: 'Reported prices this week',
-    mapPrice: (p: number, d: string) => `${rupees(p)} a quintal on ${day(d, 'en')}`, mapOpen: 'Click to open: prices and a selling plan',
+    mapPrice: (p: number, d: string) => `${rupees(p)} a quintal on ${day(d, 'en')}`, mapOpen: 'Click to open: prices and a selling plan', mapTap: 'Open prices and a selling plan →',
     legendLow: (msp: boolean) => msp ? 'below MSP while buying is open, or 20–40% below nearby mandis (bigger = further below)'
       : '20–40% below nearby mandis (bigger = further below)',
     legendCheck: 'price to check', legendReported: 'other mandis that reported', mapLoading: 'Loading the map…',
@@ -76,7 +76,7 @@ const copy = {
     map: (c: string) => `इस हफ़्ते ${c} कहाँ सस्ता बिका`, mapRegion: (c: string) => `इस हफ़्ते ${c} के भाव भेजने वाली मंडियों का नक्शा`,
     mapBelow: (g: number) => `MSP से ${rupees(g)} प्रति क्विंटल नीचे बिका`, mapLow: (g: number) => `आस-पास की मंडियों से ${rupees(g)} प्रति क्विंटल कम`,
     mapCheck: 'भाव आस-पास की मंडियों से बहुत अलग', mapReported: 'इस हफ़्ते भाव भेजे',
-    mapPrice: (p: number, d: string) => `${day(d, 'hi')} को ${rupees(p)} प्रति क्विंटल`, mapOpen: 'खोलने के लिए क्लिक करें: भाव और बेचने की योजना',
+    mapPrice: (p: number, d: string) => `${day(d, 'hi')} को ${rupees(p)} प्रति क्विंटल`, mapOpen: 'खोलने के लिए क्लिक करें: भाव और बेचने की योजना', mapTap: 'भाव और बेचने की योजना खोलें →',
     legendLow: (msp: boolean) => msp ? 'ख़रीद चालू रहते MSP से नीचे, या आस-पास से 20–40% कम (बड़ा = ज़्यादा कम)'
       : 'आस-पास की मंडियों से 20–40% कम (बड़ा = ज़्यादा कम)',
     legendCheck: 'जाँचने लायक भाव', legendReported: 'भाव भेजने वाली बाकी मंडियाँ', mapLoading: 'नक्शा आ रहा है…',
@@ -166,7 +166,7 @@ export default function Dashboard() {
           <Suspense fallback={<div className="h-80 w-full border border-rule bg-paper-dim p-3 text-sm text-muted lg:h-[30rem]">{c.mapLoading}</div>}>
             <MandiMap points={d.map} name={m} onOpen={(x) => navigate(mandiHref(x))}
                       label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported, region: c.mapRegion(name),
-                               price: c.mapPrice, open: c.mapOpen }} />
+                               price: c.mapPrice, open: c.mapOpen, tap: c.mapTap }} />
           </Suspense>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
             <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />{c.legendLow(s.has_msp && s.buying_open)}</li>

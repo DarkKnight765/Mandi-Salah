@@ -4,6 +4,8 @@ import { INK, PAPER, RED, WHITE, square } from '../lib/map'
 
 type Place = { lat: number; lon: number }
 type Line = { type: 'LineString'; coordinates: [number, number][] }
+// a 0 km trip (the farmer's place is the mandi's own town) would otherwise zoom to street level and show nothing
+const FIT = { padding: 60, maxZoom: 12 }
 
 /** The road from the farmer to the advised mandi, drawn by OSRM's public router (the same router the engine's road km
  *  come from). If it can't be reached in 8 s, a dashed straight line, and the note says so. */
@@ -12,11 +14,14 @@ export default function RouteMap({ from, to, region, straightNote }: {
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [straight, setStraight] = useState(false)
+  // the page passes fresh objects on every render (a dialect switch, a language toggle): rebuild only when a point moves
+  const [fromLat, fromLon, toLat, toLon] = [from.lat, from.lon, to.lat, to.lon]
 
   useEffect(() => {
     if (!ref.current) return
-    const a: [number, number] = [from.lon, from.lat]
-    const b: [number, number] = [to.lon, to.lat]
+    const a: [number, number] = [fromLon, fromLat]
+    const b: [number, number] = [toLon, toLat]
+    setStraight(false)
     let live = true
     const abort = new AbortController()
     const timer = setTimeout(() => abort.abort(), 8000)
@@ -29,7 +34,7 @@ export default function RouteMap({ from, to, region, straightNote }: {
       container: ref.current,
       style: 'https://tiles.openfreemap.org/styles/positron',   // free, no key; OpenStreetMap data
       bounds: new maplibregl.LngLatBounds(a, a).extend(b),
-      fitBoundsOptions: { padding: 60 },
+      fitBoundsOptions: FIT,
       attributionControl: { compact: true },
       cooperativeGestures: true,   // the page scrolls past the map; two fingers (or Ctrl) to zoom it
     })
@@ -45,7 +50,9 @@ export default function RouteMap({ from, to, region, straightNote }: {
           { type: 'Feature', geometry: { type: 'Point', coordinates: c as [number, number] }, properties: { end } })) },
       })
       map.addLayer({ id: 'ends', type: 'symbol', source: 'ends',
-        layout: { 'icon-image': ['concat', 'sq-', ['get', 'end']], 'icon-allow-overlap': true } })
+        // the mandi drawn over the farmer's square when the two sit together
+        layout: { 'icon-image': ['concat', 'sq-', ['get', 'end']], 'icon-allow-overlap': true,
+          'symbol-sort-key': ['match', ['get', 'end'], 'to', 1, 0] } })
 
       const line = await road
       clearTimeout(timer)
@@ -61,11 +68,11 @@ export default function RouteMap({ from, to, region, straightNote }: {
       if (line) {
         const box = new maplibregl.LngLatBounds(a, a)
         for (const c of line.coordinates) box.extend(c)
-        map.fitBounds(box, { padding: 60, duration: 0 })
+        map.fitBounds(box, { ...FIT, duration: 0 })
       } else setStraight(true)
     })
     return () => { live = false; clearTimeout(timer); abort.abort(); map.remove() }
-  }, [from, to])
+  }, [fromLat, fromLon, toLat, toLon])
 
   return (
     <>
