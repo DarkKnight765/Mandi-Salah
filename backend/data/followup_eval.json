@@ -1,0 +1,143 @@
+{
+ "generated_at": "2026-12-07T22:26:47+00:00",
+ "set": "20 follow-ups per language after one paddy answer: 14 questions about the answer (8 topics, 2 that no checked part answers) and 4 changes of one thing (load, crop, place, vehicle); written for this check, typed, not recorded speech, and written by us, not by native speakers.",
+ "by_language": {
+  "hi": {
+   "n": 20,
+   "rules": 16,
+   "llm": 20,
+   "llm_fell_back": 0
+  },
+  "awadhi": {
+   "n": 20,
+   "rules": 14,
+   "llm": 19,
+   "llm_fell_back": 0
+  },
+  "bhojpuri": {
+   "n": 20,
+   "rules": 15,
+   "llm": 20,
+   "llm_fell_back": 0
+  },
+  "en": {
+   "n": 20,
+   "rules": 15,
+   "llm": 20,
+   "llm_fell_back": 0
+  }
+ },
+ "misses": [
+  {
+   "lang": "awadhi",
+   "text": "dhan sukhai ke lawe ka padi?",
+   "want": {
+    "topic": "quality_rules"
+   },
+   "got": {
+    "topic": "none"
+   }
+  }
+ ],
+ "answered_by": {
+  "openai/gpt-oss-120b": 5,
+  "openai/gpt-oss-20b": 75
+ },
+ "first_run": {
+  "generated_at": "2026-12-07T22:09:46+00:00",
+  "by_language": {
+   "hi": {
+    "n": 20,
+    "rules": 16,
+    "llm": 18,
+    "llm_fell_back": 0
+   },
+   "awadhi": {
+    "n": 20,
+    "rules": 14,
+    "llm": 20,
+    "llm_fell_back": 0
+   },
+   "bhojpuri": {
+    "n": 20,
+    "rules": 15,
+    "llm": 19,
+    "llm_fell_back": 0
+   },
+   "en": {
+    "n": 20,
+    "rules": 15,
+    "llm": 18,
+    "llm_fell_back": 0
+   }
+  },
+  "misses": [
+   {
+    "lang": "hi",
+    "text": "ek mahina ruk jau to fayda hoga?",
+    "want": {
+     "topic": "price_outlook"
+    },
+    "got": {
+     "change": {
+      "crop": "barley"
+     }
+    }
+   },
+   {
+    "lang": "hi",
+    "text": "शाहजहांपुर से बेचूं तो?",
+    "want": {
+     "change": {
+      "district": "Shahjahanpur"
+     }
+    },
+    "got": {
+     "change": {
+      "village": "Shahjahanpur",
+      "district": "Shahjahanpur"
+     }
+    }
+   },
+   {
+    "lang": "bhojpuri",
+    "text": "पइसा केतना दिन में खाता में आई?",
+    "want": {
+     "topic": "how_to_sell_at_centre"
+    },
+    "got": {
+     "topic": "none"
+    }
+   },
+   {
+    "lang": "en",
+    "text": "When will the payment reach my bank?",
+    "want": {
+     "topic": "how_to_sell_at_centre"
+    },
+    "got": {
+     "topic": "none"
+    }
+   },
+   {
+    "lang": "en",
+    "text": "What if I sell from Shahjahanpur?",
+    "want": {
+     "change": {
+      "district": "Shahjahanpur"
+     }
+    },
+    "got": {
+     "change": {
+      "village": "Shahjahanpur",
+      "district": "Shahjahanpur"
+     }
+    }
+   }
+  ],
+  "answered_by": {
+   "openai/gpt-oss-120b": 68,
+   "openai/gpt-oss-20b": 12
+  }
+ }
+}

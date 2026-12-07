@@ -1,0 +1,89 @@
+# Follow-up questions for the follow-up check (python -m app.eval_followup). Written for this check on 8 Dec 2026, after
+# the keyword rules and before any run; none appear in the tests. Each follows one answer: 40 quintals of paddy near
+# Pilibhit, advised to sell at Bareilly mandi rather than Puranpur, government buying open. topic: the checked part
+# that should answer it (none: nothing should, so the reply says so and gives the helpline). change: the one thing the
+# follow-up changes, so the engine decides again. Typed, not recorded speech; written by us, not by native speakers.
+hi:
+  - {text: "क्रय केंद्र पर बेचने के लिए क्या-क्या कागज़ लगेंगे?", topic: how_to_sell_at_centre}
+  - {text: "paisa kitne din me khate me aayega?", topic: how_to_sell_at_centre}
+  - {text: "धान में कितनी नमी चल जाएगी?", topic: quality_rules}
+  - {text: "dhan saaf karke lana padega kya", topic: quality_rules}
+  - {text: "सरकारी ख़रीद कब तक चलेगी?", topic: msp_and_dates}
+  - {text: "dhan ka msp kitna hai is saal", topic: msp_and_dates}
+  - {text: "सबसे पास वाला क्रय केंद्र कहाँ है?", topic: nearest_centre}
+  - {text: "kharid kendra kitni door hai", topic: nearest_centre}
+  - {text: "बरेली मंडी ही क्यों बताई?", topic: why_this_mandi}
+  - {text: "puranpur me kyon nahi bechu", topic: why_this_mandi}
+  - {text: "क्या आगे धान का भाव बढ़ेगा?", topic: price_outlook}
+  - {text: "ek mahina ruk jau to fayda hoga?", topic: price_outlook}
+  - {text: "ये भाव कहाँ से लिए हैं, कितने पुराने हैं?", topic: data_source}
+  - {text: "धान के लिए कोई सरकारी योजना है?", topic: schemes}
+  - {text: "कल बारिश होगी क्या?", topic: none}
+  - {text: "मुझे कर्ज़ कहाँ से मिलेगा?", topic: none}
+  - {text: "अगर 60 क्विंटल हो तो?", change: {quantity: 60}}
+  - {text: "gehu ka bhi bata do", change: {crop: wheat}}
+  - {text: "शाहजहांपुर से बेचूं तो?", change: {district: Shahjahanpur}}
+  - {text: "pickup se le jaun to?", change: {vehicle: pickup}}
+awadhi:
+  - {text: "खरीद केंद्र पै बेचै खातिर कौन कागज चाही?", topic: how_to_sell_at_centre}
+  - {text: "paisa kab tak khata ma aai?", topic: how_to_sell_at_centre}
+  - {text: "धान मा केतनी नमी चली?", topic: quality_rules}
+  - {text: "dhan sukhai ke lawe ka padi?", topic: quality_rules}
+  - {text: "सरकारी खरीद कब तक चली?", topic: msp_and_dates}
+  - {text: "ई साल धान कै msp केतना है?", topic: msp_and_dates}
+  - {text: "लगे कै खरीद केंद्र कहाँ है?", topic: nearest_centre}
+  - {text: "kharid kendra kitna dur hai hamre gaon se", topic: nearest_centre}
+  - {text: "बरेली मंडी काहे बतायेव?", topic: why_this_mandi}
+  - {text: "puranpur ma kahe na bechi?", topic: why_this_mandi}
+  - {text: "आगे भाव बढ़ी कि नाहीं?", topic: price_outlook}
+  - {text: "ek mahina rok lei to fayda hoi?", topic: price_outlook}
+  - {text: "ई भाव कहाँ से आवा, केतना पुरान है?", topic: data_source}
+  - {text: "धान खातिर कौनो सरकारी योजना है?", topic: schemes}
+  - {text: "काल्हि पानी बरसी का?", topic: none}
+  - {text: "बिटिया के बियाह खातिर करजा कहाँ मिली?", topic: none}
+  - {text: "अगर 60 कुंटल होय तो?", change: {quantity: 60}}
+  - {text: "गेहूं कै भी बताय देव", change: {crop: wheat}}
+  - {text: "शाहजहांपुर से बेची तो?", change: {district: Shahjahanpur}}
+  - {text: "truck se le jai to?", change: {vehicle: truck}}
+bhojpuri:
+  - {text: "खरीद केंद्र पर बेचे खातिर कवन कागज चाहीं?", topic: how_to_sell_at_centre}
+  - {text: "पइसा केतना दिन में खाता में आई?", topic: how_to_sell_at_centre}
+  - {text: "धान में केतना नमी चली?", topic: quality_rules}
+  - {text: "dhan ke saaf kare ke pari ka?", topic: quality_rules}
+  - {text: "सरकारी खरीद कब ले चली?", topic: msp_and_dates}
+  - {text: "dhan ke msp ketna ba?", topic: msp_and_dates}
+  - {text: "नजदीक के खरीद केंद्र कहाँ बा?", topic: nearest_centre}
+  - {text: "kharid kendra ketna dur ba?", topic: nearest_centre}
+  - {text: "बरेली मंडी काहे बतवनी?", topic: why_this_mandi}
+  - {text: "puranpur me kahe na bechi?", topic: why_this_mandi}
+  - {text: "आगे भाव बढ़ी का?", topic: price_outlook}
+  - {text: "ek mahina rok lihi ta fayda hoi?", topic: price_outlook}
+  - {text: "ई भाव कहाँ से आइल, केतना पुरान बा?", topic: data_source}
+  - {text: "धान खातिर कवनो सरकारी योजना बा?", topic: schemes}
+  - {text: "काल्ह बरखा होई का?", topic: none}
+  - {text: "हमार मोबाइल रिचार्ज कइसे होई?", topic: none}
+  - {text: "अगर 60 क्विंटल होखे त?", change: {quantity: 60}}
+  - {text: "गेहूं के भी बता दीं", change: {crop: wheat}}
+  - {text: "शाहजहांपुर से बेचीं त?", change: {district: Shahjahanpur}}
+  - {text: "pickup se le jaib ta?", change: {vehicle: pickup}}
+en:
+  - {text: "What documents do I need at the purchase centre?", topic: how_to_sell_at_centre}
+  - {text: "When will the payment reach my bank?", topic: how_to_sell_at_centre}
+  - {text: "How much moisture is allowed in paddy?", topic: quality_rules}
+  - {text: "Do I need to clean the paddy first?", topic: quality_rules}
+  - {text: "Until when is the government buying?", topic: msp_and_dates}
+  - {text: "What is the MSP this year?", topic: msp_and_dates}
+  - {text: "Where is the nearest purchase centre?", topic: nearest_centre}
+  - {text: "How far is the centre from my village?", topic: nearest_centre}
+  - {text: "Why Bareilly and not Puranpur?", topic: why_this_mandi}
+  - {text: "Why should I go so far?", topic: why_this_mandi}
+  - {text: "Will paddy prices go up next month?", topic: price_outlook}
+  - {text: "Is it worth storing for a month?", topic: price_outlook}
+  - {text: "Where do these prices come from?", topic: data_source}
+  - {text: "Is there any government scheme for paddy?", topic: schemes}
+  - {text: "Will it rain tomorrow?", topic: none}
+  - {text: "Can you help me get a loan?", topic: none}
+  - {text: "What if I had 60 quintals?", change: {quantity: 60}}
+  - {text: "And for wheat?", change: {crop: wheat}}
+  - {text: "What if I sell from Shahjahanpur?", change: {district: Shahjahanpur}}
+  - {text: "What if I take a pickup?", change: {vehicle: pickup}}

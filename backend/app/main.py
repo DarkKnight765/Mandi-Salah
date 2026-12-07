@@ -17,14 +17,14 @@ import anyio
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from . import crops, dashboard, db, ivr, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
 from .engine.decide import decide, outlook_at, today_ist
-from .language import compose, llm, parse, rules_parser, stt
+from .language import compose, followup, llm, parse, rules_parser, stt
 from .language.slots import Slots
 
 
@@ -290,9 +290,7 @@ def get_answer(advice_id: str, lang: str | None = None, q: str | None = Query(No
     if not row:
         raise HTTPException(404, "no such answer")
     rec = json.loads(row["recommendation_json"])
-    facts = dict(rec["facts"])
-    if facts.get("price_date"):
-        facts["price_date"] = date.fromisoformat(facts["price_date"])
+    facts = saved_facts(rec)
     if lang and lang in compose.LANGS and lang != rec["answer"]["lang"]:
         rec["answer"] = compose.render(facts, lang)
     elif "voice_text" not in rec["answer"]:              # logged before answers carried a spoken version
@@ -300,6 +298,40 @@ def get_answer(advice_id: str, lang: str | None = None, q: str | None = Query(No
     return {"id": row["id"], "ts": row["ts"], "channel": row["channel"], "query": row["farmer_query"],
             "model": row["model_version"],             # what read the words: the LLM's name, or "rules"
             "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec["facts"])}
+
+
+def saved_facts(rec: dict) -> dict:
+    facts = dict(rec["facts"])
+    if facts.get("price_date"):
+        facts["price_date"] = date.fromisoformat(facts["price_date"])
+    return facts
+
+
+class FollowIn(BaseModel):
+    id: str
+    text: str = Field(min_length=1, max_length=300)
+    q: str | None = Field(None, max_length=800)   # the answer's link code, in case the answer went with a restart
+    lang: str | None = None                        # the language the page shows the answer in
+
+
+@app.post("/api/followup")
+def ask_followup(body: FollowIn):
+    """A question after an answer (language/followup.py). A change of one thing ("50 quintal ho to?") is decided
+    again and returns the new answer's id; a question about the answer gets the answer's own checked parts."""
+    saved = get_answer(body.id, q=body.q)
+    old, new = Slots(**saved["slots"]), parse.parse_query(body.text)
+    lang = new.language if new.language != "hi" else body.lang if body.lang in compose.LANGS else saved["answer"]["lang"]
+    if changed := followup.changes(old, new, saved["facts"]):
+        new = new.model_copy(update={k: None for k in followup.CHANGES if k not in changed})   # only what changed
+        slots = whatsapp.merge(old, new)
+        origin = None if new.village or new.district or not saved.get("q") else from_code(saved["q"])[1]
+        if [m for m in slots.missing() if not (m == "location" and origin)]:
+            raise HTTPException(422, "the follow-up left the question incomplete")
+        advice_id, record = advise(db.connect(), slots, origin, channel="web_followup", query=body.text, lang=lang)
+        return {"kind": "answer", "id": advice_id, "q": record["q"], "changed": changed}
+    topic, by = followup.classify(body.text, old.crop)
+    return {"kind": "topic", "by": by, "model": llm.model_name() if by == "llm" else "rules",
+            **followup.reply(saved_facts(saved), topic, lang)}
 
 
 def names_hi(facts: dict) -> dict[str, str]:
@@ -372,9 +404,9 @@ def evidence():
     # the histogram needs every gain where the advice differed; the table only a recent sample
     report["all_gains_when_differed"] = [r["gain_per_qtl"] for r in rows if r["action"] != "sell_here"]
     report["decisions"] = rows[-40:]
-    lang_eval = settings.data_dir / "language_eval.json"        # python -m app.eval_language
-    if lang_eval.exists():
-        report["language_eval"] = json.loads(lang_eval.read_text(encoding="utf-8"))
+    for key in ("language_eval", "followup_eval"):               # python -m app.eval_language / app.eval_followup
+        if (path := settings.data_dir / f"{key}.json").exists():
+            report[key] = json.loads(path.read_text(encoding="utf-8"))
     return report
 
 

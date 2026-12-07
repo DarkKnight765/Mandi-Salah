@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from . import crops as catalogue, db
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
-from .language import compose, parse, rules_parser
+from .language import compose, followup, parse, rules_parser
 from .language.slots import Slots
 
 log = logging.getLogger(__name__)
@@ -154,6 +154,9 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, 
         new = parse.parse_query(text)
         heard = any(getattr(new, k) is not None for k in FIELDS) or new.intent != "advice"
         words = set(text.lower().replace(",", " ").split())
+        if not _missing(slots, origin) and not words & GREETINGS and (out := _about_answer(slots, origin, new, text, advise)):
+            _save(con, who, slots, origin)
+            return out[0], slots, origin, out[1]
         if (not heard and slots.crop and slots.quantity is not None and not origin
                 and not words & GREETINGS and len(words) <= 4):
             new.village, heard = text[:80], True       # answering "which village?" with a name the parser lacks
@@ -167,8 +170,7 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, 
         _save(con, who, slots, origin)
         return say["wa_welcome"], slots, origin, None
 
-    missing = [m for m in slots.missing() if not (m == "location" and origin)]
-    if missing:
+    if missing := _missing(slots, origin):
         _save(con, who, slots, origin)
         return (" ".join(say["sms_need_location" if sms and m == "location" else f"wa_need_{m}"] for m in missing),
                 slots, origin, None)
@@ -179,6 +181,32 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, 
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
     _save(con, who, slots, origin)
     return answer_text(advice_id, record, sms), slots, origin, record
+
+
+def _missing(slots: Slots, origin: dict | None) -> list[str]:
+    return [m for m in slots.missing() if not (m == "location" and origin)]
+
+
+def _about_answer(slots: Slots, origin: dict | None, new: Slots, text: str, advise) -> tuple[str, dict | None] | None:
+    """A question about the answer just given ("nami kitni?", "kaun se kagaz?"): the answer's own checked parts
+    (language/followup.py), worked out again from the same question. None: not such a question; the usual path runs.
+    A text that fits no topic stays on the usual path when it is short (maybe a village name the parser lacks) or
+    names a crop, load or place (the question asked again)."""
+    changed, record = followup.changes(slots, new), None
+    if not set(changed) <= {"district", "village"}:
+        return None
+    if changed:                  # naming the mandi just advised asks about it ("बरेली ही काहे?"): check the answer
+        record = advise(slots, origin, text)[1]
+        if followup.changes(slots, new, record["facts"]):
+            return None
+    topic, _ = followup.classify(text, slots.crop)
+    if topic == "none" and (len(text.split()) <= 4 or any(getattr(new, k) is not None for k in followup.CHANGES)):
+        return None
+    record = record or advise(slots, origin, text)[1]
+    r = followup.reply(record["facts"], topic, new.language if new.language != "hi" else slots.language)
+    if "msp_centre_near" not in r["parts"]:
+        return r["text"], None
+    return r["text"], {**record, "answer": {**record["answer"], "parts": r["parts"]}}   # the centre named: its map pin
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:

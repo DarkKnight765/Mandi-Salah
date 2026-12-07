@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
+import FollowUp from '../components/FollowUp'
 import MspPanel from '../components/MspPanel'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
@@ -346,6 +347,7 @@ export default function Answer() {
             <p className="mt-2 text-xs leading-relaxed text-muted">
               <b className="font-semibold text-ink">{t.madeTitle}:</b> {madeBy(data, t).join(' · ')}
             </p>
+            <FollowUp key={data.id} data={data} />
           </section>
           {/* desktop: the take-home table, the direct proof of the gain sentence, sits under it; the phone keeps it
               after the calendar (rendered there instead, below) */}
