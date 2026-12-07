@@ -25,6 +25,9 @@ class Slots(BaseModel):
 
     @model_validator(mode="after")
     def _catalogue(self):
+        for k in ("village", "district", "unit"):     # an LLM sometimes writes the word "null" for nothing (8 Dec)
+            if isinstance(v := getattr(self, k), str) and v.strip().lower() in ("", "null", "none", "unknown", "n/a"):
+                setattr(self, k, None)
         if self.crop not in crops.keys():
             self.crop = None
         if self.crop and self.variety and self.variety not in crops.varieties(self.crop):

@@ -29,10 +29,14 @@ const copy = {
     understood: 'Is the farmer understood?',
     understoodLead: (n: number) => `${n} questions per language, written for this check in Roman and Devanagari script, from districts across UP. “Fully right” means the crop, the quantity, the place and the language were all read correctly. The numbers in the answer never come from the AI.`,
     language: 'Language', withAi: 'With the AI (live)', rulesOnly: 'Rules only (backup)',
-    langNames: { hi: 'Hindi', awadhi: 'Awadhi', bhojpuri: 'Bhojpuri' } as Record<string, string>,
+    langNames: { hi: 'Hindi', awadhi: 'Awadhi', bhojpuri: 'Bhojpuri', en: 'English' } as Record<string, string>,
     firstRun: (ai: string, rules: string) => `First run, before any fixes: with the AI ${ai}; rules only ${rules} (of 12 each). The misses (Roman number words like “pachis”, spellings like “aalu”, districts the AI misheard) were then fixed, so the figures above are no longer held out.`,
     notSpeech: 'These are typed questions, not recorded speech, and the test sentences were written by us, not by native speakers. Speech accuracy will be measured on the team’s recordings.',
     fellBack: (n: number) => `${n} questions were answered by the rules because the free AI limit was reached.`,
+    followups: 'Are follow-up questions understood?',
+    followupsLead: (n: number) => `${n} follow-ups per language after one paddy answer, written for this check. A question about the answer must pick the checked part that answers it, or none when no part does (the reply then says so and gives the helpline). A change of one thing (load, crop, place, vehicle) must come out as that change, so the advice is worked out again. The AI only picks; every reply is the answer’s own checked text.`,
+    fuFirstRun: (ai: string, rules: string) => `First run, on questions written before it: with the AI ${ai}; rules only ${rules} (of 20 each). Later runs follow fixes and are no longer held out.`,
+    fuHeldOut: 'First run: nothing was changed after seeing these questions.',
   },
   hi: {
     h1: 'क्या सलाह से फ़ायदा होता है?',
@@ -56,10 +60,14 @@ const copy = {
     understood: 'क्या किसान की बात समझ आती है?',
     understoodLead: (n: number) => `हर भाषा में ${n} सवाल, इसी जाँच के लिए रोमन और देवनागरी में लिखे, उत्तर प्रदेश के अलग-अलग ज़िलों से। "पूरा सही" का मतलब फ़सल, मात्रा, जगह और भाषा, चारों सही पढ़े गए। जवाब के अंक कभी AI से नहीं आते।`,
     language: 'भाषा', withAi: 'AI के साथ (लाइव)', rulesOnly: 'सिर्फ़ नियम (बैकअप)',
-    langNames: { hi: 'हिंदी', awadhi: 'अवधी', bhojpuri: 'भोजपुरी' } as Record<string, string>,
+    langNames: { hi: 'हिंदी', awadhi: 'अवधी', bhojpuri: 'भोजपुरी', en: 'अंग्रेज़ी' } as Record<string, string>,
     firstRun: (ai: string, rules: string) => `पहली बार, सुधार से पहले: AI के साथ ${ai}; सिर्फ़ नियम ${rules} (12-12 में से)। छूटी बातें (रोमन में गिनती जैसे "pachis", "aalu" जैसी वर्तनी, AI के ग़लत सुने ज़िले) फिर ठीक की गईं, इसलिए ऊपर के अंक अब अनदेखे सवालों पर नहीं हैं।`,
     notSpeech: 'ये लिखे हुए सवाल हैं, रिकॉर्ड की गई आवाज़ नहीं, और जाँच के वाक्य हमने लिखे हैं, मूल बोलने वालों ने नहीं। आवाज़ की सटीकता टीम की रिकॉर्डिंग पर मापी जाएगी।',
     fellBack: (n: number) => `${n} सवालों का जवाब नियमों ने दिया, क्योंकि AI की मुफ़्त सीमा पूरी हो गई थी।`,
+    followups: 'क्या आगे के सवाल समझ आते हैं?',
+    followupsLead: (n: number) => `धान के एक जवाब के बाद हर भाषा में ${n} सवाल, इसी जाँच के लिए लिखे। जवाब के बारे में सवाल पर वही जाँचा हुआ हिस्सा चुनना है जो उसका जवाब दे, या कोई नहीं जब कोई हिस्सा जवाब न दे (तब जवाब यही कहता है और हेल्पलाइन देता है)। एक चीज़ बदलने (माल, फ़सल, जगह, गाड़ी) पर वही बदलाव पकड़ना है, ताकि सलाह दोबारा निकले। AI सिर्फ़ चुनता है; हर जवाब इसी जवाब का जाँचा हुआ हिस्सा है।`,
+    fuFirstRun: (ai: string, rules: string) => `पहली बार, पहले से लिखे सवालों पर: AI के साथ ${ai}; सिर्फ़ नियम ${rules} (20-20 में से)। बाद के अंक सुधार के बाद के हैं।`,
+    fuHeldOut: 'पहली बार: इन सवालों को देखने के बाद कुछ नहीं बदला गया।',
   },
 }
 
@@ -291,6 +299,37 @@ export default function Evidence() {
               </table>
               <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
                 {first && <li>{c.firstRun(langs.map((l) => first[l]?.llm?.all ?? '—').join(', '), langs.map((l) => first[l]?.rules.all ?? '—').join(', '))}</li>}
+                {fellBack > 0 && <li>{c.fellBack(fellBack)}</li>}
+                <li>{c.notSpeech}</li>
+              </ul>
+            </section>
+          )
+        })()}
+        {d.followup_eval && (() => {
+          const fe = d.followup_eval, langs = ['hi', 'awadhi', 'bhojpuri', 'en'].filter((l) => fe.by_language[l])
+          const first = fe.first_run?.by_language
+          const fellBack = langs.reduce((n, l) => n + (fe.by_language[l].llm_fell_back ?? 0), 0)
+          const of = (k: number | undefined, n: number) => (k == null ? '—' : `${k} / ${n}`)
+          return (
+            <section className="border-t-2 border-ink pt-2">
+              <h2 className="pb-2 text-[0.95rem] font-bold">{c.followups}</h2>
+              <p className="pb-2 text-sm text-muted">{c.followupsLead(fe.by_language[langs[0]]?.n ?? 0)}</p>
+              <table className="w-full border-collapse text-[0.95rem]">
+                <thead><tr className="border-b-2 border-ink">
+                  <th scope="col" className={`${th} text-left`}>{c.language}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.withAi}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.rulesOnly}</th>
+                </tr></thead>
+                <tbody>{langs.map((l) => (
+                  <tr key={l} className="border-b border-rule">
+                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{c.langNames[l]}</th>
+                    <td className="py-2 text-right font-semibold">{of(fe.by_language[l].llm, fe.by_language[l].n)}</td>
+                    <td className="py-2 text-right">{of(fe.by_language[l].rules, fe.by_language[l].n)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
+                <li>{first ? c.fuFirstRun(langs.map((l) => first[l]?.llm ?? '—').join(', '), langs.map((l) => first[l]?.rules ?? '—').join(', ')) : c.fuHeldOut}</li>
                 {fellBack > 0 && <li>{c.fellBack(fellBack)}</li>}
                 <li>{c.notSpeech}</li>
               </ul>

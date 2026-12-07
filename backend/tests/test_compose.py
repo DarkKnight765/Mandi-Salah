@@ -1,6 +1,8 @@
 import re
 from datetime import date
 
+import yaml
+
 from app.engine import msp
 from app.language import compose
 
@@ -65,3 +67,16 @@ def test_llm_rephrase_cannot_add_or_drop_numbers():
 def test_part_texts_lead_with_the_action_sentence():
     r = compose.render(FACTS, "awadhi")
     assert r["part_texts"][0].startswith("बाराबंकी मंडी मा") and " ".join(r["part_texts"]) == r["text"]
+
+
+def test_every_mandi_has_a_hindi_name_and_the_teams_names_win():
+    """The team named 53 mandis; an LLM drafted the rest once, offline (app/name_mandis.py), some fixed by hand."""
+    from app import name_mandis
+    team, ai = compose.templates()["names"]["mandis"], compose.ai_names()
+    assert len(team) + len(ai) >= 251 and not set(team) & set(ai)
+    assert all(name_mandis.clean(h) == h for h in ai.values())        # Devanagari only: no digits, no Latin
+    saved = yaml.safe_load(name_mandis.OUT.read_text(encoding="utf-8"))
+    assert saved["checked"] is False and set(saved["corrected"]) <= set(ai)
+    assert compose.mandi_name("Pilibhit APMC", "hi") == "पीलीभीत"      # corrected by hand
+    assert compose.mandi_name("Pilibhit APMC", "en") == "Pilibhit"
+    assert compose.mandi_name("Barabanki APMC", "bhojpuri") == "बाराबंकी"

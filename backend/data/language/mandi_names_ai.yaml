@@ -1,0 +1,299 @@
+# Hindi names of mandis, drafted by an LLM (python -m app.name_mandis). The team's own names in
+# templates.yaml (names.mandis) win over these. Names listed under corrected were fixed by hand after a
+# review of the draft; checked stays false until a person has checked every name.
+written_by: openai/gpt-oss-120b
+date: '2026-12-08'
+checked: false
+corrected:
+- Achalda APMC
+- Ahirora APMC
+- Ait APMC
+- Anwala APMC
+- Awagarh APMC
+- Babrala APMC
+- Banda APMC
+- Baraut APMC
+- Baruwasagar APMC
+- Bharuasumerpur APMC
+- Bharwari APMC
+- Bhehjoi APMC
+- Bishalpur APMC
+- Bisoli APMC
+- CHHUTMALPUR APMC
+- Chandoli APMC
+- Charkhari APMC
+- Charra APMC
+- Chhibramau APMC
+- Chitwadagaon APMC
+- Chorichora APMC
+- Dankaur APMC
+- Dataganj APMC
+- Deoband APMC
+- Dhampur APMC
+- Dibiapur APMC
+- Divai APMC
+- Doharighat APMC
+- Dudhi APMC
+- Etawah APMC
+- Farukhabad APMC
+- Ganj Dundwara APMC
+- Gopiganj APMC
+- Gulavati APMC
+- Gurusarai APMC
+- Haathras APMC
+- Jagnair APMC
+- Jalalabad APMC
+- Jamanian APMC
+- Jarar APMC
+- Jewar APMC
+- Kadaura APMC
+- Karvi APMC
+- Kasganj APMC
+- Khairagarh APMC
+- Khandhla APMC
+- Khekda APMC
+- Kiratpur APMC
+- Konch APMC
+- Kosikalan APMC
+- Madhogarh APMC
+- Mainpuri APMC
+- Manjhanpur APMC
+- Mau(Chitrakut) APMC
+- Maudaha APMC
+- Mauranipur APMC
+- Mawana APMC
+- Meeranpur Katra APMC
+- Mehrauni APMC
+- Mohammdi APMC
+- Moth APMC
+- Mugrabaadshahpur APMC
+- Muzzafarnagar APMC
+- Nagina APMC
+- Najibabad APMC
+- Nakur APMC
+- Nanuta APMC
+- Orai APMC
+- Panchpedwa APMC
+- Parikshitgarh APMC
+- Partaval APMC
+- Pilibhit APMC
+- Powayan APMC
+- Puranpur APMC
+- Rampur APMC
+- Rampurmaniharan APMC
+- Rasda APMC
+- Rupaidiha APMC
+- Saharanpur APMC
+- Sambhal APMC
+- Samsabad APMC
+- Sehjanwa APMC
+- Shadabad APMC
+- Shahaswan APMC
+- Sikandraraau APMC
+- Sikarpur APMC
+- Siyana APMC
+- Sultanpurchilkana APMC
+- Thanabhawan APMC
+- Tikonia APMC
+- Ujhani APMC
+- Utraula APMC
+- Vilthararoad APMC
+names:
+  Achalda APMC: अछल्दा
+  Achnera APMC: अचनेरा
+  Agra APMC: आगरा
+  Ahirora APMC: अहरौरा
+  Ait APMC: एट
+  Ajuha APMC: अजुहा
+  Akbarpur APMC: अकबरपुर
+  Aliganj APMC: अलीगंज
+  Aligarh APMC: अलीगढ़
+  Amroha APMC: अमरोहा
+  Anandnagar APMC: आनंदनगर
+  Anoop Shahar APMC: अनूपशहर
+  Anwala APMC: आंवला
+  Atarra APMC: अतर्रा
+  Atrauli APMC: अतरौली
+  Auraiya APMC: औरैया
+  Awagarh APMC: अवागढ़
+  Azamgarh APMC: आज़मगढ़
+  Baberu APMC: बबेरू
+  Babrala APMC: बबराला
+  Badayoun APMC: बदायूं
+  Baheri APMC: बहेरी
+  Ballia APMC: बलिया
+  Balrampur APMC: बलरामपुर
+  Banda APMC: बांदा
+  Bansi APMC: बांसी
+  Baraut APMC: बड़ौत
+  Bareilly APMC: बरेली
+  Baruwasagar APMC: बरुआसागर
+  Basti APMC: बस्ती
+  Bewar APMC: बेवर
+  Bharthna APMC: भरथना
+  Bharuasumerpur APMC: भरुआ सुमेरपुर
+  Bharwari APMC: भरवारी
+  Bhehjoi APMC: बहजोई
+  Bijnaur APMC: बिजनौर
+  Bilaspur APMC: बिलासपुर
+  Bilsi APMC: बिल्सी
+  Bishalpur APMC: बीसलपुर
+  Bisoli APMC: बिसौली
+  Buland Shahr APMC: बुलंदशहर
+  CHHUTMALPUR APMC: छुटमलपुर
+  Chaandpur APMC: चाँदपुर
+  Chandausi APMC: चंदौसी
+  Chandoli APMC: चंदौली
+  Charkhari APMC: चरखारी
+  Charra APMC: छर्रा
+  Chhibramau APMC: छिबरामऊ
+  Chirgaon APMC: चिरगाँव
+  Chitwadagaon APMC: चितबड़ागांव
+  Chorichora APMC: चौरीचौरा
+  DADRI APMC: दादरी
+  Dankaur APMC: दनकौर
+  Dataganj APMC: दातागंज
+  Deoband APMC: देवबंद
+  Devariya APMC: देवरिया
+  Dhampur APMC: धामपुर
+  Dhanaura APMC: धनौरा
+  Dibiapur APMC: दिबियापुर
+  Divai APMC: डिबाई
+  Doharighat APMC: दोहरीघाट
+  Dudhi APMC: दुद्धी
+  Etah APMC: एटा
+  Etawah APMC: इटावा
+  Farukhabad APMC: फ़र्रुख़ाबाद
+  Fatehabad APMC: फ़तेहाबाद
+  Fatehpur Sikri APMC: फ़तेहपुर सीकरी
+  Firozabad APMC: फ़िरोज़ाबाद
+  Gadaura APMC: गदौरा
+  Gangoh APMC: गंगोह
+  Ganj Dundwara APMC: गंजडुंडवारा
+  Ghaziabad APMC: गाज़ियाबाद
+  Ghiraur APMC: घिरौर
+  Gopiganj APMC: गोपीगंज
+  Gorakhpur APMC: गोरखपुर
+  Gulavati APMC: गुलावठी
+  Gurusarai APMC: गुरसराय
+  Haathras APMC: हाथरस
+  Haldaur APMC: हल्दौर
+  Hapur APMC: हापुड़
+  Hasanpur APMC: हसनपुर
+  Islam Nagar APMC: इस्लामनगर
+  Jagnair APMC: जगनेर
+  Jahangirabad APMC: जहाँगीराबाद
+  Jalalabad APMC: जलालाबाद
+  Jalaun APMC: जालौन
+  Jamanian APMC: जमानियां
+  Jangipura APMC: जांगीपुरा
+  Jarar APMC: जरार
+  Jasra APMC: जसरा
+  Jasvantnagar APMC: जसवंतनगर
+  Jaunpur APMC: जौनपुर
+  Jewar APMC: जेवर
+  Jhansi APMC: झांसी
+  Kadaura APMC: कदौरा
+  Kairana APMC: कैराना
+  Kalpi APMC: काल्पी
+  Kamlaganj APMC: कमलागंज
+  Karvi APMC: कर्वी
+  Kasganj APMC: कासगंज
+  Kayamganj APMC: कायमगंज
+  Khair APMC: खैर
+  Khairagarh APMC: खेरागढ़
+  Khalilabad APMC: खलीलाबाद
+  Khandhla APMC: कांधला
+  Khatauli APMC: खटौली
+  Khekda APMC: खेकड़ा
+  Khurja APMC: खुरजा
+  Kiratpur APMC: किरतपुर
+  Konch APMC: कोंच
+  Kopaganj APMC: कोपागंज
+  Kosikalan APMC: कोसीकलां
+  Kurara APMC: कुरारा
+  Kushinagar APMC: कुशीनगर
+  Lalitpur APMC: ललितपुर
+  Lediyari APMC: लेडियारी
+  Madhogarh APMC: माधौगढ़
+  Mahoba APMC: महोबा
+  Mainpuri APMC: मैनपुरी
+  Manjhanpur APMC: मंझनपुर
+  Mathura APMC: मथुरा
+  Mau(Chitrakut) APMC: मऊ (चित्रकूट)
+  Maudaha APMC: मौदहा
+  Mauranipur APMC: मऊरानीपुर
+  Mawana APMC: मवाना
+  Meeranpur Katra APMC: मीरानपुर कटरा
+  Meerut APMC: मेरठ
+  Mehrauni APMC: महरौनी
+  Milak APMC: मिलक
+  Mirzapur APMC: मिर्ज़ापुर
+  Mohamadabad APMC: मोहम्मदाबाद
+  Mohammdi APMC: मोहम्मदी
+  Moth APMC: मोठ
+  Mugrabaadshahpur APMC: मुंगराबादशाहपुर
+  Muradabad APMC: मुरादाबाद
+  Muradnagar APMC: मुरादनगर
+  Muskara APMC: मुस्करा
+  Muzzafarnagar APMC: मुज़फ़्फ़रनगर
+  Nagina APMC: नगीना
+  Najibabad APMC: नजीबाबाद
+  Nakur APMC: नकुड़
+  Nanuta APMC: ननौता
+  Naugarh APMC: नौगढ़
+  Nautnava APMC: नौतनवा
+  Noida APMC: नोएडा
+  Orai APMC: उरई
+  Panchpedwa APMC: पचपेड़वा
+  Panwari APMC: पनवाड़ी
+  Parikshitgarh APMC: परीक्षितगढ़
+  Partaval APMC: परतावल
+  Pilibhit APMC: पीलीभीत
+  Powayan APMC: पुवायां
+  Pratapgarh APMC: प्रतापगढ़
+  Prayagraj APMC: प्रयागराज
+  Puranpur APMC: पूरनपुर
+  Raath APMC: राठ
+  Rampur APMC: रामपुर
+  Rampurmaniharan APMC: रामपुर मनिहारान
+  Rasda APMC: रसड़ा
+  Robertsganj APMC: रॉबर्ट्सगंज
+  Rupaidiha APMC: रुपईडीहा
+  Saharanpur APMC: सहारनपुर
+  Sahiyapur APMC: सहियापुर
+  Saidpur APMC: सैदपुर
+  Sambhal APMC: संभल
+  Samsabad APMC: शमसाबाद
+  Sardhana APMC: सरधना
+  Sehjanwa APMC: सहजनवा
+  Shadabad APMC: सादाबाद
+  Shahabad APMC: शाहाबाद
+  Shahabad(New Mandi) APMC: शाहाबाद
+  Shahaswan APMC: सहसवान
+  Shahganj APMC: शाहगंज
+  Shahjahanpur APMC: शाहजहांपुर
+  Shahpur APMC: शाहपुर
+  Shamli APMC: शामली
+  Shikohabad APMC: शिकोहाबाद
+  Shohratgarh APMC: शोहरतगढ़
+  Sikanderabad APMC: सिकंदराबाद
+  Sikandraraau APMC: सिकंदराराऊ
+  Sikarpur APMC: शिकारपुर
+  Sirsa APMC: सिरसा
+  Sirsaganj APMC: सिरसागंज
+  Siyana APMC: स्याना
+  Sultanpurchilkana APMC: सुल्तानपुर चिलकाना
+  Tanda Akbarpur APMC: टांडा अकबरपुर
+  Tanda(Rampur) APMC: टांडा
+  Thanabhawan APMC: थानाभवन
+  Tikonia APMC: तिकुनिया
+  Tilhar APMC: तिलहर
+  Tulsipur APMC: तुलसीपुर
+  Tundla APMC: टुंडला
+  Ujhani APMC: उझानी
+  Utraula APMC: उतरौला
+  Varanasi APMC: वाराणसी
+  Vilthararoad APMC: बिल्थरा रोड
+  Wazirganj APMC: वज़ीरगंज
+  Yusufpur APMC: यूसुफपुर

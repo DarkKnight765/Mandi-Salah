@@ -6,7 +6,7 @@ const copy = {
   en: {
     safe: 'How the advice is kept honest',
     safeguards: [
-      'The AI only reads the question and rewords a fixed answer. It never writes a number: a rewording that adds or changes one is thrown away and the plain answer goes out.',
+      'The AI only reads the question, rewords a fixed answer, and for a follow-up picks which checked part of the answer fits. It never writes a number or a fact: a rewording that adds or changes a number is thrown away and the plain answer goes out, and a follow-up that no checked part answers gets “no answer” and the helpline.',
       'Prices, distances, costs, the outlook and MSP eligibility come from fixed rules in code. Every answer names the price’s source and date.',
       'The outlook is a range with odds, never one promised price. When the history is too thin, the answer says so.',
       'Assumed values (transport, mandi charges, storage rent) are marked as assumptions, each with its source and date.',
@@ -42,7 +42,7 @@ const copy = {
   hi: {
     safe: 'सलाह ईमानदार कैसे रहती है',
     safeguards: [
-      'AI सिर्फ़ सवाल पढ़ता है और तय जवाब को आसान शब्दों में कहता है। वह कोई अंक नहीं लिखता: अगर उसके शब्दों में कोई अंक जुड़ा या बदला, तो वे शब्द हटाकर सीधा जवाब भेजा जाता है।',
+      'AI सिर्फ़ सवाल पढ़ता है, तय जवाब को आसान शब्दों में कहता है, और आगे के सवाल पर चुनता है कि जवाब का कौन-सा जाँचा हुआ हिस्सा उसका जवाब है। वह कोई अंक या तथ्य नहीं लिखता: अगर उसके शब्दों में कोई अंक जुड़ा या बदला, तो सीधा जवाब भेजा जाता है, और जिस सवाल का कोई जाँचा हुआ जवाब नहीं, उस पर यही बताया जाता है और हेल्पलाइन दी जाती है।',
       'भाव, दूरी, ख़र्च, आगे का अंदाज़ा और MSP की पात्रता कोड के तय नियमों से निकलती है। हर जवाब में भाव का स्रोत और तारीख़ होती है।',
       'आगे का भाव एक दायरे और संभावना में बताया जाता है, कभी एक पक्का भाव नहीं। पुराने आँकड़े कम हों तो जवाब साफ़ बताता है।',
       'अनुमानित ख़र्च (ढुलाई, मंडी ख़र्च, कोल्ड स्टोर किराया) पर "अनुमान" लिखा होता है, स्रोत और तारीख़ के साथ।',

@@ -129,6 +129,8 @@ export interface Advice {
   status?: 'ok'
   id: string
   query?: string | null
+  channel?: string
+  model?: string | null  // what read the words: the LLM's name, or "rules"
   slots: Slots
   facts: Facts
   answer: { lang: AnswerLang; text: string; part_texts?: string[]; wording_reviewed: boolean; rephrased_by_llm: boolean
@@ -166,6 +168,14 @@ export const getAnswer = (id: string, lang?: AnswerLang, q?: string) => {
   const qs = new URLSearchParams({ ...(lang ? { lang } : {}), ...(q ? { q } : {}) }).toString()
   return call<Advice>(`/api/answer/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`)
 }
+
+/** A follow-up: a change of one thing comes back as a new answer to open; a question about this answer as one of its
+ *  own checked parts, picked by the AI (by: 'llm') or by keyword rules. */
+export type FollowReply = { kind: 'topic'; topic: string; parts: string[]; lang: AnswerLang; text: string; voice_text: string
+  by: 'llm' | 'rules'; model: string }
+export const followup = (body: { id: string; q?: string; text: string; lang?: AnswerLang }) =>
+  call<FollowReply | { kind: 'answer'; id: string; q: string; changed: string[] }>('/api/followup',
+    { method: 'POST', body: JSON.stringify(body) })
 
 /** An answer's page, with its question in the link (?q=) so the link still works after the server restarts. */
 export const answerHref = (a: { id: string; q?: string }) => `/answer/${a.id}${a.q ? `?q=${encodeURIComponent(a.q)}` : ''}`
@@ -255,6 +265,16 @@ export interface Evidence {
   transport_stress?: { what: string; assumed_vehicle: { key: string; base_trip_rs: number; per_km_rs: number };
     results: (BacktestStats & { transport_cost_x: number })[] }
   language_eval?: LanguageEval
+  followup_eval?: FollowupEval
+}
+
+type FollowRuns = Record<string, { n: number; rules: number; llm?: number; llm_fell_back?: number }>
+export interface FollowupEval {
+  generated_at: string
+  set: string
+  by_language: FollowRuns
+  answered_by?: Record<string, number>
+  first_run?: { generated_at: string; by_language: FollowRuns } | null
 }
 
 export interface LangTally { n: number; crop: number; quantity: number; place: number; language: number; all: number }

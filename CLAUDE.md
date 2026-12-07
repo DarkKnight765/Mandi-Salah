@@ -33,10 +33,13 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
 - **Demo build only**, not production. Everything real: real data, real channels. Assumed values are tagged as assumptions.
 - **All services free except the Claude API**, which the user provides (`ANTHROPIC_API_KEY`).
   Model: `CLAUDE_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is the cheaper option).
-- **Claude only does two jobs:**
+- **Claude only does two jobs** (plus one pick, 8 Dec):
   - (a) parse the farmer's words into slots and detect the language (hi / awadhi / bhojpuri);
-  - (b) render the answer template, which uses `{placeholders}`, in that language.
-  **It never computes or writes a number.** The number guard checks every language.
+  - (b) render the answer template, which uses `{placeholders}`, in that language;
+  - (c) for a follow-up about an answer, pick one topic from a fixed list (`language/followup.py`); the reply is the
+    answer's own template parts for that topic, filled by code. It never writes the reply.
+  **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
+  were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
   `LLM_BASE_URL=https://api.groq.com/openai/v1`, `LLM_MODEL=openai/gpt-oss-120b`, low reasoning effort) via its
   OpenAI-compatible chat API (`llm.py`, plain httpx). Claude wins when `ANTHROPIC_API_KEY` is set. Same two jobs, same
@@ -236,6 +239,9 @@ python -m app.collectors.run centres    # UP purchase centres (eproc public repo
 python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
 python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
 python -m app.crops                      # feed labels and commodities the crop catalogue doesn't map yet
+python -m app.eval_language              # how well questions are understood, per language -> data/language_eval.json
+python -m app.eval_followup              # how well follow-ups are understood -> data/followup_eval.json
+python -m app.name_mandis                # LLM-drafted Hindi names for mandis without one (offline; review after)
 python -m uvicorn app.main:app --port 8000
 python -m pytest -q
 cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
@@ -264,7 +270,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       instead (slowest 74 s locally).
     - Don't run local speech models (faster-whisper) on Render: they need 150 MB to 1.5 GB. Use Bhashini there.
 
-## Status (updated 7 Dec 2026)
+## Status (updated 8 Dec 2026)
 - [x] Plan approved
 - [x] Collectors written for data.gov.in, CEDA and Agmarknet master data.
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
@@ -326,8 +332,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     Every answer is written to `advice_log`.
   - Geocode check: 11 mandis had matched same-named places elsewhere (Sirsa -> Haryana, 4 Maharajganj mandis 246 km
     off). `geocode` now checks every mandi against its district centre.
-  - Devanagari names exist for the ~53 mandis within 130 km of Lucknow (team to check). Other mandis use English names
-    until Bhashini transliteration is wired in.
+  - Devanagari names exist for the ~53 mandis within 130 km of Lucknow (team to check). (8 Dec) The other 198 have
+    LLM-drafted, reviewed names in `data/language/mandi_names_ai.yaml` (see the 8 Dec entry).
   - 62 tests.
 - [x] (2 Dec) The CEDA key works.
   - Responses come wrapped in an `output` object.
@@ -655,6 +661,41 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   does the sums and the new answer gets its own link. Real demo case on the 7 Dec snapshot: **potato, Bahraich, by
   tractor: 40 qtl → go to Sitapur (+Rs 27/qtl); 45 qtl → two trips each, Sitapur only Rs 8 ahead, so sell at
   Balrampur.** Paddy in Barabanki flips from Bachranwa mandi to the purchase centre the same way. 154 tests.
+- [x] (8 Dec) **Three AI parts, none of which writes a number or a fact** (user asked for "a b c"):
+  - **A. "How this answer was made"** under every answer: the words read by the LLM (named, from
+    `advice_log.model_version`, now returned by `/api/answer` as `model`) or by the backup rules; voice turned to text
+    by the browser, Whisper or Twilio when it came by voice; the wording smoothed by AI and checked by code
+    (`rephrased_by_llm`) or straight from the checked templates; every number from code and official data.
+  - **B. Hindi names for all 251 mandis.** The team had 53. `python -m app.name_mandis` asked gpt-oss-120b for the
+    other 198 (numbered lines with the district for context, Devanagari only, digits refused) and saved them to
+    `data/language/mandi_names_ai.yaml` marked `checked: false`. On review 105 stood as written and 93 were corrected
+    by hand (listed under `corrected`; e.g. पिलिबहिट → पीलीभीत, दीओबंद → देवबंद). Higher reasoning effort did worse
+    (7/20 low, 4/20 medium on hard names). `compose.mandi_name` uses the team's names first. **The team should check
+    the file.**
+  - **C. Follow-up questions** (`language/followup.py`; web `POST /api/followup`, and WhatsApp, Telegram and SMS
+    through `whatsapp._about_answer`):
+    - A change of one thing ("60 quintal ho to?", "gehun ka?", a place, a vehicle) is merged into the old question
+      and decided again; the web page opens the new answer. Repeating the crop or place is not a change, and naming
+      the mandi the answer talks about ("बरेली ही काहे?") asks about it, not for advice from there.
+    - A question about the answer: the LLM only picks one of 8 topics (why this mandi, outlook, MSP and dates, how to
+      sell at a centre, quality rules, nearest centre, data source, schemes) or none, by a fixed enum; keyword rules
+      when it can't. The reply is that answer's own template parts for the topic, filled by code from the same facts.
+      Nothing fits: `followup_unknown` (new in all four languages; **Awadhi and Bhojpuri wording not yet checked by
+      a native speaker**) says so and gives 1800-1800-150. A reply naming the centre also sends its map pin in chat.
+    - In chat, a short text that fits no topic still takes the usual path (maybe a village name), and so does the
+      question asked again.
+    - The answer page has a follow-up box with example questions (by crop: documents and moisture where centres buy,
+      else the outlook) and the mic. IVR has no follow-ups.
+    - **Measured** (`python -m app.eval_followup`, `data/eval/followups.yaml`: 20 per language after one paddy
+      answer, 14 questions about it incl. 2 that nothing answers, 4 changes; on the evidence page):
+      - **First run, held out:** with the LLM Hindi 18, Awadhi 20, Bhojpuri 19, English 18 of 20 (75/80, mostly
+        gpt-oss-120b); rules only 16, 14, 15, 15 (60/80).
+      - Fixed after: "ruk jau" (wait) was read as jau = barley (`crops._JAU_VERB`); the payment question is now in
+        the topic's description; an LLM's "null" as a place is dropped (`Slots`); the scorer counts a village that
+        names the district (either script) as that one place.
+      - **Now:** 20, 19, 20, 20 (79/80; 75 of 80 answered by gpt-oss-20b as the free limit ran out for 120b);
+        rules unchanged at 60/80. The miss left: "dhan sukhai ke lawe ka padi?" → none.
+  - 172 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

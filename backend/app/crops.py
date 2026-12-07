@@ -115,9 +115,13 @@ def _longest(text: str, entries: dict[str, dict]) -> str | None:
     return best[1] if best else None
 
 
+# "jau" is barley, but after a verb it is "jaun" (I go): "ek mahina ruk jau to?" asks whether to wait (8 Dec)
+_JAU_VERB = re.compile(r"\b(ruk|rok|chala|chal|bech|le|ho|aa|rah|de|nikal)\s+jau\b")
+
+
 def find_crop(text: str) -> str | None:
     """The crop a (lower-cased) text names. The crop whose words cover the most wins: "basmati dhan" is basmati."""
-    return _longest(text, all_crops())
+    return _longest(_JAU_VERB.sub(r"\1", text), all_crops())
 
 
 def find_variety(crop: str | None, text: str | None) -> str | None:
