@@ -15,6 +15,7 @@ export interface Option {
   distance_how: 'road' | 'estimate'
   vehicle: string
   trips: number
+  transport: number
   net_per_qtl: number
   net_total: number
   transport_per_qtl: number
@@ -92,6 +93,7 @@ export interface Facts {
   price_date?: string
   assumed?: boolean
   vehicle_assumed?: boolean
+  transport_x?: number | null
   distance_estimated?: boolean
   price_check?: boolean
   options?: Option[]
@@ -122,6 +124,7 @@ export interface Slots {
   village: string | null
   district: string | null
   vehicle: string | null
+  transport_x?: number | null   // the farmer's own transport cost, as a multiple of our estimate
   parser: 'llm' | 'rules'
 }
 

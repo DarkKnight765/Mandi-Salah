@@ -51,6 +51,7 @@ const copy = {
     unusual: 'Prices to check', unusualLead: 'More than 40% away from the median of at least 3 mandis within 100 km that day, same variety and grade; for crops with an MSP, also any price over twice or under half the UP median for the week (marked UP). Usually a data-entry slip.',
     upWide: 'UP',
     nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
+    csv: 'Download CSV', variety: 'Variety', peers: 'Mandis compared', pctCol: '% below',
     loading: 'Loading the last week of prices…',
   },
   hi: {
@@ -92,12 +93,29 @@ const copy = {
     unusual: 'जाँचने लायक भाव', unusualLead: 'उस दिन 100 किमी के भीतर कम से कम 3 मंडियों के मध्य भाव से 40% से ज़्यादा अलग, वही किस्म और ग्रेड; MSP वाली फ़सलों में हफ़्ते के UP मध्य भाव के दोगुने से ज़्यादा या आधे से कम भी (UP लिखा)। अक्सर लिखने की गलती।',
     upWide: 'UP',
     nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
+    csv: 'CSV डाउनलोड करें', variety: 'किस्म', peers: 'कितनी मंडियों से तुलना', pctCol: '% कम',
     loading: 'पिछले हफ़्ते के भाव आ रहे हैं…',
   },
 }
 
 const th = 'pb-1.5 text-xs font-bold text-muted'
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
+
+type Cell = string | number | null
+// every row of a table (not just the 15 shown) as a spreadsheet for an official's report. The BOM makes Excel read
+// the Devanagari as UTF-8; a text cell that starts like a formula is quoted so a spreadsheet never runs it.
+function saveCsv(file: string, rows: Cell[][]) {
+  const cell = (v: Cell) => {
+    const s = v == null ? '' : typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')],
+                                        { type: 'text/csv;charset=utf-8' }))
+  a.download = file
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+}
 
 function Table({ head, children }: { head: [string, 'left' | 'right'][]; children: ReactNode }) {
   return (
@@ -142,6 +160,19 @@ export default function Dashboard() {
     <button type="button" onClick={() => setOpen({ ...open, [`${d.crop}-${key}`]: true })}
             className="mt-3 min-h-11 border-[1.5px] border-ink px-4 font-semibold hover:bg-paper-dim">{c.showAll(n)}</button>
   )
+  // a table's heading with its download button (the file holds every row, in the page's language)
+  const heading = (id: string, title: string, key: string, rows: Cell[][], pad = true) => (
+    <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${pad ? 'pb-2' : ''}`}>
+      <h2 id={id} className="text-[0.95rem] font-bold">{title}</h2>
+      {rows.length > 1 && (
+        <button type="button" aria-label={`${c.csv}: ${title}`}
+                onClick={() => saveCsv(`mandi-salah-${d.crop}-${key}-${d.today}.csv`, rows)}
+                className="min-h-10 border-[1.5px] border-ink px-3 text-sm font-semibold hover:bg-paper-dim">{c.csv}</button>
+      )}
+    </div>
+  )
+  const near = (u: Data['unusual'][number]) => [m(u.market), u.district, u.variety, u.date, Math.round(u.modal_price),
+                                                Math.round(u.nearby_median), u.scope === 'up' ? c.upWide : u.peers]
   const arrival = d.arrivals?.[d.crop]
   const loading = d.crop !== crop
 
@@ -204,7 +235,10 @@ export default function Dashboard() {
 
         {s.has_msp && s.buying_open && (
           <section aria-labelledby="below-h" className="mt-8 border-t-2 border-ink pt-2">
-            <h2 id="below-h" className="pb-2 text-[0.95rem] font-bold">{c.below}</h2>
+            {heading('below-h', c.below, 'below-msp', [
+              [c.mandi, c.district, c.variety, c.date, c.price, 'MSP', c.short, c.pctCol, c.until],
+              ...d.below_msp.map((b) => [m(b.market), b.district, b.variety, b.date, Math.round(b.modal_price), b.msp,
+                                         Math.round(b.gap), b.pct_below, b.buying_until])])}
             {d.below_msp.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
               <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right']]}>
                 {shown('below', d.below_msp).map((b) => (
@@ -226,7 +260,9 @@ export default function Dashboard() {
         )}
 
         <section aria-labelledby="low-h" className="mt-8 border-t-2 border-ink pt-2">
-          <h2 id="low-h" className="text-[0.95rem] font-bold">{c.low}</h2>
+          {heading('low-h', c.low, 'low-price', [
+            [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.lowBy, c.pctCol],
+            ...d.low.map((u) => [...near(u), Math.round(u.gap), u.pct_below])], false)}
           <p className="pb-2 text-sm text-muted">{c.lowLead}</p>
           {d.low.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
             <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right']]}>
@@ -248,7 +284,9 @@ export default function Dashboard() {
         </section>
 
         <section aria-labelledby="odd-h" className="mt-8 border-t-2 border-ink pt-2">
-          <h2 id="odd-h" className="text-[0.95rem] font-bold">{c.unusual}</h2>
+          {heading('odd-h', c.unusual, 'prices-to-check', [
+            [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.times],
+            ...d.unusual.map((u) => [...near(u), Number(u.ratio.toFixed(2))])], false)}
           <p className="pb-2 text-sm text-muted">{c.unusualLead}</p>
           {d.unusual.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
             <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.times, 'right']]}>

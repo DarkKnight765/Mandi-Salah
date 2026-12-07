@@ -1,7 +1,7 @@
 """What we extract from a farmer's question. Shared by the LLM parser and the rule-based fallback."""
 from typing import Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from .. import crops
 
@@ -21,6 +21,9 @@ class Slots(BaseModel):
     district: str | None = None
     vehicle: Vehicle | None = None
     sell_within_days: int | None = None
+    # the farmer's own transport cost as a multiple of our estimate (the answer page works it out from the rupees they
+    # pay to take this load to the nearest mandi): every trip is costed at that level. Only from the web page.
+    transport_x: float | None = Field(None, ge=0.1, le=10)
     parser: Literal["llm", "rules"] = "rules"
 
     @model_validator(mode="after")

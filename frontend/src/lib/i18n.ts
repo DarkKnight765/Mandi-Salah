@@ -42,6 +42,10 @@ export const T = {
     cheapest: 'Cheapest for the load', perTrip: (n: string) => `${n} qtl a trip`,
     recompute: 'Work it out again', recomputing: 'Working out…',
     loadHint: 'Transport is paid per trip: a few quintals over a full load means one more trip, and can change the best mandi.',
+    tripTitle: 'Your own transport cost',
+    tripOurs: (rs: string, mandi: string, km: string) => `We estimated ${rs} to take this load to ${mandi} (${km} km). If you pay a different amount, enter it: every mandi is worked out again at your rate.`,
+    tripYours: (rs: string, mandi: string, ours: string) => `Worked out at your cost: ${rs} to ${mandi} (our estimate was ${ours}). Every other trip is costed at the same rate.`,
+    tripLabel: 'You pay for the whole load', tripApply: 'Use my cost',
     madeTitle: 'How this answer was made',
     madeRead: (m: string) => `your words read by AI (${m})`, madeRules: 'your words read by our word rules',
     madeHeard: {
@@ -95,6 +99,10 @@ export const T = {
     cheapest: 'माल के हिसाब से सबसे सस्ती', perTrip: (n: string) => `${n} क्विंटल प्रति फेरा`,
     recompute: 'फिर से हिसाब करें', recomputing: 'हिसाब हो रहा है…',
     loadHint: 'भाड़ा हर फेरे का लगता है: पूरी गाड़ी से कुछ क्विंटल ज़्यादा हों तो एक फेरा और लगता है, और सबसे अच्छी मंडी बदल सकती है।',
+    tripTitle: 'आपका अपना भाड़ा',
+    tripOurs: (rs: string, mandi: string, km: string) => `इस माल को ${mandi} (${km} किमी) तक ले जाने का भाड़ा हमने ${rs} माना है। आप इससे अलग देते हैं तो लिखें: हर मंडी का हिसाब आपके भाड़े की दर से फिर होगा।`,
+    tripYours: (rs: string, mandi: string, ours: string) => `आपके भाड़े से हिसाब: ${mandi} तक ${rs} (हमारा अनुमान ${ours} था)। बाकी हर फेरा इसी दर से जोड़ा है।`,
+    tripLabel: 'पूरे माल का आप कितना देते हैं', tripApply: 'मेरे भाड़े से हिसाब करें',
     madeTitle: 'यह जवाब कैसे बना',
     madeRead: (m: string) => `आपके शब्द AI (${m}) ने पढ़े`, madeRules: 'आपके शब्द हमारे शब्द-नियमों ने पढ़े',
     madeHeard: {
