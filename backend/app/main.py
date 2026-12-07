@@ -2,15 +2,19 @@
 
 Run: uvicorn app.main:app --reload   (from backend/)
 """
+import asyncio
+import base64
 import hmac
 import json
 import logging
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
 import anyio
+import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
@@ -20,9 +24,23 @@ from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
 from .engine.decide import decide, outlook_at, today_ist
-from .language import compose, llm, parse, stt
+from .language import compose, llm, parse, rules_parser, stt
 from .language.slots import Slots
 
+
+
+async def keep_awake(url: str, every: float = 600) -> None:
+    """Render's free plan sleeps after 15 idle minutes and takes about a minute to wake, longer than Twilio (15 s) or
+    TextBee (30 s) wait, and a sleep also clears the saved answers. GitHub's scheduled pings (keep-awake.yml) ran only
+    1-3 times a day, so the service pings its own public address every 10 minutes: that goes through Render's front
+    door, which is what counts as traffic. 750 free hours a month cover one service around the clock."""
+    async with httpx.AsyncClient(timeout=60) as client:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await client.head(f"{url.rstrip('/')}/api/health")
+            except httpx.HTTPError as e:
+                log.warning("keep-awake ping failed: %s", type(e).__name__)
 
 
 @asynccontextmanager
@@ -34,7 +52,10 @@ async def lifespan(_app):
     # on Render only, so a laptop run never steals the bot's webhook
     if settings.telegram_bot_token and os.environ.get("RENDER_EXTERNAL_URL"):
         await anyio.to_thread.run_sync(telegram.set_webhook, os.environ["RENDER_EXTERNAL_URL"])
+    awake = asyncio.create_task(keep_awake(os.environ["RENDER_EXTERNAL_URL"])) if os.environ.get("RENDER_EXTERNAL_URL") else None
     yield
+    if awake:
+        awake.cancel()
 
 
 app = FastAPI(title="Mandi Salah API", lifespan=lifespan)
@@ -80,14 +101,22 @@ def ask(body: AskIn):
     return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}
 
 
-def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str | None, lang: str | None = None):
-    """Decide, word the answer, log it. Shared by the web app and WhatsApp."""
+def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str | None, lang: str | None = None,
+           advice_id: str | None = None):
+    """Decide, word the answer, log it. Shared by the web app and WhatsApp. advice_id: rebuild a lost answer under
+    its old id (see get_answer)."""
     with make_client(20) as client:
         facts = decide(con, slots, today=today_ist(), origin=origin, client=client)
-    answer = compose.render(facts, lang or slots.language, rephrase=parse.claude_rephrase if llm.client() else None)
+    # dialect words heard, yet the answer settled on Hindi (too few, or both dialects alike): the answer says so
+    unsure = not lang and slots.language == "hi" and bool(query) and any(rules_parser.dialect_scores(query).values())
+    answer = compose.render(facts, lang or slots.language, rephrase=parse.claude_rephrase if llm.client() else None,
+                            dialect_fallback=unsure)
     record = json.loads(json.dumps({"facts": facts, "answer": answer}, default=str, ensure_ascii=False))
-    advice_id = uuid.uuid4().hex[:12]
-    con.execute("INSERT INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
+    record["q"] = ask_code(slots, origin, answer["lang"])
+    if advice_id:
+        record["rebuilt"] = True
+    advice_id = advice_id or uuid.uuid4().hex[:12]
+    con.execute("INSERT OR IGNORE INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),
                  llm.model_name() if slots.parser == "llm" else "rules"))
     con.commit()
@@ -202,10 +231,62 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
         (telegram.send_venue if channel == "telegram" else whatsapp.send_location)(m["from"], pin)
 
 
+# Render's free plan keeps no disk: every redeploy (each evening's prices) and every wake-up from sleep starts from
+# the snapshot, and the answers saved since are gone. So each answer's link also carries the question itself (?q=),
+# and a link whose answer is gone is worked out again, under the same id, with the latest prices; the page says so.
+ASK_CODE_FIELDS = ("crop", "quantity", "unit", "district", "village", "variety", "vehicle", "intent", "sell_within_days")
+
+
+def ask_code(slots: Slots, origin: dict | None, lang: str) -> str:
+    """The question packed for a link, short enough for an SMS (~50 characters for "40 qtl potato, Lucknow"): the
+    usually empty fields come last and are dropped. A shared location goes in rounded to ~100 m."""
+    pin = origin if origin and origin.get("how") in ("device", "whatsapp") else None
+    values = [getattr(slots, f) for f in ASK_CODE_FIELDS]
+    values = [None if (f, v) == ("intent", "advice") else int(v) if isinstance(v, float) and v.is_integer() else v
+              for f, v in zip(ASK_CODE_FIELDS, values)]
+    row = [1, lang, *values, round(pin["lat"], 3) if pin else None, round(pin["lon"], 3) if pin else None]
+    while row[-1] is None:
+        row.pop()
+    return base64.urlsafe_b64encode(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()).rstrip(b"=").decode()
+
+
+def from_code(code: str) -> tuple[Slots, dict | None, str]:
+    """ask_code backwards. Anything malformed raises ValueError (pydantic checks every slot)."""
+    if len(code) > 800:
+        raise ValueError("too long")
+    row = json.loads(base64.urlsafe_b64decode(code + "=" * (-len(code) % 4)))
+    full = len(ASK_CODE_FIELDS) + 4
+    if not isinstance(row, list) or not 2 <= len(row) <= full or row[0] != 1:
+        raise ValueError("not an ask code")
+    _, lang, *rest = row + [None] * (full - len(row))
+    *values, lat, lon = rest
+    if lang not in compose.LANGS:
+        raise ValueError("language")
+    slots = Slots(**{f: v for f, v in zip(ASK_CODE_FIELDS, values) if v is not None}, language=lang)
+    origin = None
+    if lat is not None or lon is not None:
+        lat, lon = float(lat), float(lon)
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("place")
+        origin = {"lat": lat, "lon": lon, "label": "shared location", "how": "device"}
+    return slots, origin, lang
+
+
 @app.get("/api/answer/{advice_id}")
-def get_answer(advice_id: str, lang: str | None = None):
-    """lang re-renders the saved answer in another language from the same facts (the dialect switch)."""
-    row = db.connect().execute("SELECT * FROM advice_log WHERE id = ?", (advice_id,)).fetchone()
+def get_answer(advice_id: str, lang: str | None = None, q: str | None = Query(None, max_length=800)):
+    """lang re-renders the saved answer in another language from the same facts (the dialect switch). q: the question
+    from the link, to rebuild an answer lost with a restart."""
+    con = db.connect()
+    row = con.execute("SELECT * FROM advice_log WHERE id = ?", (advice_id,)).fetchone()
+    if not row and q and re.fullmatch(r"[0-9a-f]{12}", advice_id):
+        try:
+            slots, origin, was = from_code(q)
+        except (ValueError, TypeError):
+            raise HTTPException(404, "no such answer")
+        if [m for m in slots.missing() if not (m == "location" and origin)]:
+            raise HTTPException(404, "no such answer")
+        advise(con, slots, origin, channel="rebuilt", query=None, lang=was, advice_id=advice_id)
+        row = con.execute("SELECT * FROM advice_log WHERE id = ?", (advice_id,)).fetchone()
     if not row:
         raise HTTPException(404, "no such answer")
     rec = json.loads(row["recommendation_json"])
@@ -290,6 +371,9 @@ def evidence():
     # the histogram needs every gain where the advice differed; the table only a recent sample
     report["all_gains_when_differed"] = [r["gain_per_qtl"] for r in rows if r["action"] != "sell_here"]
     report["decisions"] = rows[-40:]
+    lang_eval = settings.data_dir / "language_eval.json"        # python -m app.eval_language
+    if lang_eval.exists():
+        report["language_eval"] = json.loads(lang_eval.read_text(encoding="utf-8"))
     return report
 
 

@@ -7,6 +7,7 @@ import re
 import unicodedata
 
 from .. import crops
+from ..engine import places
 from ..engine.units import UNIT_ALIASES
 from .numbers import WORD_TO_NUMBER, to_ascii_digits
 from .slots import Slots
@@ -21,7 +22,8 @@ MARKERS = {
     "awadhi": ["hamre", "baatai", "ahai", "bechi", "ruki", "kai", "tohaar", "kaa kari",
                "हमरे", "बाटै", "बाटइ", "अहै", "हवै", "बेची", "रुकी", "कै", "तोहार", "का करी", "मा"],
     "bhojpuri": ["ba", "bate", "bani", "hamni", "hamra", "jaib", "raua", "rauwa", "hokhi", "karin", "bechin", "rukin", "lage",
-                 "बा", "बाटे", "बानी", "हमनी", "हमरा", "जाइब", "रखीं", "रउआ", "रउरा", "होखी", "करीं", "बेचीं", "रुकीं", "लगे", "बाड़े", "नइखे"],
+                 "बा", "बाटे", "बानी", "हमनी", "हमरा", "जाइब", "रखीं", "रउआ", "रउरा", "होखी", "करीं", "बेचीं", "रुकीं", "लगे", "बाड़े", "नइखे",
+                 "चाहीं", "chahin"],
 }
 ENGLISH = ["should", "sell", "wait", "my", "have", "today", "store", "the"]
 # All 75 UP districts. The first Devanagari word is the name shown back to the farmer. Order matters (first match
@@ -68,7 +70,7 @@ DISTRICTS = {
     "Saharanpur": ["saharanpur", "सहारनपुर"],
     "Muzaffarnagar": ["muzaffarnagar", "muzafarnagar", "mujaffarnagar", "मुज़फ़्फ़रनगर"], "Shamli": ["shamli", "शामली"],
     "Fatehpur": ["fatehpur", "फ़तेहपुर"], "Hamirpur": ["hamirpur", "हमीरपुर"],
-    "Maharajganj": ["maharajganj", "mahrajganj", "महाराजगंज"], "Balrampur": ["balrampur", "बलरामपुर"],
+    "Maharajganj": ["maharajganj", "mahrajganj", "महाराजगंज", "महराजगंज"], "Balrampur": ["balrampur", "बलरामपुर"],
     "Sambhal": ["sambhal", "संभल", "सम्भल"], "Rampur": ["rampur", "रामपुर"],
     "Banda": ["banda", "बाँदा"], "Mau": ["mau", "मऊ"], "Basti": ["basti", "बस्ती"],
 }
@@ -97,6 +99,19 @@ def _has(text: str, words: list[str]) -> bool:
     return False
 
 
+def names(text: str, district: str) -> bool:
+    """Whether the text itself names this district, in any spelling we know."""
+    place = _plain(to_ascii_digits(text).lower())
+    for name, words in _DISTRICT_WORDS.items():      # in order, so "rae bareli" is used up before "bareli" is tried
+        hit = [w for w in words if _has(place, [w])]
+        if hit and places.same_district(name, district):
+            return True
+        for w in hit:
+            if " " in w:
+                place = place.replace(w, " ")
+    return False
+
+
 def dialect_scores(text: str) -> dict[str, int]:
     """How many of each dialect's own words the text uses."""
     tokens = _TOKEN.findall(text.lower())
@@ -121,7 +136,7 @@ def detect_language(text: str) -> str:
 
 def _words_to_digits(text: str) -> str:
     """'चालीस कुंतल' -> '40 कुंतल' (single-word numbers only; good enough as a fallback)."""
-    return " ".join(str(WORD_TO_NUMBER[t]) if t in WORD_TO_NUMBER else t for t in text.split())
+    return _TOKEN.sub(lambda m: str(WORD_TO_NUMBER.get(m[0], m[0])), text)     # "pachis," too
 
 
 def parse(text: str) -> Slots:

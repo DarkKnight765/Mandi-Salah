@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getEvidence, type BacktestStats, type Evidence as Data } from '../lib/api'
+import HowItWorks from '../components/HowItWorks'
+import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally } from '../lib/api'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
 // gains print in panchang red (the story), losses in muted ink (context): design tokens, square bars (Square Cell Rule)
@@ -20,6 +21,18 @@ const copy = {
     recent: 'Latest decisions replayed', date: 'Decided', sold: 'Sold at', nearest: 'Nearest', gain: '₹/qtl',
     method: 'How this was measured', caveats: 'What this does not show', loading: 'Loading the backtest…',
     missing: 'The backtest has not been run yet.',
+    stress: 'If transport costs more than we assumed',
+    stressLead: (base: number, km: number) => `Transport is our biggest assumption (tractor-trolley: ₹${num(base)} a trip + ₹${num(km)} a km). The same decisions, valued as if every trip cost more, including the trip to the nearest mandi:`,
+    cost: 'Transport cost', assumedCost: 'As assumed', times: (k: number) => `${k}×`,
+    typical: 'Typical gain', overall: 'Average, all decisions',
+    stressSays: (k: number, won: number, med: number) => `Even at ${k}× the cost, the advice came out ahead ${won}% of the time it differed, by ${signed(med)} ₹ a quintal in the typical case.`,
+    understood: 'Is the farmer understood?',
+    understoodLead: (n: number) => `${n} questions per language, written for this check in Roman and Devanagari script, from districts across UP. “Fully right” means the crop, the quantity, the place and the language were all read correctly. The numbers in the answer never come from the AI.`,
+    language: 'Language', withAi: 'With the AI (live)', rulesOnly: 'Rules only (backup)',
+    langNames: { hi: 'Hindi', awadhi: 'Awadhi', bhojpuri: 'Bhojpuri' } as Record<string, string>,
+    firstRun: (ai: string, rules: string) => `First run, before any fixes: with the AI ${ai}; rules only ${rules} (of 12 each). The misses (Roman number words like “pachis”, spellings like “aalu”, districts the AI misheard) were then fixed, so the figures above are no longer held out.`,
+    notSpeech: 'These are typed questions, not recorded speech, and the test sentences were written by us, not by native speakers. Speech accuracy will be measured on the team’s recordings.',
+    fellBack: (n: number) => `${n} questions were answered by the rules because the free AI limit was reached.`,
   },
   hi: {
     h1: 'क्या सलाह से फ़ायदा होता है?',
@@ -35,6 +48,18 @@ const copy = {
     recent: 'हाल के दोहराए गए फ़ैसले', date: 'फ़ैसला', sold: 'कहाँ बेचा', nearest: 'सबसे पास', gain: '₹/क्विं.',
     method: 'कैसे मापा', caveats: 'यह क्या नहीं दिखाता', loading: 'बैकटेस्ट आ रहा है…',
     missing: 'बैकटेस्ट अभी नहीं चला।',
+    stress: 'अगर ढुलाई हमारे अनुमान से महँगी हो',
+    stressLead: (base: number, km: number) => `ढुलाई का ख़र्च हमारा सबसे बड़ा अनुमान है (ट्रैक्टर-ट्रॉली: ₹${num(base)} प्रति फेरा + ₹${num(km)} प्रति किमी)। वही फ़ैसले, अगर हर फेरा महँगा होता, पास की मंडी का फेरा भी:`,
+    cost: 'ढुलाई ख़र्च', assumedCost: 'अनुमान जितना', times: (k: number) => `${k} गुना`,
+    typical: 'आम फ़ायदा', overall: 'औसत, सभी फ़ैसले',
+    stressSays: (k: number, won: number, med: number) => `${k} गुना ख़र्च पर भी, अलग सलाह ${won}% बार फ़ायदेमंद रही, आम तौर पर ${signed(med)} ₹ प्रति क्विंटल।`,
+    understood: 'क्या किसान की बात समझ आती है?',
+    understoodLead: (n: number) => `हर भाषा में ${n} सवाल, इसी जाँच के लिए रोमन और देवनागरी में लिखे, उत्तर प्रदेश के अलग-अलग ज़िलों से। "पूरा सही" का मतलब फ़सल, मात्रा, जगह और भाषा, चारों सही पढ़े गए। जवाब के अंक कभी AI से नहीं आते।`,
+    language: 'भाषा', withAi: 'AI के साथ (लाइव)', rulesOnly: 'सिर्फ़ नियम (बैकअप)',
+    langNames: { hi: 'हिंदी', awadhi: 'अवधी', bhojpuri: 'भोजपुरी' } as Record<string, string>,
+    firstRun: (ai: string, rules: string) => `पहली बार, सुधार से पहले: AI के साथ ${ai}; सिर्फ़ नियम ${rules} (12-12 में से)। छूटी बातें (रोमन में गिनती जैसे "pachis", "aalu" जैसी वर्तनी, AI के ग़लत सुने ज़िले) फिर ठीक की गईं, इसलिए ऊपर के अंक अब अनदेखे सवालों पर नहीं हैं।`,
+    notSpeech: 'ये लिखे हुए सवाल हैं, रिकॉर्ड की गई आवाज़ नहीं, और जाँच के वाक्य हमने लिखे हैं, मूल बोलने वालों ने नहीं। आवाज़ की सटीकता टीम की रिकॉर्डिंग पर मापी जाएगी।',
+    fellBack: (n: number) => `${n} सवालों का जवाब नियमों ने दिया, क्योंकि AI की मुफ़्त सीमा पूरी हो गई थी।`,
   },
 }
 
@@ -126,6 +151,9 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
   )
 }
 
+const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(100 * x)}%`)
+const outOf = (t: LangTally | undefined) => (t ? `${t.all} / ${t.n}` : '—')
+
 function StatRow({ label, s }: { label: string; s: BacktestStats }) {
   return (
     <tr className="border-b border-rule">
@@ -211,6 +239,66 @@ export default function Evidence() {
         </section>
       </div>
 
+      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        {d.transport_stress && (() => {
+          const ts = d.transport_stress, worst = ts.results[ts.results.length - 1]
+          const rows: [string, BacktestStats][] = [[c.assumedCost, s], ...ts.results.map((r) => [c.times(r.transport_cost_x), r] as [string, BacktestStats])]
+          return (
+            <section className="border-t-2 border-ink pt-2">
+              <h2 className="pb-2 text-[0.95rem] font-bold">{c.stress}</h2>
+              <p className="pb-2 text-sm text-muted">{c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)}</p>
+              <table className="w-full border-collapse text-[0.95rem]">
+                <thead><tr className="border-b-2 border-ink">
+                  <th scope="col" className={`${th} text-left`}>{c.cost}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.winRate}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.typical}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.overall}</th>
+                </tr></thead>
+                <tbody>{rows.map(([label, r]) => (
+                  <tr key={label} className="border-b border-rule">
+                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{label}</th>
+                    <td className="py-2 text-right">{pct(r.share_differed_and_won)}</td>
+                    <td className="py-2 text-right font-semibold">{r.median_gain_when_differed == null ? '—' : signed(r.median_gain_when_differed)}</td>
+                    <td className="py-2 text-right">{r.mean_gain_per_qtl == null ? '—' : signed(r.mean_gain_per_qtl)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              <p className="mt-2 text-sm">{c.stressSays(worst.transport_cost_x, Math.round(100 * (worst.share_differed_and_won ?? 0)), worst.median_gain_when_differed ?? 0)}</p>
+            </section>
+          )
+        })()}
+        {d.language_eval && (() => {
+          const le = d.language_eval, langs = ['hi', 'awadhi', 'bhojpuri'].filter((l) => le.by_language[l])
+          const first = le.first_run?.by_language
+          const fellBack = langs.reduce((n, l) => n + (le.by_language[l].llm_fell_back ?? 0), 0)
+          return (
+            <section className="border-t-2 border-ink pt-2">
+              <h2 className="pb-2 text-[0.95rem] font-bold">{c.understood}</h2>
+              <p className="pb-2 text-sm text-muted">{c.understoodLead(le.by_language[langs[0]]?.rules.n ?? 0)}</p>
+              <table className="w-full border-collapse text-[0.95rem]">
+                <thead><tr className="border-b-2 border-ink">
+                  <th scope="col" className={`${th} text-left`}>{c.language}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.withAi}</th>
+                  <th scope="col" className={`${th} text-right`}>{c.rulesOnly}</th>
+                </tr></thead>
+                <tbody>{langs.map((l) => (
+                  <tr key={l} className="border-b border-rule">
+                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{c.langNames[l]}</th>
+                    <td className="py-2 text-right font-semibold">{outOf(le.by_language[l].llm)}</td>
+                    <td className="py-2 text-right">{outOf(le.by_language[l].rules)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
+                {first && <li>{c.firstRun(langs.map((l) => first[l]?.llm?.all ?? '—').join(', '), langs.map((l) => first[l]?.rules.all ?? '—').join(', '))}</li>}
+                {fellBack > 0 && <li>{c.fellBack(fellBack)}</li>}
+                <li>{c.notSpeech}</li>
+              </ul>
+            </section>
+          )
+        })()}
+      </div>
+
       <section className="mt-8 border-t-2 border-ink pt-2">
         <h2 className="pb-2 text-[0.95rem] font-bold">{c.recent}</h2>
         <div className="overflow-x-auto">
@@ -250,6 +338,8 @@ export default function Evidence() {
           <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">{d.caveats.map((x) => <li key={x}>{x}</li>)}</ul>
         </section>
       </div>
+
+      <HowItWorks lang={lang} />
 
       <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">
         Data: CEDA Agri Market Data, Ashoka University · {lang === 'hi' ? 'तैयार' : 'Generated'} {day(d.generated_at.slice(0, 10), lang, true)}

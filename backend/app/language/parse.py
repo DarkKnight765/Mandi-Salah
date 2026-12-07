@@ -2,6 +2,7 @@
 from pydantic import ValidationError
 
 from .. import crops
+from ..engine import places
 from . import llm, rules_parser
 from .slots import Slots
 
@@ -74,6 +75,10 @@ def parse_query(text: str) -> Slots:
     for field in ("crop", "variety", "quantity", "unit", "district", "vehicle"):
         if getattr(slots, field) is None and getattr(rules, field) is not None:
             setattr(slots, field, getattr(rules, field))
+    # a district the model gives but the words never name (gpt-oss-20b heard बलिया as Balrampur, 7 Dec) loses to
+    # the district the dictionary found in the words
+    if rules.district and slots.district and not places.same_district(slots.district, rules.district)             and not rules_parser.names(text, slots.district):
+        slots.district = rules.district
     if slots.crop and slots.variety is None:
         slots.variety = crops.find_variety(slots.crop, text.lower())
     slots = Slots(**slots.model_dump())        # maps the variety to the catalogue for the crop settled on

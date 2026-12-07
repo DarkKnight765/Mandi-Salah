@@ -12,7 +12,9 @@ farmer's realized take-home with the baseline of selling at the nearest mandi th
 """
 import argparse
 import json
+from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 from statistics import mean, median
 
 from . import db
@@ -69,7 +71,10 @@ def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), e
                                     "price_class": near["price_class"],
                                     "sold_at": pick["market"], "sold_on": sold[0], "nearest": near["market"],
                                     "gain_per_qtl": round(strat - net(base[1], near), 1),
-                                    "hold_wins": f.get("hold_wins")})
+                                    "hold_wins": f.get("hold_wins"),
+                                    # what the transport stress test needs to value the same sale at other costs
+                                    "sold_price": sold[1], "sold_km": pick["road_km"], "near_price": base[1],
+                                    "near_km": near["road_km"], "hold_cost": f["hold_cost"] if wait else 0})
                 t += timedelta(days=step)
             log(f"  {crop} / {district}: {len(out) - n0} decisions evaluated")
     return out
@@ -92,6 +97,23 @@ def summarize(rows: list[dict]) -> dict:
     by_era = {e: stats([r for r in rows if era(r) == e]) for e in ERAS if any(era(r) == e for r in rows)}
     return {"overall": stats(rows), "by_era": by_era, "by_crop": by("crop"), "by_action": by("action"),
             "by_district": by("district")}
+
+
+STRESS = (1.5, 2.0)
+
+
+def stress(rows: list[dict], scales=STRESS) -> list[dict]:
+    """Every gain rests on assumed transport costs. Keep each decision as made (with the assumed costs) and value both
+    sides again as if a trip really cost 1.5x or 2x as much: does the advice still pay if our figure is too low?"""
+    v, ch = takehome.vehicles()[VEHICLE], takehome.charges()
+    out = []
+    for k in scales:
+        dear = replace(v, base_trip_rs=v.base_trip_rs * k, per_km_rs=v.per_km_rs * k)
+        net = lambda price, km: takehome.net_take_home(price, QTY, dear, km, ch)["net_per_qtl"]
+        again = [{**r, "gain_per_qtl": round(net(r["sold_price"], r["sold_km"]) - r["hold_cost"]
+                                             - net(r["near_price"], r["near_km"]), 1)} for r in rows]
+        out.append({"transport_cost_x": k, **summarize(again)["overall"]})
+    return out
 
 
 # history comes from two sources: CEDA up to Oct 2025 (one row per mandi-day), then data.gov.in's variety-level feed
@@ -134,6 +156,7 @@ def main(argv=None) -> int:
     p.add_argument("--to", dest="end", type=date.fromisoformat, default=None)
     p.add_argument("--step", type=int, default=7)
     p.add_argument("--calibrate", action="store_true", help="tune the decision rules on 2020-21 and print them")
+    p.add_argument("--out", type=Path, default=None, help="where to write the report (default data/evidence.json)")
     a = p.parse_args(argv)
     if a.calibrate:
         with make_client(30) as client:
@@ -172,9 +195,15 @@ def main(argv=None) -> int:
             "Waiting is advised only when it paid in at least 9 of 10 past cases at that time of year (chosen on "
             "2020-21); it is shown by action below.",
         ],
-        "summary": summarize(rows) if rows else None, "decisions": rows,
+        "summary": summarize(rows) if rows else None,
+        "transport_stress": {
+            "what": "The same decisions, valued as if transport cost more than the assumed figure (both sides pay it).",
+            "assumed_vehicle": {"key": VEHICLE, "base_trip_rs": takehome.vehicles()[VEHICLE].base_trip_rs,
+                                "per_km_rs": takehome.vehicles()[VEHICLE].per_km_rs},
+            "results": stress(rows) if rows else []},
+        "decisions": rows,
     }
-    path = settings.data_dir / "evidence.json"
+    path = a.out or settings.data_dir / "evidence.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(report["summary"], indent=1) if rows else "no decisions evaluated")
     print(f"wrote {path}")

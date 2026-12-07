@@ -25,7 +25,7 @@ crops:
   potato:
     en: Potato
     hi: आलू
-    words: [aloo, alu, aaloo, potato, आलू, आलु]
+    words: [aloo, alu, aaloo, aalu, aalo, potato, आलू, आलु]
     commodities: [Potato]
     varieties:
       desi: {en: Desi, hi: देसी, words: [desi, deshi, देसी, देशी], feed: [Desi]}
@@ -88,7 +88,7 @@ crops:
   onion:
     en: Onion
     hi: प्याज
-    words: [pyaj, pyaaz, pyaz, piyaz, onion, प्याज, प्याज़, पियाज]
+    words: [pyaj, pyaaz, pyaz, piyaz, piyaj, piyaaj, pyaaj, onion, प्याज, प्याज़, पियाज]
     commodities: [Onion]
     varieties:
       red: {en: Red, hi: लाल, words: [lal, red, लाल], feed: [Red]}

@@ -131,8 +131,11 @@ export interface Advice {
   slots: Slots
   facts: Facts
   answer: { lang: AnswerLang; text: string; part_texts?: string[]; wording_reviewed: boolean; rephrased_by_llm: boolean
+    dialect_fallback?: boolean
     voice_text?: string }  // numbers and dates as words, for text-to-speech
   names_hi: Record<string, string>
+  q?: string          // the question itself, carried in the link so the answer can be rebuilt after a restart
+  rebuilt?: boolean   // this answer was worked out again from its link: the saved one went with a restart
 }
 
 export interface NeedMore { status: 'need_more'; missing: ('crop' | 'quantity' | 'location')[]; slots: Slots }
@@ -158,8 +161,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const ask = (body: AskBody) =>
   call<Advice | NeedMore>('/api/ask', { method: 'POST', body: JSON.stringify(body) })
 
-export const getAnswer = (id: string, lang?: AnswerLang) =>
-  call<Advice>(`/api/answer/${encodeURIComponent(id)}${lang ? `?lang=${lang}` : ''}`)
+export const getAnswer = (id: string, lang?: AnswerLang, q?: string) => {
+  const qs = new URLSearchParams({ ...(lang ? { lang } : {}), ...(q ? { q } : {}) }).toString()
+  return call<Advice>(`/api/answer/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`)
+}
+
+/** An answer's page, with its question in the link (?q=) so the link still works after the server restarts. */
+export const answerHref = (a: { id: string; q?: string }) => `/answer/${a.id}${a.q ? `?q=${encodeURIComponent(a.q)}` : ''}`
 
 export const health = () => call<{ ok: boolean; latest_price_date: string | null }>('/api/health')
 
@@ -243,6 +251,19 @@ export interface Evidence {
   decisions: { crop: string; district: string; date: string; action: string; sold_at: string; sold_on: string;
     nearest: string; gain_per_qtl: number; hold_wins: number | null }[]
   all_gains_when_differed?: number[]
+  transport_stress?: { what: string; assumed_vehicle: { key: string; base_trip_rs: number; per_km_rs: number };
+    results: (BacktestStats & { transport_cost_x: number })[] }
+  language_eval?: LanguageEval
+}
+
+export interface LangTally { n: number; crop: number; quantity: number; place: number; language: number; all: number }
+type LangRuns = Record<string, { rules: LangTally; llm?: LangTally; llm_fell_back?: number }>
+export interface LanguageEval {
+  generated_at: string
+  set: string
+  by_language: LangRuns
+  answered_by?: Record<string, number>
+  first_run?: { generated_at: string; by_language: LangRuns } | null
 }
 
 export const getEvidence = () => call<Evidence>('/api/evidence')

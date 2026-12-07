@@ -1,0 +1,166 @@
+{
+ "generated_at": "2026-12-07T17:32:30+00:00",
+ "set": "12 questions per language, written for this check in Devanagari and Roman script, from districts across UP; not recorded speech, and written by us, not by native speakers. The first run (first_run) was held out; its misses were then fixed.",
+ "checks": [
+  "crop",
+  "quantity",
+  "place",
+  "language"
+ ],
+ "by_language": {
+  "hi": {
+   "rules": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm_fell_back": 0
+  },
+  "awadhi": {
+   "rules": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm_fell_back": 0
+  },
+  "bhojpuri": {
+   "rules": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm": {
+    "n": 12,
+    "crop": 12,
+    "quantity": 12,
+    "place": 12,
+    "language": 12,
+    "all": 12
+   },
+   "llm_fell_back": 0
+  }
+ },
+ "misses": [],
+ "answered_by": {
+  "openai/gpt-oss-120b": 36
+ },
+ "first_run": {
+  "generated_at": "2026-12-07T17:22:03+00:00",
+  "by_language": {
+   "hi": {
+    "rules": {
+     "n": 12,
+     "crop": 12,
+     "quantity": 10,
+     "place": 12,
+     "language": 12,
+     "all": 10
+    },
+    "llm": {
+     "n": 12,
+     "crop": 12,
+     "quantity": 12,
+     "place": 12,
+     "language": 12,
+     "all": 12
+    },
+    "llm_fell_back": 0
+   },
+   "awadhi": {
+    "rules": {
+     "n": 12,
+     "crop": 10,
+     "quantity": 11,
+     "place": 12,
+     "language": 12,
+     "all": 9
+    },
+    "llm": {
+     "n": 12,
+     "crop": 12,
+     "quantity": 12,
+     "place": 12,
+     "language": 12,
+     "all": 12
+    },
+    "llm_fell_back": 0
+   },
+   "bhojpuri": {
+    "rules": {
+     "n": 12,
+     "crop": 9,
+     "quantity": 11,
+     "place": 11,
+     "language": 12,
+     "all": 8
+    },
+    "llm": {
+     "n": 12,
+     "crop": 12,
+     "quantity": 12,
+     "place": 11,
+     "language": 11,
+     "all": 10
+    },
+    "llm_fell_back": 0
+   }
+  },
+  "misses": [
+   {
+    "lang": "bhojpuri",
+    "text": "हमरा लगे 40 कुंटल धान बा, बलिया में बेचीं कि रुकीं?",
+    "wrong": [
+     "place"
+    ],
+    "got": {
+     "crop": "paddy",
+     "quantity": 40.0,
+     "unit": "qtl",
+     "place": "Balrampur",
+     "language": "bhojpuri"
+    }
+   },
+   {
+    "lang": "bhojpuri",
+    "text": "हमार 30 कुंटल गेहूं बा देवरिया में, अबहीं बेचे के चाहीं?",
+    "wrong": [
+     "language"
+    ],
+    "got": {
+     "crop": "wheat",
+     "quantity": 30.0,
+     "unit": "qtl",
+     "place": "Deoria",
+     "language": "hi"
+    }
+   }
+  ],
+  "answered_by": null
+ }
+}

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { ask, type NeedMore, type Slots } from '../lib/api'
+import { answerHref, ask, type NeedMore, type Slots } from '../lib/api'
 import { allCrops } from '../lib/crops'
 import { useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
@@ -74,7 +74,7 @@ export default function Ask() {
       if (res.status === 'need_more') {
         setNeed(res)
         setExtra((x) => ({ unit: 'qtl', ...x }))
-      } else navigate(`/answer/${res.id}`)
+      } else navigate(answerHref(res))
     } catch (err) {
       setError((err as Error).message)
     } finally {

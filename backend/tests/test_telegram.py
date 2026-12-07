@@ -44,7 +44,7 @@ def test_a_farmer_chats_in_pieces_and_gets_the_answer(bot):
     post(bot, 3, location={"latitude": NEAR["lat"], "longitude": NEAR["lon"]})
     body = bot.tg[-1][1]
     row = main.db.connect().execute("SELECT * FROM advice_log WHERE channel = 'telegram'").fetchone()
-    assert "मंडी मा" in body and body.endswith(f"/answer/{row['id']}")
+    assert "मंडी मा" in body and body.endswith(f"/answer/{row['id']}?q={json.loads(row['recommendation_json'])['q']}")
     assert json.loads(row["recommendation_json"])["facts"]["best_mandi"] == "Far APMC"   # the same engine
     assert bot.pins == [(f"tg:{CHAT}", {"lat": 26.93, "lon": 81.20, "name": "Far मंडी",      # the mandi to go to
                                         "address": "Barabanki, Uttar Pradesh"})]

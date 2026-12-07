@@ -1,0 +1,43 @@
+# Held-out questions for the language check (python -m app.eval_language). Written for this check on 7 Dec 2026, in
+# the way each language is typed or comes out of a phone's hi-IN recogniser, Devanagari and Roman, from districts all
+# over UP. None of them appear in the parser's tests. Not recorded speech, and not yet checked by native speakers:
+# the team's recordings will replace them. unit: qtl | bag | kg | tonne.
+hi:
+  - {text: "मेरे पास 30 क्विंटल गेहूं है, आगरा में बेचूं या रुकूं?", crop: wheat, qty: 30, unit: qtl, place: Agra}
+  - {text: "mere paas 50 quintal dhan hai meerut mandi me kya bhav milega", crop: paddy, qty: 50, unit: qtl, place: Meerut}
+  - {text: "हमारे पास 20 बोरी सरसों है, बरेली में अभी बेचना ठीक रहेगा?", crop: mustard, qty: 20, unit: bag, place: Bareilly}
+  - {text: "aloo 100 quintal hai etawah me, cold storage me rakhu ya bechu", crop: potato, qty: 100, unit: qtl, place: Etawah}
+  - {text: "मेरे पास पचास क्विंटल प्याज़ है, प्रयागराज में कब बेचूं?", crop: onion, qty: 50, unit: qtl, place: Prayagraj}
+  - {text: "5 ton makka hai bulandshahr me, abhi bechna sahi hai?", crop: maize, qty: 5, unit: tonne, place: Bulandshahr}
+  - {text: "मेरे पास 800 किलो चना है, झांसी में क्या भाव है?", crop: gram, qty: 800, unit: kg, place: Jhansi}
+  - {text: "das quintal masoor hai lalitpur me, msp pe bechu ya mandi me?", crop: masur, qty: 10, unit: qtl, place: Lalitpur}
+  - {text: "हमें 60 क्विंटल धान बेचना है शाहजहांपुर में, ट्रक से ले जाएंगे", crop: paddy, qty: 60, unit: qtl, place: Shahjahanpur}
+  - {text: "mere paas chalis quintal gehu hai mathura me", crop: wheat, qty: 40, unit: qtl, place: Mathura}
+  - {text: "मेरे पास 25 क्विंटल आलू है फर्रुखाबाद में, बेचूं या स्टोर करूं?", crop: potato, qty: 25, unit: qtl, place: Farrukhabad}
+  - {text: "15 quintal sarso hai, mainpuri, bechu ya rukun", crop: mustard, qty: 15, unit: qtl, place: Mainpuri}
+awadhi:
+  - {text: "हमरे पास 40 कुंटल आलू है, लखनऊ मा बेची कि रुकी?", crop: potato, qty: 40, unit: qtl, place: Lucknow}
+  - {text: "hamre paas pachchis kuntal dhan hai, barabanki ma ka kari", crop: paddy, qty: 25, unit: qtl, place: Barabanki}
+  - {text: "हमरे 30 कुंटल गेहूं अहै, सुल्तानपुर मा अबहीं बेचा जाय कि नाहीं?", crop: wheat, qty: 30, unit: qtl, place: Sultanpur}
+  - {text: "hamre lagge 20 bori sarson hai, rae bareli mandi ma ka bhav chalat hai?", crop: mustard, qty: 20, unit: bag, place: Rae Bareli}
+  - {text: "हमरे पास पचास कुंटल धान है, गोंडा मा सरकारी खरीद पे बेची कि मंडी मा?", crop: paddy, qty: 50, unit: qtl, place: Gonda}
+  - {text: "hamre paas 15 kuntal piyaj hai ayodhya ma, kab bechi", crop: onion, qty: 15, unit: qtl, place: Ayodhya}
+  - {text: "हमरे लगे 35 कुंटल आलू हय, सीतापुर मा कोल्ड स्टोर मा धरी कि बेची?", crop: potato, qty: 35, unit: qtl, place: Sitapur}
+  - {text: "hamre 10 kuntal chana hai bahraich ma, ka kari", crop: gram, qty: 10, unit: qtl, place: Bahraich}
+  - {text: "हमरे पास चालिस कुंटल धान है, प्रतापगढ़ मा बेचै का है", crop: paddy, qty: 40, unit: qtl, place: Pratapgarh}
+  - {text: "hamre paas 2 ton makka hai unnao ma, abhin bechi ki ruki", crop: maize, qty: 2, unit: tonne, place: Unnao}
+  - {text: "हमरे पास 60 कुंटल गेहूं है हरदोई मा, बेची कि रोकी?", crop: wheat, qty: 60, unit: qtl, place: Hardoi}
+  - {text: "hamre 25 kuntal aalu hai amethi ma, ka kari bechi ki ruki", crop: potato, qty: 25, unit: qtl, place: Amethi}
+bhojpuri:
+  - {text: "हमरा लगे 40 कुंटल धान बा, बलिया में बेचीं कि रुकीं?", crop: paddy, qty: 40, unit: qtl, place: Ballia}
+  - {text: "hamra lage pachis kuntal aalu ba, gorakhpur me ka karin", crop: potato, qty: 25, unit: qtl, place: Gorakhpur}
+  - {text: "हमार 30 कुंटल गेहूं बा देवरिया में, अबहीं बेचे के चाहीं?", crop: wheat, qty: 30, unit: qtl, place: Deoria}
+  - {text: "hamra lage 20 bori sarso ba ghazipur me, ka bhav chalat ba", crop: mustard, qty: 20, unit: bag, place: Ghazipur}
+  - {text: "हमरा लगे पचास कुंटल धान बा, आजमगढ़ में सरकारी केंद्र पर बेचीं कि मंडी में?", crop: paddy, qty: 50, unit: qtl, place: Azamgarh}
+  - {text: "hamra lage 15 kuntal piyaj ba varanasi me, kab bechin", crop: onion, qty: 15, unit: qtl, place: Varanasi}
+  - {text: "हमरा लगे 35 कुंटल आलू बा, मऊ में कोल्ड स्टोर में रखीं कि बेचीं?", crop: potato, qty: 35, unit: qtl, place: Mau}
+  - {text: "hamra 10 kuntal chana ba kushinagar me, ka karin", crop: gram, qty: 10, unit: qtl, place: Kushinagar}
+  - {text: "हमरा लगे चालीस कुंटल धान बा, महराजगंज में बेचे के बा", crop: paddy, qty: 40, unit: qtl, place: Maharajganj}
+  - {text: "hamra lage 2 ton makka ba basti me, abhi bechin ki rukin", crop: maize, qty: 2, unit: tonne, place: Basti}
+  - {text: "हमरा लगे 60 कुंटल गेहूं बा जौनपुर में, बेचीं कि रोकीं?", crop: wheat, qty: 60, unit: qtl, place: Jaunpur}
+  - {text: "hamra lage 25 kuntal aalu ba siddharthnagar me, ka karin", crop: potato, qty: 25, unit: qtl, place: Siddharthnagar}
