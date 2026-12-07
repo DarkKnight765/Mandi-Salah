@@ -615,6 +615,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     `style.load`, before the tiles; a "Loading the map…" label sits in the corner until they arrive; if a tile or the
     style fails, a line under the map says so and points to the Google Maps button (answer) or the tables (dashboard).
     Also fixed: the variety menu ran off the screen at 360 px in English.
+  - (7 Dec) **Page links on phones:** the masthead hid Ask / Mandi watch / Evidence below 640 px (`hidden sm:flex`), and
+    the Android app has no address bar, so the dashboard and evidence pages could not be reached in the app. Phones now
+    get a second header row with the three links (44 px tap targets); the desktop header is unchanged.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
