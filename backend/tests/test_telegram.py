@@ -46,6 +46,8 @@ def test_a_farmer_chats_in_pieces_and_gets_the_answer(bot):
     row = main.db.connect().execute("SELECT * FROM advice_log WHERE channel = 'telegram'").fetchone()
     assert "मंडी मा" in body and body.endswith(f"/answer/{row['id']}")
     assert json.loads(row["recommendation_json"])["facts"]["best_mandi"] == "Far APMC"   # the same engine
+    assert bot.pins == [(f"tg:{CHAT}", {"lat": 26.93, "lon": 81.20, "name": "Far मंडी",      # the mandi to go to
+                                        "address": "Barabanki, Uttar Pradesh"})]
 
     n = len(bot.tg)
     post(bot, 3, location={"latitude": NEAR["lat"], "longitude": NEAR["lon"]})          # Telegram retries: one reply
@@ -105,8 +107,6 @@ def test_msp_questions_get_the_district_window_the_nearest_centre_and_a_map_pin(
     centre = {"name": "Close Centre", "agency": "FCS", "block": "Blk", "place": "Pl", "location": "mandi",
               "address": "Addr", "lat": 26.90, "lon": 80.95}
     monkeypatch.setattr(msp, "_centres", lambda: {"paddy": [centre]})
-    bot.pins = []
-    monkeypatch.setattr(telegram, "send_venue", lambda to, pin: bot.pins.append((to, pin)))
     paddy(con, 2100, 2150)
     t = compose.templates()["hi"]
 
@@ -119,3 +119,13 @@ def test_msp_questions_get_the_district_window_the_nearest_centre_and_a_map_pin(
     post(bot, 3, text="40 क्विंटल")                       # now with a load: the centre weighed against the mandi
     body = bot.tg[-1][1]
     assert body.startswith(t["action_sell_msp"].split("{")[0]) and len(bot.pins) == 2
+
+
+def test_a_pin_only_where_the_answer_sends_the_farmer_and_the_spot_is_known():
+    from app import whatsapp
+    far = {"market": "Far APMC", "district": "Barabanki", "lat": 26.93, "lon": 81.2, "geocode_source": "nominatim:town"}
+    rec = lambda **f: {"facts": {"best_mandi": "Far APMC", "options": [far], **f}, "answer": {"lang": "en", "parts": []}}
+    assert whatsapp.pin_for(rec(action="move"))["name"] == "Far mandi"
+    assert whatsapp.pin_for(rec(action="hold")) is None                       # waiting: nowhere to go today
+    far["geocode_source"] = "nominatim:district-fallback"                    # only its district's centre is known
+    assert whatsapp.pin_for(rec(action="move")) is None

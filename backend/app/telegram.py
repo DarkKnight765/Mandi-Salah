@@ -68,9 +68,9 @@ def send_text(to: str, body: str) -> None:
 
 
 def send_venue(to: str, pin: dict) -> None:
-    """The purchase centre as a venue: a map pin with its name and address, opening directions when tapped."""
+    """The centre or mandi as a venue: a map pin with its name and address, opening directions when tapped."""
     _call("sendVenue", {"chat_id": int(to.removeprefix("tg:")), "latitude": pin["lat"], "longitude": pin["lon"],
-                        "title": pin["name"], "address": pin["address"]}, "centre pin")
+                        "title": pin["name"], "address": pin["address"]}, "map pin")
 
 
 def _call(method: str, payload: dict, what: str) -> None:

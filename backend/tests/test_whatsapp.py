@@ -26,6 +26,9 @@ def api(con, roads, monkeypatch, tmp_path):  # noqa: F811
     client = TestClient(main.app)
     client.sent = []
     monkeypatch.setattr(whatsapp, "send_text", lambda to, body: client.sent.append((to, body)))
+    client.pins = []                                   # map pins, WhatsApp and Telegram alike
+    monkeypatch.setattr(whatsapp, "send_location", lambda to, pin: client.pins.append((to, pin)))
+    monkeypatch.setattr(telegram, "send_venue", lambda to, pin: client.pins.append((to, pin)))
     # voice notes without the network: a note's "audio" is its id, and heard[id] is what Whisper makes of it
     client.heard = {}
     monkeypatch.setattr(whatsapp, "fetch_media", lambda media_id: media_id.encode())

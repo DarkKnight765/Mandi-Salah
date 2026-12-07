@@ -113,17 +113,31 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
 
 
 def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None]:
-    """The reply, and the purchase centre it names (lat, lon, name, address) for WhatsApp and Telegram to send as a
-    map pin after the text, so the farmer can navigate there. None when the answer names no centre."""
+    """The reply, and where it sends the farmer (pin_for) for WhatsApp and Telegram to send as a map pin after the
+    text, so the farmer can navigate there."""
     body, slots, origin, record = _reply(con, msg, advise, sms)
     if heard := msg.get("heard"):
         got = understood(slots, origin)
         body = f"🎤 “{heard}”" + (f"\n→ {got}" if got else "") + f"\n\n{body}"
-    spot = record and record["facts"].get("centre_near")
-    if not spot or "msp_centre_near" not in record["answer"]["parts"]:
-        return body, None
-    return body, {"lat": spot["lat"], "lon": spot["lon"], "name": spot["name"],
-                  "address": ", ".join(x for x in (spot["address"], spot["block"]) if x) or spot["place"]}
+    return body, record and pin_for(record)
+
+
+def pin_for(record: dict) -> dict | None:
+    """The map pin (lat, lon, name, address): the purchase centre the answer names, else the mandi it says to sell at
+    today. None for a wait or store answer, and for a mandi placed only at its district's centre (a wrong pin)."""
+    facts, answer = record["facts"], record["answer"]
+    spot = facts.get("centre_near")
+    if spot and "msp_centre_near" in answer["parts"]:
+        return {"lat": spot["lat"], "lon": spot["lon"], "name": spot["name"],
+                "address": ", ".join(x for x in (spot["address"], spot["block"]) if x) or spot["place"]}
+    if facts.get("action") not in ("move", "sell_here"):
+        return None
+    m = next((o for o in facts.get("options") or [] if o["market"] == facts.get("best_mandi")), None)
+    if not m or "district" in (m.get("geocode_source") or ""):
+        return None
+    lang = answer["lang"]
+    return {"lat": m["lat"], "lon": m["lon"], "address": f"{m['district']}, Uttar Pradesh",
+            "name": f"{compose.mandi_name(m['market'], lang)} {'mandi' if lang == 'en' else 'मंडी'}"}
 
 
 def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, dict | None]:
@@ -210,9 +224,9 @@ def send_text(to: str, body: str) -> None:
 
 
 def send_location(to: str, pin: dict) -> None:
-    """The purchase centre as a location message: tapping it opens the map with directions."""
+    """The centre or mandi as a location message: tapping it opens the map with directions."""
     _send(to, {"type": "location", "location": {"latitude": pin["lat"], "longitude": pin["lon"], "name": pin["name"],
-                                                "address": pin["address"]}}, "centre pin")
+                                                "address": pin["address"]}}, "map pin")
 
 
 def _send(to: str, message: dict, what: str) -> None:
