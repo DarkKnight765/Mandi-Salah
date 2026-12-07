@@ -109,14 +109,24 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
     """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's.
     sms: the same conversation by SMS, where a location can only be typed, not shared.
     msg["heard"]: a voice note's transcript (the message arrives as text): the reply starts with it."""
-    body, slots, origin = _reply(con, msg, advise, sms)
+    return reply_with_pin(con, msg, advise, sms)[0]
+
+
+def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None]:
+    """The reply, and the purchase centre it names (lat, lon, name, address) for WhatsApp and Telegram to send as a
+    map pin after the text, so the farmer can navigate there. None when the answer names no centre."""
+    body, slots, origin, record = _reply(con, msg, advise, sms)
     if heard := msg.get("heard"):
         got = understood(slots, origin)
         body = f"🎤 “{heard}”" + (f"\n→ {got}" if got else "") + f"\n\n{body}"
-    return body
+    spot = record and record["facts"].get("centre_near")
+    if not spot or "msp_centre_near" not in record["answer"]["parts"]:
+        return body, None
+    return body, {"lat": spot["lat"], "lon": spot["lon"], "name": spot["name"],
+                  "address": ", ".join(x for x in (spot["address"], spot["block"]) if x) or spot["place"]}
 
 
-def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None]:
+def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, dict | None]:
     who = _who(msg["from"])
     slots, origin = _load(con, who)
     text, heard = None, False
@@ -138,23 +148,23 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None]:
         slots = merge(slots, new)
     say = compose.templates()[slots.language]
     if msg.get("type") in ("audio", "voice"):        # a voice note that couldn't be heard (it arrives as text if it was)
-        return say["wa_voice_failed"], slots, origin
+        return say["wa_voice_failed"], slots, origin, None
     if not heard:
         _save(con, who, slots, origin)
-        return say["wa_welcome"], slots, origin
+        return say["wa_welcome"], slots, origin, None
 
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
     if missing:
         _save(con, who, slots, origin)
         return (" ".join(say["sms_need_location" if sms and m == "location" else f"wa_need_{m}"] for m in missing),
-                slots, origin)
+                slots, origin, None)
 
     advice_id, record = advise(slots, origin, text)
     facts = record["facts"]
     if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
     _save(con, who, slots, origin)
-    return answer_text(advice_id, record, sms), slots, origin
+    return answer_text(advice_id, record, sms), slots, origin, record
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
@@ -164,8 +174,9 @@ def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
     if sms and ans["part_texts"]:
         # each SMS part holds ~67 Devanagari characters: drop the "name your variety" hint, and for a move or sell
         # answer the outlook sentence (the link has the calendar); a hold or store answer keeps it, its odds are the reason.
-        # The purchase centre's quality limits are on the link too.
-        drop = ("variety_hint", "msp_quality") + (("outlook",) if facts["action"] in ("move", "sell_here", "sell_msp") else ())
+        # The purchase centre's quality limits and allowance are on the link too (the allowance is in the gain already).
+        drop = ("variety_hint", "msp_quality", "msp_allowance") + (
+            ("outlook",) if facts["action"] in ("move", "sell_here", "sell_msp") else ())
         body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith(drop))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
         say = compose.templates()[ans["lang"]]
@@ -195,16 +206,25 @@ def fetch_media(media_id: str) -> bytes | None:
 
 def send_text(to: str, body: str) -> None:
     """POST /{phone-number-id}/messages. Free-form text works inside 24 h of the farmer's last message."""
+    _send(to, {"type": "text", "text": {"preview_url": True, "body": body}}, "reply")
+
+
+def send_location(to: str, pin: dict) -> None:
+    """The purchase centre as a location message: tapping it opens the map with directions."""
+    _send(to, {"type": "location", "location": {"latitude": pin["lat"], "longitude": pin["lon"], "name": pin["name"],
+                                                "address": pin["address"]}}, "centre pin")
+
+
+def _send(to: str, message: dict, what: str) -> None:
     if not (settings.wa_access_token and settings.wa_phone_number_id):
-        note("reply not sent: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set", True)
+        note(f"{what} not sent: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set", True)
         return
     url = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}/messages"
     with make_client(15) as c:
         r = request_with_retry(c, "POST", url, max_retries=2,
                                headers={"Authorization": f"Bearer {settings.wa_access_token}"},
-                               json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to,
-                                     "type": "text", "text": {"preview_url": True, "body": body}})
+                               json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, **message})
     if r.status_code >= 400:
-        note(f"send failed: HTTP {r.status_code} {redact(r.text[:300])}", True)
+        note(f"{what} send failed: HTTP {r.status_code} {redact(r.text[:300])}", True)
     else:
-        note("reply accepted by Meta")
+        note(f"{what} accepted by Meta")

@@ -64,16 +64,25 @@ def fetch_voice(file_id: str) -> bytes | None:
 
 
 def send_text(to: str, body: str) -> None:
+    _call("sendMessage", {"chat_id": int(to.removeprefix("tg:")), "text": body}, "reply")
+
+
+def send_venue(to: str, pin: dict) -> None:
+    """The purchase centre as a venue: a map pin with its name and address, opening directions when tapped."""
+    _call("sendVenue", {"chat_id": int(to.removeprefix("tg:")), "latitude": pin["lat"], "longitude": pin["lon"],
+                        "title": pin["name"], "address": pin["address"]}, "centre pin")
+
+
+def _call(method: str, payload: dict, what: str) -> None:
     if not settings.telegram_bot_token:
-        note("reply not sent: TELEGRAM_BOT_TOKEN not set", True, "telegram")
+        note(f"{what} not sent: TELEGRAM_BOT_TOKEN not set", True, "telegram")
         return
     with make_client(15) as c:
-        r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/sendMessage", max_retries=2,
-                               json={"chat_id": int(to.removeprefix("tg:")), "text": body})
+        r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/{method}", max_retries=2, json=payload)
     if r.status_code >= 400:
-        note(f"send failed: HTTP {r.status_code} {redact(r.text[:300])}", True, "telegram")
+        note(f"{what} send failed: HTTP {r.status_code} {redact(r.text[:300])}", True, "telegram")
     else:
-        note("reply sent", channel="telegram")
+        note(f"{what} sent", channel="telegram")
 
 
 def set_webhook(base_url: str) -> None:

@@ -118,8 +118,9 @@ def msp_parts(facts: dict) -> list[str]:
         return ["msp_none"] + [f"scheme_{s}" for s in msp.get("schemes") or []]
     status, centre = msp.get("status"), facts.get("msp_centre")
     if msp.get("buying") == "centres":
-        how = (["msp_centre_near"] if (centre or {}).get("centre") else []) + \
-              (["msp_quality"] if (msp.get("quality") or {}).get("moisture_max_pct") else []) +               (["msp_allowance"] if msp.get("allowance_rs_per_qtl") else []) + ["msp_centre_how"]
+        how = ((["msp_centre_near"] if facts.get("centre_near") else [])
+               + (["msp_quality"] if (msp.get("quality") or {}).get("moisture_max_pct") else [])
+               + (["msp_allowance"] if msp.get("allowance_rs_per_qtl") else []) + ["msp_centre_how"])
         if facts["action"] == "sell_msp":
             return how                                    # the lead sentence already gave the MSP and the gain
         if status == "open":
@@ -132,6 +133,8 @@ def msp_parts(facts: dict) -> list[str]:
             return ["msp_closed"]
         if status == "not_here":
             return ["msp_not_here"]
+        if status == "by_district":                       # no place given: ask for it, and say how to sell there
+            return ["msp_by_district", "msp_centre_how"]
         return ["msp_next_season"] if msp.get("usual") else ["msp_no_dates"]
     if msp.get("buying") == "none":
         return ["msp_not_bought"]
@@ -181,8 +184,8 @@ def values_for(facts: dict, lang: str) -> dict:
     if c := facts.get("msp_centre"):
         vals.update(centre_gain_per_qtl=max(c["gain_per_qtl"], 0), centre_gain_total=max(c["gain_total"], 0),
                     mandi_price=c["mandi_price"], mandi_over=max(-c["gain_per_qtl"], 0))
-        if spot := c.get("centre"):                      # the state's list names centres in Hindi only
-            vals.update(centre_name=spot["name"], centre_place=spot["place"] or spot["block"], centre_km=c["km"])
+    if spot := facts.get("centre_near"):                 # the state's list names centres in Hindi only
+        vals.update(centre_name=spot["name"], centre_place=spot["place"] or spot["block"], centre_km=spot["km"])
     return vals
 
 

@@ -29,9 +29,8 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     baseline: the mandi every other is compared against (default: the nearest one), e.g. the mandi an official opened.
     weigh_msp: compare a government purchase centre at MSP too (the backtest turns it off: its evidence is mandi
     against mandi, and the purchase windows in the rules are this season's only)."""
-    if slots.intent == "msp":
-        return {"crop": slots.crop, "action": "msp_only", "today": today.isoformat(),
-                "msp": msp.msp_status(slots.crop, today, slots.variety, slots.district)}
+    if slots.intent == "msp" and slots.quantity is None:   # MSP alone; with a load, the full answer weighs MSP too
+        return msp_only(con, slots, today, origin, client)
     qty = units.to_quintals(slots.quantity, slots.unit or "qtl")
     origin = origin or geo.locate(con, client, village=slots.village, district=slots.district)
     district = slots.district
@@ -108,6 +107,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "gain_total": round(best["net_total"] - nearest["net_total"]) if move else 0,
         "msp": msp_info,
         "msp_centre": centre,                      # the purchase centre at MSP against the mandi sale, while buying is open
+        "centre_near": centre and near(centre["centre"], centre["km"]),
         "msp_gap": round(gap) if gap > 0 else 0,   # how far the mandi price sits below MSP
         "source": sell_at["source"],
         "price_date": date.fromisoformat(sell_at["date"]),
@@ -119,6 +119,25 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         **variety_facts(slots, cls, bool(with_variety), in_reach),
         "options": ranked,
     }
+
+
+def near(spot: dict | None, km: float) -> dict | None:
+    """The purchase centre an answer names (and the chat channels send as a map pin)."""
+    return spot and {**{k: spot[k] for k in ("name", "agency", "block", "place", "location", "address", "lat", "lon")},
+                     "km": round(km)}
+
+
+def msp_only(con, slots, today: date, origin: dict | None, client) -> dict:
+    """A question about MSP alone. The farmer's place (said, or a shared location) picks their district's purchase
+    window and the nearest centre; without one the answer says the dates go by district and asks for it."""
+    if not origin and (slots.village or slots.district):
+        origin = geo.locate(con, client, village=slots.village, district=slots.district)
+    district = slots.district or (geo.district_at(con, origin) if origin else None)
+    st = msp.msp_status(slots.crop, today, slots.variety, district)
+    spot = msp.nearest_centre(slots.crop, origin["lat"], origin["lon"]) if (
+        origin and st.get("procurement_open") and st.get("buying") == "centres") else None
+    return {"crop": slots.crop, "action": "msp_only", "today": today.isoformat(), "origin": origin, "msp": st,
+            "centre_near": near(spot, spot["road_km"]) if spot else None}
 
 
 def msp_centre(msp_info: dict, sell_at: dict, nearest: dict, qty: float, fleet: dict, outlook: dict,

@@ -98,7 +98,9 @@ def parse(text: str) -> Slots:
             s.district = name
             break
 
-    if _has(low, ["msp", "एमएसपी", "समर्थन मूल्य", "sarkari kharid", "सरकारी खरीद"]):
+    if _has(low, ["msp", "एमएसपी", "समर्थन मूल्य", "sarkari kharid", "सरकारी खरीद", "सरकारी ख़रीद", "क्रय केंद्र",
+                  "खरीद केंद्र", "ख़रीद केंद्र", "kray kendra", "kharid kendra", "sarkari kendra", "सरकारी केंद्र",
+                  "purchase centre", "purchase center", "government purchase"]):
         s.intent = "msp"
     elif _has(low, ["bechu", "bechun", "becho", "ruku", "rukun", "sell", "wait", "hold", "store", "cold",
                     "बेचूं", "बेचूँ", "बेचें", "रुकूं", "रुकूँ", "रुकें", "कोल्ड", "बेची", "रुकी", "बेचीं", "रुकीं"]):
