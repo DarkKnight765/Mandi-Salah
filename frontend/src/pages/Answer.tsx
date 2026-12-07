@@ -1,10 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import MspPanel from '../components/MspPanel'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
-import { ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
+import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type UiLang } from '../lib/i18n'
 import { useSpeaker } from '../lib/speech'
@@ -79,6 +79,7 @@ function why(f: Facts, m: (s?: string) => string, lang: UiLang) {
 
 export default function Answer() {
   const { id = '' } = useParams()
+  const q = useSearchParams()[0].get('q') ?? undefined
   const { lang, t } = useUi()
   const [data, setData] = useState<Advice | null>(null)
   const [error, setError] = useState('')
@@ -89,14 +90,14 @@ export default function Answer() {
 
   useEffect(() => {
     let live = true
-    getAnswer(id).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message))
+    getAnswer(id, undefined, q).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [id])
+  }, [id, q])
 
   const switchDialect = (l: AnswerLang) => {
     if (!data || l === data.answer.lang) return
     setSwitching(l)
-    getAnswer(id, l)
+    getAnswer(id, l, q)
       .then((d) => setData((cur) => (cur ? { ...cur, answer: d.answer } : d)))
       .catch((e: Error) => setError(e.message))
       .finally(() => setSwitching(null))
@@ -109,7 +110,7 @@ export default function Answer() {
     const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
     setReasking(true)
     ask({ slots: { ...data.slots, variety: v || null }, lang: data.answer.lang, ...pin })
-      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(`/answer/${r.id}`)))
+      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
       .catch((e: Error) => setError(e.message))
       .finally(() => setReasking(false))
   }
@@ -198,6 +199,7 @@ export default function Answer() {
         {t.youAsked}: <b className="font-semibold text-ink">{asked.join(' · ')}</b> · {t.realData}
         {data.query && <span className="mt-0.5 hidden truncate italic sm:block">“{data.query}”</span>}
       </p>
+      {data.rebuilt && <p role="note" className="mt-2 border-l-4 border-assumed bg-paper-dim px-3 py-2 text-sm">{t.rebuilt}</p>}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
         <div>
@@ -230,6 +232,7 @@ export default function Answer() {
               )}
               </div>
             </div>
+            {data.answer.dialect_fallback && data.answer.lang === 'hi' && <p role="note" className="mt-2 text-sm text-muted">{t.dialectFallback}</p>}
             {why(f, m, lang) && <p className="mt-2 max-w-[60ch] text-[0.95rem] leading-snug text-muted">{why(f, m, lang)}</p>}
             {f.price_date && (
               <p className="mt-1 text-xs text-muted">

@@ -361,7 +361,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       old run credited the advice with trips to such prices. The live engine already had the change; the evidence now
       matches it. The waiting rule is not the cause (3 decisions).
     - The end date is now computed: the latest price minus the waiting horizon and the 3-day sale window.
-    - All of this rests on assumed transport costs.
+    - All of this rests on assumed transport costs. (7 Dec) The evidence now includes a stress test on them and is
+      re-run on 7 Dec data: 2,759 decisions, mean +65.4, median when differed +91.7, won 86% (see "Gaps closed").
 - [x] Frontend (Vite + React 19 + Tailwind 4, Panchang world), checked in Playwright at 390 and 1440 px.
   - `/`: ask.
   - `/answer/:id`: verdict, dialect switch, 14-day panchang calendar, odds strip, take-home table.
@@ -587,8 +588,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     "check this price".
   - Backtest check (same data, same period, old code against new): 1 of 2,759 decisions changes (Unnao paddy,
     6 Jun 2026: Purwa instead of Banthara; Purwa had been flagged only because Lucknow's Rs 990 slip dragged the nearby
-    median down). Mean +65.0 → +65.4/qtl; median when differed and the 86% won are unchanged. `evidence.json` is
-    left as published on 4 Dec (+64.6 mean, +91 median, 86% won); a re-run on 7 Dec data gives +65.4, +91.7, 86%.
+    median down). Mean +65.0 → +65.4/qtl; median when differed and the 86% won are unchanged. `evidence.json` was
+    re-run on 7 Dec data with this code (see "Gaps closed for the finals"): +65.4, +91.7, 86%.
 - [x] (7 Dec) **Android app** (user asked; `android/`, APK at `C:\Users\harsh\.mandi-salah-android\MandiSalah-1.0.apk`,
   432 KB, Android 5.0+). A Trusted Web Activity (Google's `androidbrowserhelper` 2.5.0): the app opens
   https://mandi-salah.onrender.com in Chrome, so voice, maps and every page work as on the web and each deploy updates
@@ -618,6 +619,36 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - (7 Dec) **Page links on phones:** the masthead hid Ask / Mandi watch / Evidence below 640 px (`hidden sm:flex`), and
     the Android app has no address bar, so the dashboard and evidence pages could not be reached in the app. Phones now
     get a second header row with the three links (44 px tap targets); the desktop header is unchanged.
+- [x] (7 Dec) **Gaps closed for the finals** (after checking the project against the six judging criteria):
+  - **Answer links survive a restart.** Render keeps no disk, so a redeploy or wake-up wiped `advice_log` and every
+    link sent to a farmer gave "not found". Each link now carries its question (`?q=`: base64url compact JSON of the
+    slots, the language and a pin rounded to ~100 m; `main.ask_code` / `from_code`, at most 800 characters, ~48
+    typical). A link whose answer is gone is worked out again under the same id with the latest prices
+    (`rebuilt: true`, channel `rebuilt`), and the page says so. WhatsApp, Telegram, SMS and IVR copies carry it too.
+  - **Keep-awake from inside:** on Render the service HEADs its own `/api/health` every 10 min (`main.keep_awake`,
+    started in the lifespan). GitHub's cron had run the keep-awake workflow only 1-3 times a day. UptimeRobot is still
+    a good second line (it also wakes the service after a redeploy).
+  - **CI:** `.github/workflows/tests.yml` runs pytest (Python 3.13) and the frontend build (Node 22) on every pull
+    request and push to main.
+  - **Transport stress test** (`backtest.stress`, in `evidence.json` as `transport_stress`): the same decisions,
+    valued as if transport (base and per km, both sides) cost more. As assumed: won 86%, median when differed +91.7,
+    mean +65.4. 1.5×: 81%, +73.8, +57.1. 2×: 73%, +55.0, +48.7. The advice still pays at double the assumed cost.
+  - **Language check per language** (`python -m app.eval_language` → `data/language_eval.json`; questions in
+    `data/eval/questions.yaml`: 12 typed questions per language, Roman and Devanagari, districts across UP; crop,
+    quantity, place and language each scored). **First run, held out:** with the LLM (Groq gpt-oss) Hindi 12, Awadhi
+    12, Bhojpuri 10 of 12; rules only 10, 9, 8. Fixed after: Roman number words (`numbers._ROMAN`: das, pachis,
+    chalis...; "bara" and "no" left out), the spellings aalu and piyaj, महराजगंज, Bhojpuri चाहीं; and a district the
+    model gives that the words never name now loses to the dictionary's (`rules_parser.names`; gpt-oss-20b heard
+    बलिया as Balrampur, 120b read "rae bareli" as Bareilly). Now 36 of 36 both ways, no longer held out. Typed, not
+    recorded speech: speech accuracy still needs the team's recordings.
+  - **The Hindi fallback now says so** (spec: "Hindi is the fallback ... and the reply says so"). The sentence was in
+    the templates but nothing switched it on. When dialect words are heard but the answer settles on Hindi (too few,
+    or both dialects alike) and no language was picked, the answer starts with it and the page shows a note.
+  - **Evidence page:** the stress table, the language table (with the first run), "How the advice is kept honest"
+    (safeguards), "What is different", and "From demo to a state service" (each part's replacement; DPDP Act, TRAI
+    DLT, CEDA's non-commercial licence; LLM cost under US$1 per 1,000 questions on Claude Haiku 5.5). Checked at 360
+    and 1440 px in both languages.
+  - 153 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

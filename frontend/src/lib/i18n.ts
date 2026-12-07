@@ -12,6 +12,8 @@ const VEHICLES: Record<string, [string, string]> = {
 export const T = {
   en: {
     youAsked: 'You asked', realData: 'real prices',
+    rebuilt: 'Worked out again with the latest prices: the saved answer was cleared when the server restarted.',
+    dialectFallback: 'Some Awadhi or Bhojpuri words were heard, but not enough to be sure which, so the answer is in Hindi. Pick your dialect above.',
     inYourLanguage: 'The answer in your language', fullAnswer: 'Full answer, as sent on WhatsApp and SMS',
     reviewPending: 'Awadhi and Bhojpuri wording is awaiting review by a native speaker.',
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -40,6 +42,8 @@ export const T = {
   },
   hi: {
     youAsked: 'आपका सवाल', realData: 'असल भाव',
+    rebuilt: 'सर्वर दोबारा शुरू होने से सहेजा जवाब मिट गया था, इसलिए यह जवाब ताज़ा भाव से फिर निकाला गया है।',
+    dialectFallback: 'कुछ अवधी या भोजपुरी शब्द सुने, पर बोली पक्की नहीं हुई, इसलिए जवाब हिंदी में है। ऊपर अपनी बोली चुनें।',
     inYourLanguage: 'आपकी बोली में जवाब', fullAnswer: 'पूरा जवाब, जैसा WhatsApp और SMS पर भेजा',
     reviewPending: 'अवधी और भोजपुरी के शब्दों की जाँच अभी बाकी है।',
     weekdays: ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि'],

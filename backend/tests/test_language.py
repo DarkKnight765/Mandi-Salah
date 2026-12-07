@@ -48,6 +48,33 @@ def test_bhojpuri_speech_with_dialect_numbers_and_spellings(said, crop, qty, pla
     assert (s.language, s.crop, s.quantity, s.unit, s.district) == ("bhojpuri", crop, qty, "qtl", place)
 
 
+@pytest.mark.parametrize("typed,crop,qty,place", [    # misses from the 7 Dec language check, as farmers type them
+    ("das quintal masoor hai lalitpur me", "masur", 10, "Lalitpur"),
+    ("hamra lage pachis kuntal aalu ba, gorakhpur me", "potato", 25, "Gorakhpur"),
+    ("hamre paas pachchis kuntal dhan hai, barabanki ma", "paddy", 25, "Barabanki"),
+    ("hamra lage 15 kuntal piyaj ba varanasi me", "onion", 15, "Varanasi"),
+    ("हमरा लगे चालीस कुंटल धान बा, महराजगंज में", "paddy", 40, "Maharajganj"),
+])
+def test_roman_number_words_and_common_spellings(typed, crop, qty, place):
+    s = rules_parser.parse(typed)
+    assert (s.crop, s.quantity, s.unit, s.district) == (crop, qty, "qtl", place)
+    assert rules_parser.parse("bara banki me 20 quintal dhan").district == "Barabanki"   # "bara" is not 12 here
+    assert rules_parser.parse("हमार 30 कुंटल गेहूं बा देवरिया में, अबहीं बेचे के चाहीं?").language == "bhojpuri"
+
+
+def test_a_district_the_words_never_name_loses_to_the_one_they_do(monkeypatch):
+    from app.language import llm, parse
+    fake = {"language": "bhojpuri", "intent": "advice", "crop": "paddy", "variety": None, "quantity": 40,
+            "unit": "qtl", "village": None, "district": "Balrampur", "vehicle": None, "sell_within_days": None}
+    monkeypatch.setattr(llm, "structured", lambda *a, **k: fake)
+    assert parse.parse_query("हमरा लगे 40 कुंटल धान बा, बलिया में बेचीं कि रुकीं?").district == "Ballia"
+    fake.update(district="Barabanki", village="Sultanpur")      # both named: the model's reading stands
+    assert parse.parse_query("sultanpur gaon, barabanki, 40 quintal dhan").district == "Barabanki"
+    fake.update(district="Bareilly", village=None)          # gpt-oss-120b, 7 Dec: "rae bareli" is not Bareilly
+    assert parse.parse_query("hamre lagge 20 bori sarson hai, rae bareli mandi ma ka bhav").district == "Rae Bareli"
+    assert parse.parse_query("20 bori sarson, bareli mandi").district == "Bareilly"
+
+
 def test_hindi_with_number_word_and_bags():
     s = rules_parser.parse("मेरे पास चालीस बोरी धान है, सीतापुर में बेचूं या रुकूं?")
     assert s.language == "hi"
@@ -190,3 +217,14 @@ def test_voice_notes_go_to_whisper_in_hindi_script(monkeypatch):
 def test_missing_fields_are_reported():
     s = rules_parser.parse("aloo bechu ya ruku?")
     assert set(s.missing()) == {"quantity", "location"}
+
+
+def test_the_rules_read_every_question_of_the_language_check():
+    """data/eval/questions.yaml (python -m app.eval_language): the backup parser alone gets all of it right."""
+    import yaml
+
+    from app import eval_language
+    from app.config import settings
+    q = yaml.safe_load((settings.data_dir / "eval" / "questions.yaml").read_text(encoding="utf-8"))
+    out = eval_language.run(q, with_llm=False)["by_language"]
+    assert {lang: v["rules"]["all"] for lang, v in out.items()} == {lang: len(items) for lang, items in q.items()}

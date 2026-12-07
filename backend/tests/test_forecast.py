@@ -101,6 +101,15 @@ def test_backtest_credits_the_advice_with_the_realized_gap_over_the_nearest_mand
     s = backtest.summarize(out)["overall"]
     assert s["mean_gain_per_qtl"] == 126.0 and s["share_differed_and_won"] == 1.0 and s["mean_gain_per_load"] == 5040
 
+    # the transport stress test: the same decisions valued at dearer trips. 1x reproduces the gain; at k x, each extra
+    # km of the longer trip costs (k-1) x the per-km rate per trip, spread over the load (the base charge cancels out)
+    from app.engine import takehome
+    v = takehome.vehicles()[backtest.VEHICLE]
+    trips = takehome.trips_needed(backtest.QTY, v)
+    same, dear = backtest.stress(out, (1.0, 2.0))
+    assert same["mean_gain_per_qtl"] == 126.0
+    assert dear["mean_gain_per_qtl"] == pytest.approx(126.0 - trips * v.per_km_rs * (30 - 2) / backtest.QTY, abs=0.1)
+
 
 def test_calendar_cells_follow_the_outlook_and_mark_the_sell_window(make):
     con = make(lambda d: 1000 + 5 * doy(d))

@@ -91,7 +91,7 @@ def test_a_farmer_speaks_in_awadhi_and_hears_the_answer_without_digits(line):
     assert json.loads(row["recommendation_json"])["facts"]["best_mandi"] == "Far APMC"   # the same engine
     assert row["farmer_query"] == "Lucknow" and FARMER not in json.dumps(dict(row))     # no number stored
     to, body = line.sms[-1]
-    assert to == FARMER and body.endswith(f"/answer/{row['id']}") and re.search(r"\d", body)
+    assert to == FARMER and body.endswith(f"/answer/{row['id']}?q={json.loads(row['recommendation_json'])['q']}") and re.search(r"\d", body)
 
     again = step(line, nxt(doc), Digits="1")                            # press 1 to hear it again
     assert spoken(again).startswith(said.split("।")[0])

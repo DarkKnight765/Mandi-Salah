@@ -56,7 +56,7 @@ def test_a_farmer_texts_in_pieces_and_gets_the_answer_by_sms(phone):
     assert t["outlook"][:12] not in body and t["outlook_unavailable"][:12] not in body   # short: the link has it
     row = main.db.connect().execute("SELECT * FROM advice_log WHERE channel = 'sms'").fetchone()
     assert json.loads(row["recommendation_json"])["facts"]["best_mandi"] == "Far APMC"
-    assert body.endswith(f"/answer/{row['id']}")
+    assert body.endswith(f"/answer/{row['id']}?q={json.loads(row['recommendation_json'])['q']}")
 
     post(phone, 2, "Lucknow")                                           # TextBee re-delivers: no second SMS
     assert len(phone.sms) == 2 and phone.sent == []                    # and nothing went out on WhatsApp

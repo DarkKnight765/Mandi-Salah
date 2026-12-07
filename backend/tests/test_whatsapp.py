@@ -76,7 +76,7 @@ def test_a_farmer_answers_in_pieces_and_gets_the_answer_in_their_dialect(api):
     assert "मंडी मा" in body and "स्रोत" in body                       # still Awadhi, with source and date
     con = main.db.connect()
     row = con.execute("SELECT * FROM advice_log WHERE channel = 'whatsapp'").fetchone()
-    assert body.endswith(f"https://mandi.example/answer/{row['id']}")
+    assert body.endswith(f"https://mandi.example/answer/{row['id']}?q={json.loads(row['recommendation_json'])['q']}")
     facts = json.loads(row["recommendation_json"])["facts"]
     assert (facts["action"], facts["best_mandi"]) == ("move", "Far APMC")      # same engine as the web app
 

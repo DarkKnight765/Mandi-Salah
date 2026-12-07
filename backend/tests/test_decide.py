@@ -136,6 +136,55 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
     assert need["status"] == "need_more" and set(need["missing"]) == {"quantity", "location"}
 
 
+def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypatch, tmp_path):
+    """Render keeps no disk: a redeploy or a wake-up loses the saved answers, so the link's ?q= rebuilds one."""
+    from fastapi.testclient import TestClient
+
+    from app import db, main
+    from app.config import settings
+    from app.language import llm
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(llm, "client", lambda: None)
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    api = TestClient(main.app)
+
+    r = api.post("/api/ask", json={"text": "Hamre paas 40 kuntal aloo hai. Aaj bechi ki ruki?", **NEAR}).json()
+    slots, origin, lang = main.from_code(r["q"])
+    assert (slots.crop, slots.quantity, lang) == ("potato", 40, "awadhi") and origin["how"] == "device"
+    assert (origin["lat"], origin["lon"]) == (round(NEAR["lat"], 3), round(NEAR["lon"], 3))   # ~100 m, not exact
+
+    db.connect().execute("DELETE FROM advice_log").connection.commit()           # the restart
+    assert api.get(f"/api/answer/{r['id']}").status_code == 404                  # an old link without ?q=
+    back = api.get(f"/api/answer/{r['id']}?q={r['q']}").json()
+    assert back["id"] == r["id"] and back["rebuilt"] is True and back["channel"] == "rebuilt"
+    assert back["facts"]["best_mandi"] == r["facts"]["best_mandi"] and back["answer"]["lang"] == "awadhi"
+    again = api.get(f"/api/answer/{r['id']}?q={r['q']}").json()                 # saved now: not rebuilt twice
+    assert again["ts"] == back["ts"]
+    assert db.connect().execute("SELECT count(*) FROM advice_log").fetchone()[0] == 1
+
+    for bad in ("xyz", main.ask_code(main.Slots(crop="potato"), None, "hi"), "W10"):  # junk, no load/place, wrong shape
+        assert api.get(f"/api/answer/abcdef123456?q={bad}").status_code == 404
+    assert api.get(f"/api/answer/not-an-id?q={r['q']}").status_code == 404      # only our own id shape is rebuilt
+
+
+def test_an_unsure_dialect_gets_hindi_and_is_told_so(con, roads, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.config import settings
+    from app.language import llm
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(llm, "client", lambda: None)
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    api = TestClient(main.app)
+    tie = api.post("/api/ask", json={"text": "hamre paas 40 kuntal aloo ba", **NEAR}).json()["answer"]  # 1 Awadhi, 1 Bhojpuri
+    assert tie["lang"] == "hi" and tie["dialect_fallback"] and tie["text"].startswith("आपकी बोली")
+    plain = api.post("/api/ask", json={"text": "mere paas 40 quintal aloo hai", **NEAR}).json()["answer"]
+    assert plain["lang"] == "hi" and not plain["dialect_fallback"]                  # plain Hindi: nothing to say
+    picked = api.post("/api/ask", json={"text": "hamre paas 40 kuntal aloo ba", "lang": "hi", **NEAR}).json()["answer"]
+    assert not picked["dialect_fallback"]                                            # Hindi chosen, not fallen back to
+
+
 def test_mandi_geocoded_to_a_same_named_place_elsewhere_is_moved_back(con):
     from app.collectors import geocode
     # 'Muradabad' matched a village near Lucknow; its real district (Sambhal) is ~230 km away

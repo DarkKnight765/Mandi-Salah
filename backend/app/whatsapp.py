@@ -194,7 +194,8 @@ def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
         body = " ".join(t for k, t in zip(ans["parts"], ans["part_texts"]) if not k.startswith(drop))
     if settings.frontend_url and facts["action"] not in compose.NO_ANSWER:
         say = compose.templates()[ans["lang"]]
-        body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}"
+        q = f"?q={record['q']}" if record.get("q") else ""    # the question itself, so the link outlives a restart
+        body += f"\n\n{say['wa_details']} {settings.frontend_url.rstrip('/')}/answer/{advice_id}{q}"
     return body
 
 

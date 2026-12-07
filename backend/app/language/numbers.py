@@ -17,6 +17,16 @@ WORD_TO_NUMBER = {w: i for i, w in enumerate(_WORDS)}
 # other spellings, and the Awadhi/Bhojpuri forms a phone recogniser writes down (पनरह, सोरह, पचीस)
 WORD_TO_NUMBER.update({"पांच": 5, "छः": 6, "छे": 6, "सौ": 100, "पनरह": 15, "सोरह": 16, "बाइस": 22, "पचीस": 25,
                        "चालिस": 40})
+# Roman-script number words, as farmers type them on WhatsApp and SMS ("das quintal", "pachchis kuntal"). Words that
+# double as ordinary words ("bara" in "bara banki", "no") are left out; "do" and "saath" only count before a unit.
+_ROMAN = {1: "ek", 2: "do", 3: "teen tin", 4: "char chaar", 5: "panch paanch pach", 6: "chhah chhe chah", 7: "saat",
+          8: "aath", 9: "nau", 10: "das dus", 11: "gyarah gyara", 12: "barah", 13: "terah tera", 14: "chaudah chauda",
+          15: "pandrah pandra panrah", 16: "solah sola", 17: "satrah satra", 18: "atharah athara", 19: "unnis unnees",
+          20: "bees bis", 21: "ikkis", 22: "bais baais", 25: "pachis pachchis pacchis pachees", 30: "tees tis",
+          35: "paintis paintees", 40: "chalis chaalis chalees chaalees", 45: "paintalis paitalis",
+          50: "pachas pachaas", 55: "pachpan", 60: "saath sath", 70: "sattar", 75: "pachattar pachhattar",
+          80: "assi assee", 90: "nabbe", 100: "sau"}
+WORD_TO_NUMBER.update({w: n for n, words in _ROMAN.items() for w in words.split()})
 
 
 def format_inr(n: float) -> str:

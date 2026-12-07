@@ -208,4 +208,4 @@ def render(facts: dict, lang: str, voice: bool = False, rephrase=None, dialect_f
     # the same answer with numbers and dates as words, for text-to-speech (web "listen" button, IVR)
     voice_text = prefix + fill(raw, vals, lang, True)
     return {"lang": lang, "text": text, "parts": keys, "part_texts": part_texts, "rephrased_by_llm": used_llm,
-            "wording_reviewed": bool(tset.get("reviewed")), "voice_text": voice_text}
+            "wording_reviewed": bool(tset.get("reviewed")), "voice_text": voice_text, "dialect_fallback": bool(prefix)}
