@@ -544,8 +544,10 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     - The MSP-only answer uses the farmer's place: a typed place or a shared location (district from the nearest
       mandi, `geo.district_at`) picks the district's window and names the nearest centre. With no place, the answer
       says the dates go by district and asks for it (`by_district`), instead of quoting one region's dates.
-    - WhatsApp and Telegram send the named centre as a map pin after the text (`whatsapp.send_location`,
-      `telegram.send_venue`); SMS stays text and leaves out the quality limits and the allowance (on the link).
+    - WhatsApp and Telegram send a map pin after the text (`whatsapp.pin_for`, `send_location`,
+      `telegram.send_venue`): the named centre, else (7 Dec, user asked) the mandi a "move" or "sell here" answer
+      names. No pin for wait/store, or for the 64 mandis placed only at their district's centre. SMS stays text and
+      leaves out the quality limits and the allowance (on the link).
     - The welcome message says MSP can be asked too; the rules parser knows "क्रय केंद्र", "kharid kendra" and the like.
     - 139 tests (an end-to-end Telegram conversation: no place → asks; a Lucknow pin → 28 Feb and the centre pin;
       then a load → `sell_msp`).

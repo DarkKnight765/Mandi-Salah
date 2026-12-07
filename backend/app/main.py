@@ -198,7 +198,7 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
         whatsapp.note(f"reply failed: {type(e).__name__}", True, channel)
         body = compose.templates()["hi"]["wa_error"]
     {"sms": sms.send_sms, "telegram": telegram.send_text}.get(channel, whatsapp.send_text)(m["from"], body)
-    if pin and channel != "sms":                       # the named purchase centre as a map pin (SMS: text only)
+    if pin and channel != "sms":                       # the centre or mandi to go to, as a map pin (SMS: text only)
         (telegram.send_venue if channel == "telegram" else whatsapp.send_location)(m["from"], pin)
 
 
