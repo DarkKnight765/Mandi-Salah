@@ -298,6 +298,7 @@ def get_answer(advice_id: str, lang: str | None = None, q: str | None = Query(No
     elif "voice_text" not in rec["answer"]:              # logged before answers carried a spoken version
         rec["answer"]["voice_text"] = compose.render(facts, rec["answer"]["lang"])["voice_text"]
     return {"id": row["id"], "ts": row["ts"], "channel": row["channel"], "query": row["farmer_query"],
+            "model": row["model_version"],             # what read the words: the LLM's name, or "rules"
             "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec["facts"])}
 
 

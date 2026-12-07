@@ -6,7 +6,7 @@ import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
 import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
 import { findCrop } from '../lib/crops'
-import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type UiLang } from '../lib/i18n'
+import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
 import { useSpeaker } from '../lib/speech'
 
 const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
@@ -79,6 +79,14 @@ function why(f: Facts, m: (s?: string) => string, lang: UiLang) {
 
 /** The same question with another load or vehicle: transport is paid per trip, so 45 quintals on a 40-quintal
  *  trolley is two trips, and the best mandi can change. Re-asks like the variety menu, so the engine does the sums. */
+/** "How this answer was made": which part was AI, which was code. A rebuilt answer has no words to have read. */
+function madeBy(a: Advice, t: Strings) {
+  const parts = [t.madeHeard[a.channel ?? ''], a.query ? (a.slots.parser === 'llm'
+    ? t.madeRead(a.model && a.model !== 'rules' ? a.model.split('/').pop() ?? a.model : 'LLM') : t.madeRules) : null,
+  a.answer.rephrased_by_llm ? t.madeWorded : t.madeTemplate, t.madeNumbers]
+  return parts.filter(Boolean)
+}
+
 function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
   qty: number; vehicle: string; fleet: Record<string, number>; busy: boolean; onApply: (qty: number, vehicle: string) => void
 }) {
@@ -335,6 +343,9 @@ export default function Answer() {
             {!data.answer.wording_reviewed && data.answer.lang !== 'hi' && data.answer.lang !== 'en' && (
               <p className="text-xs text-muted">{t.reviewPending}</p>
             )}
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              <b className="font-semibold text-ink">{t.madeTitle}:</b> {madeBy(data, t).join(' · ')}
+            </p>
           </section>
           {/* desktop: the take-home table, the direct proof of the gain sentence, sits under it; the phone keeps it
               after the calendar (rendered there instead, below) */}

@@ -140,6 +140,7 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
     assert r["facts"]["best_mandi"] == "Far APMC" and "स्रोत" in r["answer"]["text"]
     saved = api.get(f"/api/answer/{r['id']}").json()
     assert saved["facts"]["gain_total"] == r["facts"]["gain_total"]
+    assert saved["model"] == "rules" and saved["channel"] == "web"               # for "How this answer was made"
     bh = api.get(f"/api/answer/{r['id']}?lang=bhojpuri").json()["answer"]          # the dialect switch
     assert bh["lang"] == "bhojpuri" and "बेचीं" in bh["text"] and "30 नवंबर 2026" in bh["text"]
 

@@ -129,6 +129,8 @@ export interface Advice {
   status?: 'ok'
   id: string
   query?: string | null
+  channel?: string
+  model?: string | null  // what read the words: the LLM's name, or "rules"
   slots: Slots
   facts: Facts
   answer: { lang: AnswerLang; text: string; part_texts?: string[]; wording_reviewed: boolean; rephrased_by_llm: boolean
