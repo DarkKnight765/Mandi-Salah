@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the site's theme-color and paper (frontend/index.html, favicon.svg) -->
+    <color name="brand_red">#C1121F</color>
+    <color name="paper">#FBFAF6</color>
+</resources>
