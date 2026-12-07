@@ -36,9 +36,16 @@ def _script(lang: str) -> str:
     return "en" if lang == "en" else "hi"
 
 
+@lru_cache
+def ai_names() -> dict[str, str]:
+    """Hindi mandi names drafted by an LLM once, offline (app/name_mandis.py), some corrected by hand; never live."""
+    path = BACKEND / "data" / "language" / "mandi_names_ai.yaml"
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("names", {}) if path.exists() else {}
+
+
 def mandi_name(name: str, lang: str) -> str:
     if lang != "en":
-        local = templates()["names"]["mandis"].get(name)
+        local = templates()["names"]["mandis"].get(name) or ai_names().get(name)   # the team's names first
         if local:
             return local
     return re.sub(r"\s*APMC$", "", name).strip()
