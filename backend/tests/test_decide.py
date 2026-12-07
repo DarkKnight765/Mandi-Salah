@@ -74,6 +74,17 @@ def test_sells_at_nearest_when_the_gain_is_below_the_threshold(con, roads):
     assert (f["action"], f["best_mandi"], f["gain_per_qtl"]) == ("sell_here", "Near APMC", 0)
 
 
+def test_one_more_trip_when_the_load_outgrows_the_vehicle(con, roads):
+    """The answer page's load and vehicle menu: 45 qtl on a 40-qtl trolley is two trips, and the gain shrinks."""
+    s = Slots(crop="potato", quantity=45, unit="qtl", vehicle="tractor_trolley")
+    f = decide_mod.decide(con, s, today=TODAY, origin=NEAR)
+    # Near: 58,500 - 2 x 860 - commission 1,170 - handling 450 = 55,160
+    # Far:  63,000 - 2 x 1,700 - commission 1,260 - handling 450 = 57,890: 2,730 more, 61/qtl (40 qtl: 3,080, 77)
+    assert {o["market"]: o["trips"] for o in f["options"]} == {"Far APMC": 2, "Near APMC": 2}
+    assert (f["action"], f["gain_total"], f["gain_per_qtl"]) == ("move", 2730, 61)
+    assert f["fleet"] == {"tractor_trolley": 40, "pickup": 15, "truck": 90}     # the menu's quintals a trip
+
+
 def test_cheapest_vehicle_is_assumed_and_flagged_when_none_named(con, roads):
     f = decide_mod.decide(con, Slots(crop="potato", quantity=10), today=TODAY, origin=NEAR)
     near = next(o for o in f["options"] if o["market"] == "Near APMC")

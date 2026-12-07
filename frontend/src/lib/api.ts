@@ -95,6 +95,7 @@ export interface Facts {
   distance_estimated?: boolean
   price_check?: boolean
   options?: Option[]
+  fleet?: Record<string, number>          // vehicle -> quintals a trip (costs.yaml)
   hold_days?: number
   p10?: number
   p50?: number

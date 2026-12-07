@@ -121,6 +121,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "price_class": sell_at["price_class"],     # the variety and grade every mandi was compared on
         **variety_facts(slots, cls, bool(with_variety), in_reach),
         "options": ranked,
+        "fleet": {k: v.capacity_qtl for k, v in fleet.items()},   # quintals a trip, for the page's vehicle menu
     }
 
 
