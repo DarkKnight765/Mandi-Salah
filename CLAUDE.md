@@ -649,6 +649,12 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     DLT, CEDA's non-commercial licence; LLM cost under US$1 per 1,000 questions on Claude Haiku 5.5). Checked at 360
     and 1440 px in both languages.
   - 153 tests.
+- [x] (7 Dec) **Load and vehicle switcher on the answer page** (user asked): "Try another load or vehicle", a quintals
+  box and a vehicle menu (cheapest for the load, or each vehicle with its quintals a trip from `costs.yaml`, sent as
+  `facts.fleet`) above the take-home table. It asks the same question again, like the variety menu, so the engine
+  does the sums and the new answer gets its own link. Real demo case on the 7 Dec snapshot: **potato, Bahraich, by
+  tractor: 40 qtl → go to Sitapur (+Rs 27/qtl); 45 qtl → two trips each, Sitapur only Rs 8 ahead, so sell at
+  Balrampur.** Paddy in Barabanki flips from Bachranwa mandi to the purchase centre the same way. 154 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

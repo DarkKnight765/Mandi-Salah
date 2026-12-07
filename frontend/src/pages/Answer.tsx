@@ -77,6 +77,45 @@ function why(f: Facts, m: (s?: string) => string, lang: UiLang) {
   return null
 }
 
+/** The same question with another load or vehicle: transport is paid per trip, so 45 quintals on a 40-quintal
+ *  trolley is two trips, and the best mandi can change. Re-asks like the variety menu, so the engine does the sums. */
+function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
+  qty: number; vehicle: string; fleet: Record<string, number>; busy: boolean; onApply: (qty: number, vehicle: string) => void
+}) {
+  const { lang, t } = useUi()
+  const [q, setQ] = useState(String(qty))
+  const [v, setV] = useState(vehicle)
+  const n = Number(q)
+  const ok = Number.isFinite(n) && n > 0 && n <= 10000 && (n !== qty || v !== vehicle)
+  const field = 'min-h-10 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait'
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (ok) onApply(n, v) }} aria-busy={busy}
+          className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-2 border-y border-rule py-2 text-sm">
+      <p className="w-full font-semibold">{t.loadTitle}</p>
+      <label className="flex flex-col gap-0.5">
+        <span className="text-xs text-muted">{t.load}</span>
+        <span className="flex items-center gap-1.5">
+          <input type="number" inputMode="decimal" min={1} max={10000} step="any" required value={q} disabled={busy}
+                 onChange={(e) => setQ(e.target.value)} className={`${field} w-20`} />
+          {t.quintals}
+        </span>
+      </label>
+      <label className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-xs text-muted">{t.vehicle}</span>
+        <select value={v} disabled={busy} onChange={(e) => setV(e.target.value)} className={`${field} min-w-0`}>
+          <option value="">{t.cheapest}</option>
+          {Object.entries(fleet).map(([k, cap]) => <option key={k} value={k}>{vehicleName(k, lang)} · {t.perTrip(num(cap))}</option>)}
+        </select>
+      </label>
+      <button type="submit" disabled={busy || !ok}
+              className="min-h-10 bg-ink px-3 font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
+        {busy ? t.recomputing : t.recompute}
+      </button>
+      <p className="w-full text-xs text-muted">{t.loadHint}</p>
+    </form>
+  )
+}
+
 export default function Answer() {
   const { id = '' } = useParams()
   const q = useSearchParams()[0].get('q') ?? undefined
@@ -110,6 +149,18 @@ export default function Answer() {
     const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
     setReasking(true)
     ask({ slots: { ...data.slots, variety: v || null }, lang: data.answer.lang, ...pin })
+      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setReasking(false))
+  }
+
+  // the same question with another load or vehicle (LoadSwitch)
+  const pickLoad = (qty: number, vehicle: string) => {
+    if (!data) return
+    const o = data.facts.origin
+    const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
+    setReasking(true)
+    ask({ slots: { ...data.slots, quantity: qty, unit: 'qtl', vehicle: vehicle || null }, lang: data.answer.lang, ...pin })
       .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
       .catch((e: Error) => setError(e.message))
       .finally(() => setReasking(false))
@@ -176,8 +227,13 @@ export default function Answer() {
   // the dialect line echoes only the action clause; the figures are stated once, in the line below it
   const lead = (data.answer.part_texts?.[0] ?? data.answer.text).split(/(?<=[।.])\s/)[0]
 
-  const table = f.options?.length
-    ? <TakeHome options={f.options} pick={f.best_mandi ?? ''} namesHi={data.names_hi} today={f.today} /> : null
+  const table = f.options?.length ? (
+    <div>
+      {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
+                                          busy={reasking} onApply={pickLoad} /> : null}
+      <TakeHome options={f.options} pick={f.best_mandi ?? ''} namesHi={data.names_hi} today={f.today} />
+    </div>
+  ) : null
 
   const sources = (
     <>

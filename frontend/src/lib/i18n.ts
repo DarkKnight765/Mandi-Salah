@@ -38,6 +38,10 @@ export const T = {
     askAgain: 'Ask another question', loading: 'Working it out…', notFound: 'We could not find this answer.',
     comparedOn: 'Prices compared on', yourVariety: 'Your variety', anyVariety: 'Not sure / any',
     notInFeed: ' (no separate price)',
+    loadTitle: 'Try another load or vehicle', load: 'Load', quintals: 'quintals', vehicle: 'Vehicle',
+    cheapest: 'Cheapest for the load', perTrip: (n: string) => `${n} qtl a trip`,
+    recompute: 'Work it out again', recomputing: 'Working out…',
+    loadHint: 'Transport is paid per trip: a few quintals over a full load means one more trip, and can change the best mandi.',
     varietyMissing: (v: string, crop: string, base: string) => `Mandis near you don't report a separate price for ${v} ${crop}, so this is worked out on the price of ${base} ${crop}. Ask your arhtiya how much more or less ${v} fetches.`,
   },
   hi: {
@@ -68,6 +72,10 @@ export const T = {
     askAgain: 'नया सवाल पूछें', loading: 'हिसाब लग रहा है…', notFound: 'यह जवाब नहीं मिला।',
     comparedOn: 'भाव की तुलना', yourVariety: 'आपकी किस्म', anyVariety: 'पता नहीं / कोई भी',
     notInFeed: ' (अलग भाव नहीं आता)',
+    loadTitle: 'दूसरा वज़न या गाड़ी आज़माएँ', load: 'माल', quintals: 'क्विंटल', vehicle: 'गाड़ी',
+    cheapest: 'माल के हिसाब से सबसे सस्ती', perTrip: (n: string) => `${n} क्विंटल प्रति फेरा`,
+    recompute: 'फिर से हिसाब करें', recomputing: 'हिसाब हो रहा है…',
+    loadHint: 'भाड़ा हर फेरे का लगता है: पूरी गाड़ी से कुछ क्विंटल ज़्यादा हों तो एक फेरा और लगता है, और सबसे अच्छी मंडी बदल सकती है।',
     varietyMissing: (v: string, crop: string, base: string) => `आस-पास की मंडियाँ ${v} ${crop} का अलग भाव नहीं भेजतीं, इसलिए यह हिसाब ${base} ${crop} के भाव पर है। ${v} पर कितना ज़्यादा या कम मिलता है, आढ़ती से पूछ लें।`,
   },
 } as const
