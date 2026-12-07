@@ -6,6 +6,7 @@ Then: would waiting HORIZON days beat selling now? (forecast.py, from past price
 Then, while the government buys this crop at MSP in the farmer's district: would its purchase centre pay more?
 """
 import math
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
@@ -67,6 +68,9 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls), "cls": cls}
              for p in cands if cls in p["classes"]]
     fleet, ch = takehome.vehicles(), takehome.charges()
+    if x := slots.transport_x:     # the farmer's own transport cost: every trip (base and per km) scaled to match it
+        fleet = {k: replace(v, base_trip_rs=v.base_trip_rs * x, per_km_rs=v.per_km_rs * x, assumption=False)
+                 for k, v in fleet.items()}
     options = []
     for p in cands:
         dist, how = km[p["market"]]
@@ -120,6 +124,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "price_date": date.fromisoformat(sell_at["date"]),
         "assumed": any(o["assumed"] for o in options) or not slots.vehicle,
         "vehicle_assumed": not slots.vehicle,
+        "transport_x": slots.transport_x,          # set: transport is the farmer's own figure, not our estimate
         "distance_estimated": any(o["distance_how"] == "estimate" for o in options),
         "price_check": sell_at["unusual_price"],   # the recommended mandi's price looks out of line: verify first
         "price_class": sell_at["price_class"],     # the variety and grade every mandi was compared on

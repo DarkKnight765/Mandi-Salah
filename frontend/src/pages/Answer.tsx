@@ -5,7 +5,7 @@ import FollowUp from '../components/FollowUp'
 import MspPanel from '../components/MspPanel'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
-import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option } from '../lib/api'
+import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option, type Slots } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
 import { useSpeaker } from '../lib/speech'
@@ -127,6 +127,39 @@ function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
   )
 }
 
+// the farmer's own transport cost: what they pay to take this load to the nearest mandi. The engine then costs every
+// trip at that rate (its estimate scaled by the ratio sent here); the page computes no take-home itself
+function TripCost({ near, x, name, busy, onApply }: {
+  near: Option; x: number | null; name: string; busy: boolean; onApply: (x: number) => void
+}) {
+  const { t } = useUi()
+  const ours = near.transport / (x ?? 1)                 // our estimate for this load and this trip
+  const [rs, setRs] = useState('')
+  const n = Number(rs)
+  const ok = rs !== '' && n >= ours * 0.1 && n <= ours * 10
+  const field = 'min-h-10 w-28 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait'
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (ok) onApply(Math.round((n / ours) * 10000) / 10000) }} aria-busy={busy}
+          className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-rule pb-2 text-sm">
+      <p className="w-full font-semibold">{t.tripTitle}</p>
+      <p className="w-full max-w-[62ch] text-xs text-muted">
+        {x ? t.tripYours(rupees(near.transport), name, rupees(ours)) : t.tripOurs(rupees(ours), name, num(near.road_km))}
+      </p>
+      <label className="flex flex-col gap-0.5">
+        <span className="text-xs text-muted">{t.tripLabel}</span>
+        <span className="flex items-center gap-1.5">₹
+          <input type="number" inputMode="numeric" min={Math.ceil(ours * 0.1)} max={Math.floor(ours * 10)} step="any"
+                 required value={rs} disabled={busy} onChange={(e) => setRs(e.target.value)} className={field} />
+        </span>
+      </label>
+      <button type="submit" disabled={busy || !ok}
+              className="min-h-10 bg-ink px-3 font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
+        {busy ? t.recomputing : t.tripApply}
+      </button>
+    </form>
+  )
+}
+
 export default function Answer() {
   const { id = '' } = useParams()
   const q = useSearchParams()[0].get('q') ?? undefined
@@ -153,29 +186,21 @@ export default function Answer() {
       .finally(() => setSwitching(null))
   }
 
-  // the same question for another variety: a new answer, compared on that variety where nearby mandis report it
-  const pickVariety = (v: string) => {
+  // the same question with one thing changed: a new answer
+  const reask = (change: Partial<Slots>) => {
     if (!data) return
     const o = data.facts.origin
     const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
     setReasking(true)
-    ask({ slots: { ...data.slots, variety: v || null }, lang: data.answer.lang, ...pin })
+    ask({ slots: { ...data.slots, ...change }, lang: data.answer.lang, ...pin })
       .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
       .catch((e: Error) => setError(e.message))
       .finally(() => setReasking(false))
   }
-
-  // the same question with another load or vehicle (LoadSwitch)
-  const pickLoad = (qty: number, vehicle: string) => {
-    if (!data) return
-    const o = data.facts.origin
-    const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
-    setReasking(true)
-    ask({ slots: { ...data.slots, quantity: qty, unit: 'qtl', vehicle: vehicle || null }, lang: data.answer.lang, ...pin })
-      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setReasking(false))
-  }
+  // another variety: compared on that variety where nearby mandis report it
+  const pickVariety = (v: string) => reask({ variety: v || null })
+  // another load or vehicle (LoadSwitch)
+  const pickLoad = (qty: number, vehicle: string) => reask({ quantity: qty, unit: 'qtl', vehicle: vehicle || null })
 
   if (error && !data) {
     return <main className="mx-auto max-w-2xl px-4 py-10"><p className="text-lg">{t.notFound}</p>
@@ -238,10 +263,15 @@ export default function Answer() {
   // the dialect line echoes only the action clause; the figures are stated once, in the line below it
   const lead = (data.answer.part_texts?.[0] ?? data.answer.text).split(/(?<=[।.])\s/)[0]
 
+  const nearest = f.options?.find((o) => o.market === f.compare_mandi)
   const table = f.options?.length ? (
     <div>
       {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
                                           busy={reasking} onApply={pickLoad} /> : null}
+      {nearest && nearest.transport > 0 && (
+        <TripCost key={`trip-${data.id}`} near={nearest} x={f.transport_x ?? null} name={m(nearest.market)} busy={reasking}
+                  onApply={(x) => reask({ transport_x: x })} />
+      )}
       <TakeHome options={f.options} pick={f.best_mandi ?? ''} namesHi={data.names_hi} today={f.today} />
     </div>
   ) : null

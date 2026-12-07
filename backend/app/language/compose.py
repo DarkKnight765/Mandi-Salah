@@ -111,7 +111,7 @@ def plan_parts(facts: dict) -> list[str]:
     if not no_answer:
         parts.append("source")
         if facts.get("assumed"):
-            parts.append("assumed_note")
+            parts.append("assumed_note_own" if facts.get("transport_x") else "assumed_note")
     return parts
 
 

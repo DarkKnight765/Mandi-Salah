@@ -54,6 +54,26 @@ def test_latest_price_per_mandi_uses_latest_day_median_and_window(con):
     assert lookup.latest_prices(con, "onion", TODAY) == []
 
 
+def test_the_farmers_own_transport_cost_reprices_every_trip(con, roads):
+    """The farmer gives what they pay to the nearest mandi; the page sends it as a multiple of our estimate, and every
+    trip (base and per km, every mandi) is costed at that level. Nothing else in the sum changes."""
+    s = Slots(crop="potato", quantity=40, unit="qtl", vehicle="tractor_trolley")
+    ours = decide_mod.decide(con, s, today=TODAY, origin=NEAR)
+    dear = decide_mod.decide(con, s.model_copy(update={"transport_x": 5}), today=TODAY, origin=NEAR)
+    by = lambda f: {o["market"]: o for o in f["options"]}
+    for m in ("Near APMC", "Far APMC"):
+        o, d = by(ours)[m], by(dear)[m]
+        assert d["transport"] == pytest.approx(5 * o["transport"]) and d["trips"] == o["trips"]
+        assert d["net_total"] == pytest.approx(o["net_total"] - 4 * o["transport"])
+    # 30 km against 2: at five times our rate the farther mandi's Rs 100 a quintal no longer pays for the trip
+    assert (ours["action"], dear["action"]) == ("move", "sell_here")
+    assert (ours["transport_x"], dear["transport_x"]) == (None, 5)
+    for lang in compose.LANGS:                       # the answer no longer calls the transport an estimate
+        parts = compose.render(dear, lang)["parts"]
+        assert "assumed_note_own" in parts and "assumed_note" not in parts, lang
+    assert "assumed_note" in compose.render(ours, "hi")["parts"]
+
+
 def test_moves_when_the_farther_mandi_pays_enough_more(con, roads):
     s = Slots(crop="potato", quantity=40, unit="qtl", vehicle="tractor_trolley")
     f = decide_mod.decide(con, s, today=TODAY, origin=NEAR)
@@ -150,6 +170,9 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
 
 def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypatch, tmp_path):
     """Render keeps no disk: a redeploy or a wake-up loses the saved answers, so the link's ?q= rebuilds one."""
+    import base64
+    import json
+
     from fastapi.testclient import TestClient
 
     from app import db, main
@@ -164,6 +187,16 @@ def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypa
     slots, origin, lang = main.from_code(r["q"])
     assert (slots.crop, slots.quantity, lang) == ("potato", 40, "awadhi") and origin["how"] == "device"
     assert (origin["lat"], origin["lon"]) == (round(NEAR["lat"], 3), round(NEAR["lon"], 3))   # ~100 m, not exact
+
+    # the farmer's own transport level rides in the link too; a link sent before it existed (version 1) still reads
+    mine, pin, _ = main.from_code(main.ask_code(slots.model_copy(update={"transport_x": 1.402}), origin, "hi"))
+    assert mine.transport_x == 1.402 and (pin["lat"], pin["lon"]) == (origin["lat"], origin["lon"])
+    v1 = [1, "awadhi", "potato", 40, "qtl", None, None, None, None, None, None, 26.85, 80.95]
+    old, pin, lang = main.from_code(base64.urlsafe_b64encode(json.dumps(v1).encode()).decode().rstrip("="))
+    got = (old.crop, old.quantity, old.transport_x, lang, pin["lat"], pin["lon"])
+    assert got == ("potato", 40, None, "awadhi", 26.85, 80.95)
+    assert api.post("/api/ask", json={"slots": {"crop": "potato", "quantity": 40, "transport_x": 50},
+                                      **NEAR}).status_code == 422             # 50x our estimate: refused
 
     db.connect().execute("DELETE FROM advice_log").connection.commit()           # the restart
     assert api.get(f"/api/answer/{r['id']}").status_code == 404                  # an old link without ?q=

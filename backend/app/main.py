@@ -234,7 +234,8 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
 # Render's free plan keeps no disk: every redeploy (each evening's prices) and every wake-up from sleep starts from
 # the snapshot, and the answers saved since are gone. So each answer's link also carries the question itself (?q=),
 # and a link whose answer is gone is worked out again, under the same id, with the latest prices; the page says so.
-ASK_CODE_FIELDS = ("crop", "quantity", "unit", "district", "village", "variety", "vehicle", "intent", "sell_within_days")
+ASK_CODE_FIELDS = ("crop", "quantity", "unit", "district", "village", "variety", "vehicle", "intent", "sell_within_days",
+                   "transport_x")             # version 2 added transport_x; a version 1 link (sent before) has no such field
 
 
 def ask_code(slots: Slots, origin: dict | None, lang: str) -> str:
@@ -244,7 +245,7 @@ def ask_code(slots: Slots, origin: dict | None, lang: str) -> str:
     values = [getattr(slots, f) for f in ASK_CODE_FIELDS]
     values = [None if (f, v) == ("intent", "advice") else int(v) if isinstance(v, float) and v.is_integer() else v
               for f, v in zip(ASK_CODE_FIELDS, values)]
-    row = [1, lang, *values, round(pin["lat"], 3) if pin else None, round(pin["lon"], 3) if pin else None]
+    row = [2, lang, *values, round(pin["lat"], 3) if pin else None, round(pin["lon"], 3) if pin else None]
     while row[-1] is None:
         row.pop()
     return base64.urlsafe_b64encode(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()).rstrip(b"=").decode()
@@ -255,14 +256,17 @@ def from_code(code: str) -> tuple[Slots, dict | None, str]:
     if len(code) > 800:
         raise ValueError("too long")
     row = json.loads(base64.urlsafe_b64decode(code + "=" * (-len(code) % 4)))
-    full = len(ASK_CODE_FIELDS) + 4
-    if not isinstance(row, list) or not 2 <= len(row) <= full or row[0] != 1:
+    if not isinstance(row, list) or not row or row[0] not in (1, 2):
+        raise ValueError("not an ask code")
+    fields = ASK_CODE_FIELDS if row[0] == 2 else ASK_CODE_FIELDS[:-1]
+    full = len(fields) + 4
+    if not 2 <= len(row) <= full:
         raise ValueError("not an ask code")
     _, lang, *rest = row + [None] * (full - len(row))
     *values, lat, lon = rest
     if lang not in compose.LANGS:
         raise ValueError("language")
-    slots = Slots(**{f: v for f, v in zip(ASK_CODE_FIELDS, values) if v is not None}, language=lang)
+    slots = Slots(**{f: v for f, v in zip(fields, values) if v is not None}, language=lang)
     origin = None
     if lat is not None or lon is not None:
         lat, lon = float(lat), float(lon)

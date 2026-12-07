@@ -712,6 +712,19 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - The answer page names the price's own source (CEDA or data.gov.in), not always data.gov.in.
   - Not changed: with no menu key, call prompts stay Hindi (the 5 Dec decision); the answer still follows the dialect.
   - 175 tests.
+- [x] (8 Dec) **Dashboard CSV and the farmer's own transport cost** (user asked for both):
+  - Each dashboard table (below MSP, low-price hotspots, prices to check) has a "Download CSV" button. The file holds
+    every row, not just the 15 shown, in the page's language. A UTF-8 BOM lets Excel read Hindi names. A text cell that
+    starts like a formula is quoted, so a spreadsheet never runs it.
+  - On the answer page, "Your own transport cost": what the farmer pays to take this load to the nearest mandi. The
+    page sends it as a multiple of our estimate (`Slots.transport_x`, 0.1–10). The engine scales every trip by it:
+    base and per km, every mandi and the purchase centre. Nothing else in the sum changes. The answer then says
+    "transport is costed at the figure you gave; mandi charges are estimates" (`assumed_note_own`; the Awadhi and
+    Bhojpuri wording is not native-checked). Links carry it: ask code version 2, and version 1 links still read.
+  - Real case (7 Dec prices): 40 qtl potato from Unnao. On our estimate, take it to Fatehpur (+Rs 95/qtl); at 0.4x,
+    Fatehpur gains +126; at 2.5x (Rs 4,920 instead of our Rs 1,968 to Kanpur), sell at Kanpur.
+  - Web page only. A chat message such as "bhada 1500" is not read yet.
+  - 176 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
