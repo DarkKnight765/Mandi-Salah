@@ -1,9 +1,10 @@
 """Rule-based understanding for Hindi, Awadhi, Bhojpuri and Hinglish. Works offline.
 
 This is the fallback when the Claude API is unavailable; Claude is better with free-form speech.
-Dialect markers are common, distinctive words; the lists need review by native speakers.
+Dialect markers are common, distinctive words of each language.
 """
 import re
+import unicodedata
 
 from .. import crops
 from ..engine.units import UNIT_ALIASES
@@ -23,15 +24,63 @@ MARKERS = {
                  "बा", "बाटे", "बानी", "हमनी", "हमरा", "जाइब", "रखीं", "रउआ", "रउरा", "होखी", "करीं", "बेचीं", "रुकीं", "लगे", "बाड़े", "नइखे"],
 }
 ENGLISH = ["should", "sell", "wait", "my", "have", "today", "store", "the"]
+# All 75 UP districts. The first Devanagari word is the name shown back to the farmer. Order matters (first match
+# wins): "kanpur dehat" before "kanpur", "rae bareli" before "bareli". Names that are also common words or village
+# names (basti, banda, mau, rampur...) come last, so a district named alongside them wins. Nukta and chandrabindu are
+# ignored when matching (_plain), so फ़ैज़ाबाद and फैजाबाद, बदायूँ and बदायूं match alike.
 DISTRICTS = {
-    "Lucknow": ["lucknow", "लखनऊ"], "Barabanki": ["barabanki", "बाराबंकी"], "Sitapur": ["sitapur", "सीतापुर"],
-    "Unnao": ["unnao", "उन्नाव"], "Rae Bareli": ["raebareli", "rae bareli", "रायबरेली"],
+    "Lucknow": ["lucknow", "lakhnau", "लखनऊ"], "Barabanki": ["barabanki", "bara banki", "बाराबंकी"],
+    "Sitapur": ["sitapur", "सीतापुर"], "Unnao": ["unnao", "उन्नाव"],
+    "Rae Bareli": ["raebareli", "rae bareli", "raibareli", "rai bareli", "रायबरेली", "राय बरेली"],
     "Hardoi": ["hardoi", "हरदोई"], "Kheri": ["lakhimpur", "kheri", "लखीमपुर", "खीरी"],
-    "Ayodhya": ["ayodhya", "faizabad", "अयोध्या", "फैजाबाद"], "Sultanpur": ["sultanpur", "सुल्तानपुर"],
-    "Kanpur Nagar": ["kanpur", "कानपुर"], "Agra": ["agra", "आगरा"],
-    "Farrukhabad": ["farrukhabad", "farukhabad", "फर्रुखाबाद"], "Kannauj": ["kannauj", "कन्नौज"],
+    "Ayodhya": ["ayodhya", "faizabad", "अयोध्या", "फ़ैज़ाबाद"], "Sultanpur": ["sultanpur", "सुल्तानपुर", "सुलतानपुर"],
+    "Kanpur Dehat": ["kanpur dehat", "कानपुर देहात"], "Kanpur Nagar": ["kanpur", "कानपुर"],
+    "Agra": ["agra", "आगरा"], "Farrukhabad": ["farrukhabad", "farukhabad", "फ़र्रुख़ाबाद", "फरुखाबाद"],
+    "Kannauj": ["kannauj", "कन्नौज"],
+    "Ambedkar Nagar": ["ambedkar nagar", "ambedkarnagar", "अंबेडकर नगर", "अम्बेडकर नगर", "अंबेडकरनगर"],
+    "Amethi": ["amethi", "अमेठी"], "Gonda": ["gonda", "गोंडा", "गोण्डा"],
+    "Bahraich": ["bahraich", "baharaich", "बहराइच"], "Shravasti": ["shravasti", "sravasti", "श्रावस्ती"],
+    "Gorakhpur": ["gorakhpur", "गोरखपुर"], "Deoria": ["deoria", "deoriya", "devria", "देवरिया"],
+    "Kushinagar": ["kushinagar", "kushi nagar", "padrauna", "कुशीनगर"],
+    "Sant Kabir Nagar": ["sant kabir nagar", "santkabirnagar", "khalilabad", "संत कबीर नगर"],
+    "Siddharthnagar": ["siddharthnagar", "siddharth nagar", "सिद्धार्थनगर", "सिद्धार्थ नगर"],
+    "Azamgarh": ["azamgarh", "ajamgarh", "आज़मगढ़"], "Ballia": ["ballia", "baliya", "बलिया"],
+    "Varanasi": ["varanasi", "banaras", "benaras", "वाराणसी", "बनारस"],
+    "Chandauli": ["chandauli", "चंदौली", "चन्दौली"], "Ghazipur": ["ghazipur", "gazipur", "gajipur", "ग़ाज़ीपुर"],
+    "Jaunpur": ["jaunpur", "jonpur", "जौनपुर"], "Mirzapur": ["mirzapur", "mirjapur", "मिर्ज़ापुर"],
+    "Bhadohi": ["bhadohi", "sant ravidas nagar", "भदोही"], "Sonbhadra": ["sonbhadra", "sonebhadra", "robertsganj", "सोनभद्र"],
+    "Prayagraj": ["prayagraj", "allahabad", "प्रयागराज", "इलाहाबाद"], "Kaushambi": ["kaushambi", "कौशाम्बी", "कौशांबी"],
+    "Pratapgarh": ["pratapgarh", "partapgarh", "प्रतापगढ़"],
+    "Chitrakoot": ["chitrakoot", "chitrakut", "चित्रकूट"], "Mahoba": ["mahoba", "महोबा"],
+    "Jhansi": ["jhansi", "झाँसी"], "Jalaun": ["jalaun", "orai", "जालौन", "उरई"], "Lalitpur": ["lalitpur", "ललितपुर"],
+    "Etawah": ["etawah", "itawa", "इटावा"], "Auraiya": ["auraiya", "oraiya", "औरैया"],
+    "Mainpuri": ["mainpuri", "मैनपुरी"], "Firozabad": ["firozabad", "firojabad", "फ़िरोज़ाबाद"],
+    "Mathura": ["mathura", "मथुरा"], "Aligarh": ["aligarh", "अलीगढ़"], "Hathras": ["hathras", "हाथरस"],
+    "Kasganj": ["kasganj", "कासगंज"], "Etah": ["etah", "एटा"],
+    "Bareilly": ["bareilly", "bareli", "बरेली"], "Budaun": ["budaun", "badaun", "बदायूँ"],
+    "Pilibhit": ["pilibhit", "पीलीभीत"], "Shahjahanpur": ["shahjahanpur", "shahjanpur", "शाहजहाँपुर"],
+    "Moradabad": ["moradabad", "muradabad", "मुरादाबाद"], "Amroha": ["amroha", "अमरोहा"],
+    "Bijnor": ["bijnor", "बिजनौर"],
+    "Meerut": ["meerut", "merut", "मेरठ"], "Baghpat": ["baghpat", "bagpat", "बाग़पत"],
+    "Bulandshahr": ["bulandshahr", "bulandshahar", "बुलंदशहर"],
+    "Gautam Buddha Nagar": ["gautam buddha nagar", "gautam budh nagar", "noida", "गौतम बुद्ध नगर", "नोएडा"],
+    "Ghaziabad": ["ghaziabad", "gaziabad", "gajiabad", "ग़ाज़ियाबाद"], "Hapur": ["hapur", "हापुड़"],
+    "Saharanpur": ["saharanpur", "सहारनपुर"],
+    "Muzaffarnagar": ["muzaffarnagar", "muzafarnagar", "mujaffarnagar", "मुज़फ़्फ़रनगर"], "Shamli": ["shamli", "शामली"],
+    "Fatehpur": ["fatehpur", "फ़तेहपुर"], "Hamirpur": ["hamirpur", "हमीरपुर"],
+    "Maharajganj": ["maharajganj", "mahrajganj", "महाराजगंज"], "Balrampur": ["balrampur", "बलरामपुर"],
+    "Sambhal": ["sambhal", "संभल", "सम्भल"], "Rampur": ["rampur", "रामपुर"],
+    "Banda": ["banda", "बाँदा"], "Mau": ["mau", "मऊ"], "Basti": ["basti", "बस्ती"],
 }
 
+
+
+def _plain(text: str) -> str:
+    """Nukta and chandrabindu dropped, for matching place names: फ़ैज़ाबाद -> फैजाबाद, बदायूँ -> बदायूं."""
+    return unicodedata.normalize("NFD", text).replace("़", "").replace("ँ", "ं")
+
+
+_DISTRICT_WORDS = {name: [_plain(w) for w in words] for name, words in DISTRICTS.items()}
 _TOKEN = re.compile(r"[\wऀ-ॿ]+", re.UNICODE)
 _UNIT_WORDS = sorted(UNIT_ALIASES, key=len, reverse=True)
 _QTY = re.compile(r"(\d+(?:\.\d+)?)\s*(" + "|".join(map(re.escape, _UNIT_WORDS)) + r")", re.IGNORECASE)
@@ -93,8 +142,9 @@ def parse(text: str) -> Slots:
             s.vehicle = veh
             break
 
-    for name, words in DISTRICTS.items():
-        if _has(low, words):
+    place = _plain(low)
+    for name, words in _DISTRICT_WORDS.items():
+        if _has(place, words):
             s.district = name
             break
 

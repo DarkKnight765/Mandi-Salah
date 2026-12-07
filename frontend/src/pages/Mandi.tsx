@@ -28,6 +28,7 @@ const copy = {
     flags: 'This week', below: (g: number, msp: number) => `Sold ${rupees(g)} a quintal below the ${rupees(msp)} MSP while government buying is open`,
     low: (g: number, mid: number) => `${rupees(g)} a quintal below nearby mandis (median ${rupees(mid)})`,
     check: (r: number, mid: number) => `×${r.toFixed(2)} the nearby median of ${rupees(mid)}: check this price`,
+    checkUp: (r: number, mid: number) => `×${r.toFixed(2)} the UP median of ${rupees(mid)} this week: check this price`,
     noFlags: 'Nothing unusual this week.',
     mspOpen: (m: number, until: string) => `MSP ${rupees(m)}. Government buying is open until ${until}.`,
     mspClosed: (m: number) => `MSP ${rupees(m)}. Government buying is not open now.`,
@@ -51,6 +52,7 @@ const copy = {
     flags: 'इस हफ़्ते', below: (g: number, msp: number) => `सरकारी ख़रीद चालू रहते ${rupees(msp)} के MSP से ${rupees(g)} प्रति क्विंटल नीचे बिका`,
     low: (g: number, mid: number) => `आस-पास की मंडियों से ${rupees(g)} प्रति क्विंटल कम (मध्य ${rupees(mid)})`,
     check: (r: number, mid: number) => `आस-पास के मध्य भाव ${rupees(mid)} का ×${r.toFixed(2)}: यह भाव जाँचें`,
+    checkUp: (r: number, mid: number) => `इस हफ़्ते UP के मध्य भाव ${rupees(mid)} का ×${r.toFixed(2)}: यह भाव जाँचें`,
     noFlags: 'इस हफ़्ते कुछ असामान्य नहीं।',
     mspOpen: (m: number, until: string) => `MSP ${rupees(m)}। सरकारी ख़रीद ${until} तक चालू है।`,
     mspClosed: (m: number) => `MSP ${rupees(m)}। सरकारी ख़रीद अभी चालू नहीं है।`,
@@ -100,7 +102,7 @@ export default function Mandi() {
   const flags = [
     ...d.flags.below_msp.map((b) => ({ k: `b${b.date}${b.variety}`, date: b.date, text: c.below(b.gap, b.msp), red: true })),
     ...d.flags.low.map((u) => ({ k: `l${u.date}${u.variety}`, date: u.date, text: c.low(u.gap, u.nearby_median), red: true })),
-    ...d.flags.unusual.map((u) => ({ k: `u${u.date}${u.variety}`, date: u.date, text: c.check(u.ratio, u.nearby_median), red: false })),
+    ...d.flags.unusual.map((u) => ({ k: `u${u.date}${u.variety}`, date: u.date, text: (u.scope === 'up' ? c.checkUp : c.check)(u.ratio, u.nearby_median), red: false })),
   ].sort((x, y) => y.date.localeCompare(x.date))
   const msp = d.msp
 

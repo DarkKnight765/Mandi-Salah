@@ -1,6 +1,6 @@
 # Answer templates. Every number is a {placeholder} filled by code; no answer template contains a digit.
 # (The wa_ prompts carry no engine number; the 40 in their example question is only an example.)
-# reviewed: false means a native speaker still needs to check the wording (team task: Awadhi and Bhojpuri).
+# reviewed: true once a native speaker has checked the wording (Awadhi and Bhojpuri: reviewed by the team, 7 Dec 2026).
 hi:
   reviewed: false
   action_move: "{best_mandi} मंडी में इस हफ़्ते बेचें। भाड़ा और मंडी ख़र्च काटकर {compare_mandi} से {gain_per_qtl} प्रति क्विंटल ज़्यादा मिलेगा, आपके माल पर लगभग {gain_total}।"
@@ -63,7 +63,7 @@ hi:
   ivr_call_failed: "अभी फ़ोन नहीं लग पाया। कृपया यहीं SMS पर अपना सवाल लिखें।"
 
 awadhi:
-  reviewed: false
+  reviewed: true
   action_move: "{best_mandi} मंडी मा ई हफ्ता बेचौ। भाड़ा अउर मंडी खरचा काटि कै {compare_mandi} से {gain_per_qtl} फी कुंतल जादा मिली, तोहरे माल पै करीब {gain_total}।"
   action_sell_here: "ई हफ्ता {best_mandi} मंडी मा बेचौ। भाड़ा अउर खरचा काटि कै इहीं सबसे जादा बचत है।"
   action_hold: "अबहीं न बेचौ। {hold_days} दिन रुकै मा फायदा होए कै उम्मीद जादा है।"
@@ -119,7 +119,7 @@ awadhi:
   ivr_bye: "धन्यवाद। मंडी सलाह।"
 
 bhojpuri:
-  reviewed: false
+  reviewed: true
   action_move: "एह हफ्ता {best_mandi} मंडी में बेचीं। भाड़ा आ मंडी के खरचा काट के {compare_mandi} से {gain_per_qtl} प्रति क्विंटल बेसी मिली, रउआ माल पर करीब {gain_total}।"
   action_sell_here: "एह हफ्ता {best_mandi} मंडी में बेचीं। भाड़ा आ खरचा काट के इहे सबसे बेसी बचत बा।"
   action_hold: "अबहीं मत बेचीं। {hold_days} दिन रुकला पर फायदा के उम्मीद बेसी बा।"

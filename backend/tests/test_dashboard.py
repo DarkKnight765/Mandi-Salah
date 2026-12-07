@@ -71,3 +71,20 @@ def test_arrival_season_and_mandis_that_usually_surge_now(tmp_path):
     assert a["this_week"] == 48 and a["surge_weeks"] == [48, 49, 50, 51]
     assert a["next4_rel"] == 5.0 and a["hot_mandis"] == [{"market": "Surge APMC", "ratio": 5.0}]
     assert "paddy" not in dashboard.arrivals(con, date(2026, 11, 23))   # no paddy history: no panel, no guess
+
+
+def test_a_gross_slip_is_flagged_even_with_no_neighbours_reporting_that_day(tmp_path):
+    con = db.connect(tmp_path / "s.db")
+    con.executemany("INSERT INTO mandis (name, district, lat, lon) VALUES (?, 'Lucknow', ?, ?)", [
+        ("A APMC", 26.85, 80.95), ("B APMC", 26.90, 81.00), ("C APMC", 26.80, 80.90), ("D APMC", 26.95, 81.10),
+        ("E APMC", 27.00, 81.20)])
+    before = date(2026, 11, 30)
+    for crop in ("Mustard", "Potato"):
+        db.upsert_prices(con, [row(m, crop, v, d=before) for m, v in (("A APMC", 8000), ("B APMC", 8200),
+                                                                     ("C APMC", 7900), ("D APMC", 8100))]
+                         + [row("E APMC", crop, 18000)])          # alone on its day: no neighbours to compare with
+    m = dashboard.build(con, DAY, days=2, crop="mustard")
+    # over twice the week's UP median (8,100) for mustard, a crop with an MSP
+    assert [(u["market"], u["scope"], u["nearby_median"], u["ratio"]) for u in m["unusual"]] == [
+        ("E APMC", "up", 8100, 2.22)]
+    assert dashboard.build(con, DAY, days=2, crop="potato")["unusual"] == []   # potato prices differ by region

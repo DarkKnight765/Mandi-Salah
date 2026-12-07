@@ -11,6 +11,7 @@ from statistics import mean, median
 from . import crops as catalogue
 from .engine import msp
 from .engine.geo import haversine_km
+from .engine.lookup import slip_test
 
 UNUSUAL = 0.4          # same rule as the farmer answer: more than 40% off nearby mandis' median that day = check it
 LOW = 0.2              # 20-40% below nearby mandis, same variety and grade, same day = a low-price hotspot
@@ -63,19 +64,29 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
     for r in mine:
         if r["lat"] is not None:
             by_day.setdefault((r["date"], r["commodity"], r["variety"], r["grade"]), []).append(r)
+    week: dict[tuple, list] = {}             # the class's prices across UP over these days, for the slip test
+    for r in mine:
+        week.setdefault((r["commodity"], r["variety"], r["grade"]), []).append(r["modal_price"])
     low, unusual = [], []
-    for (d, commodity, variety, _), group in by_day.items():
+    for (d, commodity, variety, grade), group in by_day.items():
+        up = week[(commodity, variety, grade)]
+        slip = slip_test(st0.get("has_msp", False), up)
         for g in group:
-            peers = [x["modal_price"] for x in group if x["market"] != g["market"]
-                     and haversine_km(g["lat"], g["lon"], x["lat"], x["lon"]) <= NEAR_KM]
-            if len(peers) < MIN_PEERS:
-                continue
+            # an entry slip is a price to check whatever its neighbours say (they can carry slips too, or few may
+            # have reported that day): it is judged against UP's median for the week
+            if slip(g["modal_price"]):
+                peers, scope = up, "up"
+            else:
+                peers, scope = [x["modal_price"] for x in group if x["market"] != g["market"]
+                                and haversine_km(g["lat"], g["lon"], x["lat"], x["lon"]) <= NEAR_KM], "nearby"
+                if len(peers) < MIN_PEERS:
+                    continue
             mid = median(peers)
             ratio = g["modal_price"] / mid
             item = {"commodity": commodity, "variety": variety, "market": g["market"], "district": g["district"],
                     "date": d, "modal_price": g["modal_price"], "nearby_median": round(mid), "peers": len(peers),
-                    "ratio": round(ratio, 2)}
-            if abs(ratio - 1) > UNUSUAL:
+                    "ratio": round(ratio, 2), "scope": scope}
+            if scope == "up" or abs(ratio - 1) > UNUSUAL:
                 unusual.append(item)
             elif ratio <= 1 - LOW:
                 low.append(item | {"gap": round(mid - g["modal_price"]), "pct_below": round(100 * (1 - ratio), 1)})

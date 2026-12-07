@@ -260,7 +260,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - 251 UP mandis loaded and geocoded; 63 sit at the district centre (`geocode_source` says so).
 - [x] Engine: units, per-trip take-home, MSP rules (official sources), district-name normaliser.
 - [x] Language: rule parser (hi / awadhi / bhojpuri / en), Claude parser with fallback, answer templates in 4
-      languages, Hindi number words for voice, placeholder guard. **Awadhi and Bhojpuri wording needs native review.**
+      languages, Hindi number words for voice, placeholder guard. Awadhi and Bhojpuri wording reviewed by a native
+      speaker (user, 7 Dec); `templates.yaml` marks both `reviewed: true`, so the page no longer shows the review note.
 - [x] Design direction picked: **Panchang Calendar** (Impeccable).
   - Contract: `.impeccable/surfaces/frontend-src-pages-answer-tsx.md`
   - Chosen sketch: `.impeccable/mocks/decision/assigned.html`
@@ -506,8 +507,9 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       Render's 512 MB.
     - The daily snapshot is built by the main checkout's code. Until that checkout runs this code, Render keeps only
       the new crops' last 31 days. A test snapshot with this code was the same size (6.9 MB gzipped, 49 MB unpacked).
+      **(7 Dec) The main checkout is on `main` now** (it sat on `fix/daily-publish`, 31 commits behind; the 6 Dec
+      snapshot had no arhar history and 41 maize rows). Keep it on main: the 18:30 job runs whatever it holds.
     - The IVR keypad still offers the first 5 crops; speech accepts every crop.
-    - The new Awadhi and Bhojpuri sentences need native review.
   - 127 tests.
 - [x] (7 Dec) **MSP and government buying, covered properly** (the challenge asks for "the MSP scheme that applies,
   weighing his volume and transport cost" and names "poor awareness of MSP schemes and procurement windows").
@@ -553,8 +555,30 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
       then a load → `sell_msp`).
   - **Limits:** the centre trip uses an estimated road distance; with only a district named, "nearest" is measured
     from the district's centre point; the allowance and some dates are from news reports
-    of official announcements; the new Awadhi and Bhojpuri sentences need native review; centre names are in Hindi
+    of official announcements; centre names are in Hindi
     only (the state's list), so English answers show them in Devanagari.
+- [x] (7 Dec) **Backup parser knows all 75 districts** (`rules_parser.DISTRICTS`, Roman and Devanagari, common
+  spellings such as Faizabad, Allahabad, Banaras, Noida; nukta and chandrabindu ignored). Before, it knew 14, so with the
+  LLM down "40 quintal aloo varanasi" asked for the place. Names that are also common words (basti, banda, mau,
+  rampur) come last, so a district named with them wins. The IVR hints grew to 141 (Twilio allows 500). A test parses
+  every district of `places.DIVISIONS` in both scripts.
+- [x] (7 Dec) **Gross price slips caught even when neighbours carry slips too** (`lookup.slip_test`). Mustard near
+  Lucknow: Barabanki Rs 18,000 (4 Dec, after two weeks at 6,800-7,330), Banthara 17,987, Lucknow 15,108, while UP's
+  median was about 8,000. Three of five nearby mandis were slips, so the nearby median was itself a slip: the engine
+  told farmers in Lucknow and Sitapur to take mustard to Barabanki at 18,000, and flagged the real 7,500-8,100 prices.
+  - For crops with an MSP, a price over twice or under half the UP-wide median for the same variety and grade is a
+    slip. The answer flags it and leaves it out of the nearby median, which then judges the rest as before.
+    Never for potato and onion: east UP potato is genuinely 2-3x the west's (Jaunpur 1,400 against UP's 605).
+    Measured over a year: 0.1% of wheat and 5% of mustard sat more than 40% off the UP median.
+  - Dashboard: its nearby rule is unchanged; a slip is also listed "to check" against the week's UP median (marked
+    "UP"), even with no neighbours reporting that day (Barabanki 4 Dec: 3 mandis in UP reported mustard). Paddy
+    gains 8 such rows, western UP "common" paddy at about Rs 5,000 (likely basmati filed as common).
+  - A mandi that is itself the nearest stays the baseline (as before): Lucknow mustard → "sell here", flagged
+    "check this price".
+  - Backtest check (same data, same period, old code against new): 1 of 2,759 decisions changes (Unnao paddy,
+    6 Jun 2026: Purwa instead of Banthara; Purwa had been flagged only because Lucknow's Rs 990 slip dragged the nearby
+    median down). Mean +65.0 → +65.4/qtl; median when differed and the 86% won are unchanged. `evidence.json` is
+    left as published on 4 Dec (+64.6 mean, +91 median, 86% won); a re-run on 7 Dec data gives +65.4, +91.7, 86%.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
@@ -566,8 +590,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     live on our account (`ivr.live_call`, Twilio API, once per call), and refusals are logged (header present, user
     agent; no secrets). The trial allows 5 s per step; on Render the answer step takes 2.7 s. The second real call
     (19 s) got the menu (200) but its next step never reached Render: relative action URLs resolve against the
-    trial's proxy, so every action and redirect URL is now absolute (`_url`). Still to check: the WaveNet voice
-    reading Awadhi, and hi-IN speech recognition on more dialect speech. On the trial only verified testers (5 at
+    trial's proxy, so every action and redirect URL is now absolute (`_url`). The WaveNet voice reading Awadhi
+    and hi-IN recognition of dialect speech were checked on a real call (user, 7 Dec). On the trial only verified testers (5 at
     most) get the call-back, so add a judge's phone first; about 70 free minutes remain.
   - Measure speech accuracy per language (user requirement) on the team's recordings: Whisper for voice notes, and a
     real call for Twilio's hi-IN recognition.

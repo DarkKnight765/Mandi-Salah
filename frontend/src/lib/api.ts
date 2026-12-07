@@ -165,7 +165,7 @@ export const health = () => call<{ ok: boolean; latest_price_date: string | null
 
 
 interface Nearby { commodity: string; variety: string; market: string; district: string; date: string; modal_price: number;
-  nearby_median: number; peers: number; ratio: number }
+  nearby_median: number; peers: number; ratio: number; scope?: 'nearby' | 'up' }
 
 export interface Dashboard {
   crop: string
