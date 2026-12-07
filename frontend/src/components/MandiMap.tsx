@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dashboard } from '../lib/api'
-import { GOLD, INK, PAPER, RED, WHITE, square } from '../lib/map'
+import { GOLD, INK, PAPER, RED, WHITE, loadingChip, square, watchLoad, type LoadState } from '../lib/map'
 
 type Point = Dashboard['map'][number]
 const UP_BOUNDS: [[number, number], [number, number]] = [[77.05, 23.85], [84.65, 30.42]]
@@ -10,16 +10,18 @@ export default function MandiMap({ points, name, label, onOpen }: {
   points: Point[]
   name: (market: string) => string
   label: { below: (gap: number) => string; low: (gap: number) => string; check: string; reported: string; region: string
-    price: (price: number, date: string) => string; open: string; tap: string }
+    price: (price: number, date: string) => string; open: string; tap: string; loading: string; failed: string }
   onOpen: (market: string) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<LoadState>('loading')
   // labels change with the language toggle; read them at click time so the map is rebuilt only when data changes
   const text = useRef({ name, label, onOpen })
   text.current = { name, label, onOpen }
 
   useEffect(() => {
     if (!ref.current) return
+    setState('loading')
     const map = new maplibregl.Map({
       container: ref.current,
       style: 'https://tiles.openfreemap.org/styles/positron',   // free, no key; OpenStreetMap data
@@ -29,8 +31,9 @@ export default function MandiMap({ points, name, label, onOpen }: {
       cooperativeGestures: true,   // the page scrolls past the map; two fingers (or Ctrl) to zoom it
     })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    watchLoad(map, setState)
 
-    map.on('load', () => {
+    map.once('style.load', () => {
       if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', PAPER)
       map.addImage('sq-reported', square(20, INK, WHITE, 2), { pixelRatio: 2 })   // solid ink: white vanished on the pale map
       map.addImage('sq-check', square(24, GOLD, INK, 3), { pixelRatio: 2 })
@@ -118,5 +121,13 @@ export default function MandiMap({ points, name, label, onOpen }: {
     return () => map.remove()
   }, [points])
 
-  return <div ref={ref} role="region" aria-label={label.region} className="h-80 w-full border border-rule lg:h-[30rem]" />
+  return (
+    <>
+      <div className="relative">
+        <div ref={ref} role="region" aria-label={label.region} className="h-80 w-full border border-rule lg:h-[30rem]" />
+        {state === 'loading' && <p role="status" className={loadingChip}>{label.loading}</p>}
+      </div>
+      {state === 'failed' && <p role="status" className="pt-1 text-xs text-muted">{label.failed}</p>}
+    </>
+  )
 }

@@ -610,6 +610,11 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     for 4 dialect switches. It now rebuilds only when a point moves.
   - A 0 km trip ("40 quintal aloo lucknow": the farmer's place is the mandi's town) zoomed to street level with the
     mandi's square hidden under the farmer's. The fit is capped at zoom 12 and the mandi is drawn on top.
+  - (7 Dec, from a real phone in the app) **A slow connection left the map a blank grey box** (the base map's tiles
+    took ~20 s at the phone's 90 KB/s; reproduced by throttling to that speed). Our markers and the road now go on at
+    `style.load`, before the tiles; a "Loading the map…" label sits in the corner until they arrive; if a tile or the
+    style fails, a line under the map says so and points to the Google Maps button (answer) or the tables (dashboard).
+    Also fixed: the variety menu ran off the screen at 360 px in English.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

@@ -152,7 +152,8 @@ export default function Answer() {
         <p className="text-sm text-muted">{t.byRoad(num(dest.km), dest.est)}</p>
       </div>
       <Suspense fallback={<div className="h-64 w-full border border-rule bg-paper-dim lg:h-72" />}>
-        <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote} />
+        <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote}
+                  loading={t.mapLoading} failed={t.mapFailed} />
       </Suspense>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
@@ -240,11 +241,11 @@ export default function Answer() {
               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-y border-rule py-2">
                 <p className="text-sm">{t.comparedOn}: <b className="font-semibold">{f.compared[lang]}</b></p>
                 {varieties.length > 0 && (
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex max-w-full items-center gap-2 text-sm">
                     <span className="whitespace-nowrap">{t.yourVariety}</span>
                     <select value={f.variety ?? ''} disabled={reasking} aria-busy={reasking}
                             onChange={(e) => pickVariety(e.target.value)}
-                            className="min-h-10 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait">
+                            className="min-h-10 min-w-0 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait">
                       <option value="">{t.anyVariety}</option>
                       {varieties.map((v) => <option key={v.key} value={v.key}>{v[lang]}{v.in_feed ? '' : t.notInFeed}</option>)}
                     </select>

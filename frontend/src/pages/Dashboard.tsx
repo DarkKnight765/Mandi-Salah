@@ -40,6 +40,7 @@ const copy = {
     legendLow: (msp: boolean) => msp ? 'below MSP while buying is open, or 20–40% below nearby mandis (bigger = further below)'
       : '20–40% below nearby mandis (bigger = further below)',
     legendCheck: 'price to check', legendReported: 'other mandis that reported', mapLoading: 'Loading the map…',
+    mapFailed: 'The map could not load on this connection. The tables below list the same mandis.',
     arrivals: 'Arrival season (from history)', arrivalsLead: 'No free live source publishes arrival volumes, so this shows when surges usually come, from 2019–2025 history.',
     noArrivals: (c: string) => `Arrival history is downloaded for potato and paddy only, not yet for ${c}.`,
     notCollectedNote: 'Days marked "not collected" are days our daily pull did not run, not days the mandis were silent.',
@@ -80,6 +81,7 @@ const copy = {
     legendLow: (msp: boolean) => msp ? 'ख़रीद चालू रहते MSP से नीचे, या आस-पास से 20–40% कम (बड़ा = ज़्यादा कम)'
       : 'आस-पास की मंडियों से 20–40% कम (बड़ा = ज़्यादा कम)',
     legendCheck: 'जाँचने लायक भाव', legendReported: 'भाव भेजने वाली बाकी मंडियाँ', mapLoading: 'नक्शा आ रहा है…',
+    mapFailed: 'इस नेटवर्क पर नक्शा नहीं खुल पाया। नीचे की तालिकाओं में यही मंडियाँ हैं।',
     arrivals: 'आवक का मौसम (पुराने आँकड़ों से)', arrivalsLead: 'आवक की मात्रा कोई मुफ़्त लाइव स्रोत नहीं देता, इसलिए यह 2019–2025 के आँकड़ों से बताता है कि आवक आम तौर पर कब बढ़ती है।',
     noArrivals: (c: string) => `आवक के पुराने आँकड़े अभी सिर्फ़ आलू और धान के हैं, ${c} के नहीं।`,
     notCollectedNote: '"जमा नहीं" वाले दिन हमारा रोज़ का संग्रह नहीं चला था; मंडियाँ चुप नहीं थीं।',
@@ -166,7 +168,8 @@ export default function Dashboard() {
           <Suspense fallback={<div className="h-80 w-full border border-rule bg-paper-dim p-3 text-sm text-muted lg:h-[30rem]">{c.mapLoading}</div>}>
             <MandiMap points={d.map} name={m} onOpen={(x) => navigate(mandiHref(x))}
                       label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported, region: c.mapRegion(name),
-                               price: c.mapPrice, open: c.mapOpen, tap: c.mapTap }} />
+                               price: c.mapPrice, open: c.mapOpen, tap: c.mapTap,
+                               loading: c.mapLoading, failed: c.mapFailed }} />
           </Suspense>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
             <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />{c.legendLow(s.has_msp && s.buying_open)}</li>
