@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.onrender.mandisalah",
+      "sha256_cert_fingerprints": [
+        "D7:E7:46:87:F5:30:84:FF:E2:C8:AB:90:77:9A:58:14:CF:52:C3:3F:89:C8:C1:9F:46:59:65:3F:5E:47:64:B1"
+      ]
+    }
+  }
+]

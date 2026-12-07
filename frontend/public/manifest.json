@@ -1,0 +1,17 @@
+{
+  "name": "Mandi Salah",
+  "short_name": "Mandi Salah",
+  "description": "Sell today, wait, or go to another mandi? Net take-home per mandi for UP farmers, from real Agmarknet prices.",
+  "lang": "hi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBFAF6",
+  "theme_color": "#C1121F",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

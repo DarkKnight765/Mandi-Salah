@@ -240,6 +240,16 @@ python -m uvicorn app.main:app --port 8000
 python -m pytest -q
 cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to :8000)
 ```
+- **Android app** (`android/`, a Trusted Web Activity of the live site; built 7 Dec):
+  ```
+  set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
+  set ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk
+  cd android && gradlew assembleRelease     # -> app\build\outputs\apk\release\app-release.apk (signed)
+  ```
+  The release key is **outside the repo**: `C:\Users\harsh\.mandi-salah-android\` (`release.keystore`, passwords in
+  `signing.properties`). Back that folder up: an update to the installed app must be signed with the same key, and
+  the key's SHA-256 is in `frontend/public/.well-known/assetlinks.json`. Raise `versionCode` in
+  `android/app/build.gradle` for each new APK.
 - `frontend/node_modules` is a real folder in the main checkout (checked 6 Dec; no longer a junction). The work
   worktree `C:\Users\harsh\.mandi-salah-work` links its own `frontend/node_modules` to it with a junction.
 - Deploy:
@@ -579,6 +589,17 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     6 Jun 2026: Purwa instead of Banthara; Purwa had been flagged only because Lucknow's Rs 990 slip dragged the nearby
     median down). Mean +65.0 → +65.4/qtl; median when differed and the 86% won are unchanged. `evidence.json` is
     left as published on 4 Dec (+64.6 mean, +91 median, 86% won); a re-run on 7 Dec data gives +65.4, +91.7, 86%.
+- [x] (7 Dec) **Android app** (user asked; `android/`, APK at `C:\Users\harsh\.mandi-salah-android\MandiSalah-1.0.apk`,
+  432 KB, Android 5.0+). A Trusted Web Activity (Google's `androidbrowserhelper` 2.5.0): the app opens
+  https://mandi-salah.onrender.com in Chrome, so voice, maps and every page work as on the web and each deploy updates
+  the app too. Answer links sent by WhatsApp, Telegram or SMS open in the app when it is installed.
+  - The site gained `manifest.json`, icons (drawn from `favicon.svg`) and `/.well-known/assetlinks.json` (package
+    `com.onrender.mandisalah`, the release key's SHA-256). Chrome hides the address bar only once the live site serves
+    that file. The site can also be installed from Chrome's menu now.
+  - Checked: signature matches assetlinks; installed and opened on an Android 15 emulator (live site, voice button,
+    brand-red bar; the address bar showed because the file wasn't live yet). The API, pages and tests are unchanged.
+  - Not on the Play Store (needs a $25 developer account and review). Share the APK file; phones ask to allow
+    "install unknown apps" once.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

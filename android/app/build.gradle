@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+// The release key stays outside the repo, in ~/.mandi-salah-android (keystore + signing.properties). Without it the
+// release APK is built unsigned. The key's SHA-256 is in frontend/public/.well-known/assetlinks.json: that file is
+// what lets the app open the site full screen, so a new key needs a new fingerprint there.
+def signingFile = new File(System.getProperty("user.home"), ".mandi-salah-android/signing.properties")
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace "com.onrender.mandisalah"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.onrender.mandisalah"
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile file(signing["storeFile"])
+                storePassword signing["storePassword"]
+                keyAlias signing["keyAlias"]
+                keyPassword signing["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Google's Trusted Web Activity launcher: the app opens the live site in Chrome, full screen
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

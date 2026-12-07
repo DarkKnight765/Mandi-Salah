@@ -26,3 +26,13 @@ Thumbs.db
 
 # the daily collector's local log (it changes every evening; not part of the code)
 backend/data/collector.log
+
+# Android app: build outputs, local SDK path, and never a signing key or a built APK
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks
+*.apk
+*.aab
