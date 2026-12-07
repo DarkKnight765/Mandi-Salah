@@ -47,6 +47,9 @@
 .maplibregl-popup-tip { display: none; }
 .maplibregl-popup { pointer-events: none; }   /* the hover card never steals the hover from its marker */
 .map-hint { margin-top: 4px; font-size: 0.75rem; color: var(--color-muted); }
+/* on a touch screen the card's way in to the mandi's page: a full-width tap target */
+.map-open { display: block; width: 100%; min-height: 40px; margin-top: 6px; padding: 0 8px; border: 1.5px solid var(--color-ink);
+  background: var(--color-ink); color: var(--color-paper); font: 600 0.875rem/1 var(--font-sans); text-align: left; cursor: pointer; }
 .maplibregl-ctrl-group { border-radius: 0 !important; box-shadow: none !important; border: 1.5px solid var(--color-ink); }
 .maplibregl-ctrl-group button { width: 36px; height: 36px; }
 .maplibregl-ctrl-attrib { font-family: var(--font-sans); }

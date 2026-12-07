@@ -600,6 +600,16 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     brand-red bar; the address bar showed because the file wasn't live yet). The API, pages and tests are unchanged.
   - Not on the Play Store (needs a $25 developer account and review). Share the APK file; phones ask to allow
     "install unknown apps" once.
+- [x] (7 Dec) **Map fixes for phones and the Android app** (found on a touch screen at 393 px):
+  - Dashboard map: a tap opened a mandi page at once, so on a phone the card never showed and a tap in a dense cluster
+    opened whichever mandi was under the finger. Now (on `(hover: none)` screens) the first tap shows the card with an
+    "Open prices and a selling plan" button; the button or a second tap opens the page; a tap on empty map closes it.
+    A tap picks the nearest marker within 16 px. One click handler for the whole map, so overlapping markers open one
+    page. Mouse behaviour is unchanged (hover card, click opens).
+  - Route map: it was rebuilt (style and OSRM fetched again) on every re-render of the answer page, e.g. 10 rebuilds
+    for 4 dialect switches. It now rebuilds only when a point moves.
+  - A 0 km trip ("40 quintal aloo lucknow": the farmer's place is the mandi's town) zoomed to street level with the
+    mandi's square hidden under the farmer's. The fit is capped at zoom 12 and the mandi is drawn on top.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

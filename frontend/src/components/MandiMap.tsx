@@ -10,7 +10,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
   points: Point[]
   name: (market: string) => string
   label: { below: (gap: number) => string; low: (gap: number) => string; check: string; reported: string; region: string
-    price: (price: number, date: string) => string; open: string }
+    price: (price: number, date: string) => string; open: string; tap: string }
   onOpen: (market: string) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -57,37 +57,63 @@ export default function MandiMap({ points, name, label, onOpen }: {
         layout: { 'icon-image': 'sq-below', 'icon-allow-overlap': true,
           'icon-size': ['interpolate', ['linear'], ['get', 'gap'], 0, 0.75, 300, 1, 700, 1.3] } })
 
-      // hover: a card with the mandi's name, latest price and status; click (or tap): open the mandi's page
+      // the card: the mandi's name, latest price and why it is marked. A mouse shows it on hover and a click opens the
+      // mandi's page. A finger has no hover, so the first tap shows the card with an Open button, and the page opens
+      // from that button or a second tap on the same mandi: no more opening a random mandi from a dense cluster.
+      const touch = window.matchMedia('(hover: none)').matches
       const card = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '260px', offset: 10 })
-      for (const layer of ['reported', 'check', 'below']) {
-        map.on('mouseenter', layer, (e: maplibregl.MapLayerMouseEvent) => {
-          const f = e.features?.[0]
-          if (!f || f.geometry.type !== 'Point') return
-          map.getCanvas().style.cursor = 'pointer'
-          const p = f.properties as { market: string; district: string; gap: number; kind: string; price: number; date: string }
-          const { name, label } = text.current
-          const box = document.createElement('div')       // built from text nodes: no HTML injection from data
-          const title = document.createElement('b')
-          title.textContent = name(p.market)
-          const sub = document.createElement('span')
-          sub.textContent = ` ${p.district}`
-          const price = document.createElement('div')
-          price.textContent = label.price(p.price, p.date)
-          const line = document.createElement('div')
-          line.textContent = p.kind === 'below' ? label.below(p.gap) : p.kind === 'low' ? label.low(p.gap)
-            : p.kind === 'check' ? label.check : label.reported
-          const hint = document.createElement('div')
-          hint.className = 'map-hint'
-          hint.textContent = label.open
-          box.append(title, sub, price, line, hint)
-          card.setLngLat(f.geometry.coordinates as [number, number]).setDOMContent(box).addTo(map)
-        })
-        map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; card.remove() })
-        map.on('click', layer, (e: maplibregl.MapLayerMouseEvent) => {
-          const market = e.features?.[0]?.properties?.market
-          if (typeof market === 'string') text.current.onOpen(market)
-        })
+      let shown = ''
+      const show = (f: maplibregl.MapGeoJSONFeature) => {
+        if (f.geometry.type !== 'Point') return
+        const p = f.properties as { market: string; district: string; gap: number; kind: string; price: number; date: string }
+        const { name, label } = text.current
+        const box = document.createElement('div')       // built from text nodes: no HTML injection from data
+        const title = document.createElement('b')
+        title.textContent = name(p.market)
+        const sub = document.createElement('span')
+        sub.textContent = ` ${p.district}`
+        const price = document.createElement('div')
+        price.textContent = label.price(p.price, p.date)
+        const line = document.createElement('div')
+        line.textContent = p.kind === 'below' ? label.below(p.gap) : p.kind === 'low' ? label.low(p.gap)
+          : p.kind === 'check' ? label.check : label.reported
+        const hint = document.createElement(touch ? 'button' : 'div')
+        hint.className = touch ? 'map-open' : 'map-hint'
+        hint.textContent = touch ? label.tap : label.open
+        if (touch) hint.addEventListener('click', () => text.current.onOpen(p.market))
+        box.append(title, sub, price, line, hint)
+        card.setLngLat(f.geometry.coordinates as [number, number]).setDOMContent(box).addTo(map)
+        shown = p.market
       }
+      const hide = () => { card.remove(); shown = '' }
+      const layers = ['below', 'check', 'reported']
+      // the mandi under the pointer; for a finger, the nearest within 16 px (a marker is only 10-12 px wide)
+      const at = (pt: maplibregl.Point) => {
+        const r = touch ? 16 : 0
+        const away = (f: maplibregl.MapGeoJSONFeature) =>
+          f.geometry.type === 'Point' ? map.project(f.geometry.coordinates as [number, number]).dist(pt) : Infinity
+        return map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers })
+          .reduce<maplibregl.MapGeoJSONFeature | undefined>((best, f) => (!best || away(f) < away(best) ? f : best), undefined)
+      }
+      if (!touch) {
+        for (const layer of layers) {
+          map.on('mouseenter', layer, (e: maplibregl.MapLayerMouseEvent) => {
+            const f = e.features?.[0]
+            if (!f) return
+            map.getCanvas().style.cursor = 'pointer'
+            show(f)
+          })
+          map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; hide() })
+        }
+      }
+      // one handler for the whole map, so overlapping markers open one page, not one per layer
+      map.on('click', (e: maplibregl.MapMouseEvent) => {
+        const f = at(e.point)
+        if (!f) return hide()
+        const market = f.properties.market as string
+        if (touch && market !== shown) return show(f)
+        text.current.onOpen(market)
+      })
     })
     return () => map.remove()
   }, [points])
