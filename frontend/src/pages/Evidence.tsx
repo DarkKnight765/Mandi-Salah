@@ -5,13 +5,14 @@ import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
 // gains print in panchang red (the story), losses in muted ink (context): design tokens, square bars (Square Cell Rule)
 const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0')
+const signedRs = (n: number) => (n > 0 ? `+₹${num(n)}` : n < 0 ? `−₹${num(-n)}` : '₹0')
 
 const copy = {
   en: {
     h1: 'Does the advice pay?',
     lead: 'We replay the engine on past dates using only the prices known the day before, then compare what the farmer actually takes home with selling at the nearest mandi that same day.',
-    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) the farmer took home <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> more in the typical case (median; average {signed(s.mean_gain_when_differed ?? 0)}) and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
-    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) it averaged <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
+    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) the farmer took home <b>{signedRs(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} a quintal</b> more in the typical case (median; average {signedRs(s.mean_gain_when_differed ?? 0)}) and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
+    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) it averaged <b>{signedRs(s.mean_gain_when_differed ?? 0)} a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
     chart: 'Gain per quintal versus the nearest mandi, each time the advice differed',
     gained: 'took home more', lost: 'took home less', decisions: 'decisions', table: 'Show the counts as a table',
     range: 'Gain, ₹ a quintal', count: 'Decisions',
@@ -25,7 +26,7 @@ const copy = {
     stressLead: (base: number, km: number) => `Transport is our biggest assumption (tractor-trolley: ₹${num(base)} a trip + ₹${num(km)} a km). The same decisions, valued as if every trip cost more, including the trip to the nearest mandi:`,
     cost: 'Transport cost', assumedCost: 'As assumed', times: (k: number) => `${k}×`,
     typical: 'Typical gain', overall: 'Average, all decisions',
-    stressSays: (k: number, won: number, med: number) => `Even at ${k}× the cost, the advice came out ahead ${won}% of the time it differed, by ${signed(med)} ₹ a quintal in the typical case.`,
+    stressSays: (k: number, won: number, med: number) => `Even at ${k}× the cost, the advice came out ahead ${won}% of the time it differed, by ${signedRs(med)} a quintal in the typical case.`,
     ml: {
       title: 'Does machine learning beat our method?',
       scope: 'This compares the price outlook only; most of the advice’s gain comes from choosing the mandi, which no forecast changes.',
@@ -64,8 +65,8 @@ const copy = {
   hi: {
     h1: 'क्या सलाह से फ़ायदा होता है?',
     lead: 'हम पुरानी तारीख़ों पर सलाह फिर से चलाते हैं, सिर्फ़ एक दिन पहले तक के भाव से, और फिर किसान के असल हाथ में आए पैसे की तुलना उसी दिन सबसे पास की मंडी में बेचने से करते हैं।',
-    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), आम तौर पर <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> ज़्यादा मिला (मध्य; औसत {signed(s.mean_gain_when_differed ?? 0)}) और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
-    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), औसत <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
+    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), आम तौर पर <b>{signedRs(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} प्रति क्विंटल</b> ज़्यादा मिला (मध्य; औसत {signedRs(s.mean_gain_when_differed ?? 0)}) और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
+    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), औसत <b>{signedRs(s.mean_gain_when_differed ?? 0)} प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
     chart: 'सलाह अलग होने पर, सबसे पास की मंडी के मुक़ाबले प्रति क्विंटल फ़र्क',
     gained: 'ज़्यादा मिला', lost: 'कम मिला', decisions: 'फ़ैसले', table: 'गिनती तालिका में देखें',
     range: 'फ़र्क, ₹ प्रति क्विंटल', count: 'फ़ैसले',
@@ -79,7 +80,7 @@ const copy = {
     stressLead: (base: number, km: number) => `ढुलाई का ख़र्च हमारा सबसे बड़ा अनुमान है (ट्रैक्टर-ट्रॉली: ₹${num(base)} प्रति फेरा + ₹${num(km)} प्रति किमी)। वही फ़ैसले, अगर हर फेरा महँगा होता, पास की मंडी का फेरा भी:`,
     cost: 'ढुलाई ख़र्च', assumedCost: 'अनुमान जितना', times: (k: number) => `${k} गुना`,
     typical: 'आम फ़ायदा', overall: 'औसत, सभी फ़ैसले',
-    stressSays: (k: number, won: number, med: number) => `${k} गुना ख़र्च पर भी, अलग सलाह ${won}% बार फ़ायदेमंद रही, आम तौर पर ${signed(med)} ₹ प्रति क्विंटल।`,
+    stressSays: (k: number, won: number, med: number) => `${k} गुना ख़र्च पर भी, अलग सलाह ${won}% बार फ़ायदेमंद रही, आम तौर पर ${signedRs(med)} प्रति क्विंटल।`,
     ml: {
       title: 'क्या मशीन लर्निंग हमारे तरीके से बेहतर है?',
       scope: 'यह तुलना केवल भाव के अनुमान की है। सलाह का अधिकतर लाभ सही मंडी चुनने से आता है। भाव का अनुमान उस चुनाव को नहीं बदलता।',

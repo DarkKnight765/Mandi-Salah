@@ -11,7 +11,7 @@ const copy = {
   en: {
     h1: 'My Mandi', lead: 'Your crop, load and place, worked out again with today’s prices every time you open this page.',
     setup: 'Tell us once', crop: 'Crop', qty: 'How much (quintals)', place: 'Village or district', save: 'Save and see today’s advice',
-    saving: 'Working it out…', onPhone: 'Saved on this phone only. Nothing else is stored.', edit: 'Change', today: 'Today',
+    saving: 'Working it out…', onPhone: 'Saved on this phone only, unless you sign in below.', edit: 'Change', today: 'Today',
     full: 'Full answer, map and calendar →', takeHome: (r: string, t: string, m: string) => `${r} a quintal in hand at ${m} (${t} for the load).`,
     centreHome: (r: string, g: string, m: string) => `${r} a quintal in hand at the purchase centre: ${g} more than at ${m}.`,
     trend: (m: string) => `Last 14 days at ${m}`, low: 'low', high: 'high', latest: 'latest',
@@ -32,7 +32,7 @@ const copy = {
   hi: {
     h1: 'मेरी मंडी', lead: 'आपकी फ़सल, मात्रा और जगह: हर बार यह पन्ना खोलने पर आज के भाव से दोबारा हिसाब।',
     setup: 'एक बार बताएँ', crop: 'फ़सल', qty: 'कितना (क्विंटल)', place: 'गाँव या ज़िला', save: 'सहेजें और आज की सलाह देखें',
-    saving: 'हिसाब हो रहा है…', onPhone: 'सिर्फ़ इसी फ़ोन पर सहेजा गया। और कुछ नहीं रखा जाता।', edit: 'बदलें', today: 'आज',
+    saving: 'हिसाब हो रहा है…', onPhone: 'सिर्फ़ इसी फ़ोन पर सहेजा गया, जब तक आप नीचे साइन इन न करें।', edit: 'बदलें', today: 'आज',
     full: 'पूरा जवाब, नक्शा और कैलेंडर →', takeHome: (r: string, t: string, m: string) => `${m} में हाथ में ${r} प्रति क्विंटल (पूरे माल के ${t})।`,
     centreHome: (r: string, g: string, m: string) => `क्रय केंद्र पर हाथ में ${r} प्रति क्विंटल: ${m} से ${g} ज़्यादा।`,
     trend: (m: string) => `${m} में पिछले 14 दिन`, low: 'सबसे कम', high: 'सबसे ज़्यादा', latest: 'ताज़ा',
