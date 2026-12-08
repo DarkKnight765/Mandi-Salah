@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import HowItWorks from '../components/HowItWorks'
-import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally } from '../lib/api'
+import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally, type MlCompare } from '../lib/api'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
 // gains print in panchang red (the story), losses in muted ink (context): design tokens, square bars (Square Cell Rule)
@@ -26,6 +26,29 @@ const copy = {
     cost: 'Transport cost', assumedCost: 'As assumed', times: (k: number) => `${k}×`,
     typical: 'Typical gain', overall: 'Average, all decisions',
     stressSays: (k: number, won: number, med: number) => `Even at ${k}× the cost, the advice came out ahead ${won}% of the time it differed, by ${signed(med)} ₹ a quintal in the typical case.`,
+    ml: {
+      title: 'Does machine learning beat our method?',
+      scope: 'This compares the price outlook only; most of the advice’s gain comes from choosing the mandi, which no forecast changes.',
+      names: { ours: 'Our method', naive: 'All seasons', ml: 'Machine learning' },
+      best: (h: number, names: string) => `Lowest ${h}-day quantile loss — ${names}.`,
+      mlWins: 'Machine learning had lower loss than our method across the interval.',
+      oursWins: 'Our method had lower loss than machine learning across the interval.',
+      inconclusive: 'The interval includes zero, so either method could have lower loss.',
+      noInterval: 'No interval computed.',
+      interval: (level: string, low: string, high: string) =>
+        `${level} interval for the difference in loss (ML minus our method), resampling whole weeks: ${low} to ${high}.`,
+      horizon: (h: number) => `${h}-day price outlook`,
+      headers: ['Method', 'Cases', 'Band coverage', 'Quantile loss', 'Median P50 error'],
+      target: (value: string) => `target ${value}`,
+      lossUnits: 'Quantile loss is in log units × 100. Lower is better.',
+      waiting: (h: number) => `Waiting ${h} days`,
+      waitingLead: (share: string) => `Wait when the forecast gives at least a ${share} chance of coming out ahead after costs. Gains are in ₹ per quintal, using assumed costs. Selling now at the same mandi counts as zero.`,
+      waitHeaders: ['Method', 'Cases', 'Waits', 'Mean, all cases', 'Mean if waited', 'Waits that paid'],
+      method: 'How the outlooks were compared',
+      paired: (months: number) => `All methods used the same weekly cases. The model was refitted every ${months} months on outcomes known by then. Nearby weeks can share parts of their forecast periods.`,
+      limits: 'We use daily crop medians and treat each price as known on its trading date. The waiting comparison applies one rule to every method. Live advice also requires a minimum median gain.',
+      source: (value: string) => value,
+    },
     understood: 'Is the farmer understood?',
     understoodLead: (n: number) => `${n} questions per language, written for this check in Roman and Devanagari script, from districts across UP. “Fully right” means the crop, the quantity, the place and the language were all read correctly. The numbers in the answer never come from the AI.`,
     language: 'Language', withAi: 'With the AI (live)', rulesOnly: 'Rules only (backup)',
@@ -57,6 +80,29 @@ const copy = {
     cost: 'ढुलाई ख़र्च', assumedCost: 'अनुमान जितना', times: (k: number) => `${k} गुना`,
     typical: 'आम फ़ायदा', overall: 'औसत, सभी फ़ैसले',
     stressSays: (k: number, won: number, med: number) => `${k} गुना ख़र्च पर भी, अलग सलाह ${won}% बार फ़ायदेमंद रही, आम तौर पर ${signed(med)} ₹ प्रति क्विंटल।`,
+    ml: {
+      title: 'क्या मशीन लर्निंग हमारे तरीके से बेहतर है?',
+      scope: 'यह तुलना केवल भाव के अनुमान की है। सलाह का अधिकतर लाभ सही मंडी चुनने से आता है। भाव का अनुमान उस चुनाव को नहीं बदलता।',
+      names: { ours: 'हमारा तरीका', naive: 'सभी मौसम', ml: 'मशीन लर्निंग' },
+      best: (h: number, names: string) => `${h} दिन के अनुमान में सबसे कम क्वांटाइल त्रुटि — ${names}।`,
+      mlWins: 'पूरी सीमा में मशीन लर्निंग की त्रुटि हमारे तरीके से कम रही।',
+      oursWins: 'पूरी सीमा में हमारे तरीके की त्रुटि मशीन लर्निंग से कम रही।',
+      inconclusive: 'सीमा में शून्य है, इसलिए दोनों में से किसी की भी त्रुटि कम हो सकती है।',
+      noInterval: 'फ़र्क की सीमा नहीं निकाली गई।',
+      interval: (level: string, low: string, high: string) =>
+        `पूरे हफ़्तों को फिर से चुनकर निकाली गई त्रुटि के फ़र्क की ${level} सीमा (मशीन लर्निंग में से हमारा तरीका घटाने पर) ${low} से ${high} है।`,
+      horizon: (h: number) => `${h} दिन का भाव अनुमान`,
+      headers: ['तरीका', 'मामले', 'सीमा में भाव', 'क्वांटाइल त्रुटि', 'मध्य P50 त्रुटि'],
+      target: (value: string) => `लक्ष्य ${value}`,
+      lossUnits: 'क्वांटाइल त्रुटि लॉग इकाई × 100 में है। कम त्रुटि बेहतर है।',
+      waiting: (h: number) => `${h} दिन रुकने का असर`,
+      waitingLead: (share: string) => `रुकने का नियम तब लागू होता है जब ख़र्च के बाद लाभ की अनुमानित संभावना कम से कम ${share} हो। औसत लाभ ₹ प्रति क्विंटल में है और ख़र्च अनुमानित हैं। उसी मंडी में तुरंत बेचने पर लाभ का फ़र्क शून्य माना गया है।`,
+      waitHeaders: ['तरीका', 'मामले', 'रुके', 'औसत, सभी', 'औसत, रुके', 'रुकने से लाभ'],
+      method: 'अनुमानों की तुलना कैसे की',
+      paired: (months: number) => `हर तरीके को एक ही साप्ताहिक मामलों पर परखा। मॉडल को हर ${months} महीने में तब तक के नतीजों पर फिर से प्रशिक्षित किया। पास के हफ़्तों की अनुमान अवधि कुछ दिनों में एक-दूसरे से मिलती है।`,
+      limits: 'हर दिन फ़सल का मध्य भाव लिया और माना कि वह उसी दिन उपलब्ध था। रुकने की तुलना में हर तरीके पर एक ही नियम लगाया। ऐप की सलाह में मध्य लाभ भी एक तय रकम से कम नहीं होना चाहिए।',
+      source: () => 'स्रोत — सीईडीए कृषि बाज़ार डेटा, अशोका विश्वविद्यालय, और data.gov.in (एगमार्कनेट)।',
+    },
     understood: 'क्या किसान की बात समझ आती है?',
     understoodLead: (n: number) => `हर भाषा में ${n} सवाल, इसी जाँच के लिए रोमन और देवनागरी में लिखे, उत्तर प्रदेश के अलग-अलग ज़िलों से। "पूरा सही" का मतलब फ़सल, मात्रा, जगह और भाषा, चारों सही पढ़े गए। जवाब के अंक कभी AI से नहीं आते।`,
     language: 'भाषा', withAi: 'AI के साथ (लाइव)', rulesOnly: 'सिर्फ़ नियम (बैकअप)',
@@ -162,6 +208,93 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(100 * x)}%`)
 const outOf = (t: LangTally | undefined) => (t ? `${t.all} / ${t.n}` : '—')
 
+function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
+  const c = copy[lang].ml
+  const { verdict } = report
+  const interval = report.intervals.find((row) => row.horizon === verdict.horizon && row.crop === 'all')?.interval
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
+  const loss = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
+  const money = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+  const percentage = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+  const metric = (value: number | null, formatter: Intl.NumberFormat) => (value == null ? '—' : formatter.format(value))
+  const intervalBound = (value: number) => (value !== 0 && Math.abs(value) < 0.001 ? value.toExponential(1) : loss.format(value))
+  const winningNames = verdict.lowest_pinball.map((method) => c.names[method]).join(' / ')
+  const th = 'px-1 pb-1.5 align-bottom text-xs font-bold text-muted'
+  const cell = 'px-1 py-2 text-right whitespace-nowrap'
+  const rowHead = 'py-2 pr-1 text-left font-semibold'
+
+  return (
+    <section className="min-w-0 border-t-2 border-ink pt-2 lg:col-span-2">
+      <h2 className="pb-2 text-[0.95rem] font-bold">{c.title}</h2>
+      {winningNames && <p className="max-w-[66ch] font-semibold">{c.best(verdict.horizon, winningNames)}</p>}
+      <p className="mt-1 max-w-[66ch] text-sm">{c.scope}</p>
+      <p className="mt-1 text-sm text-muted">
+        {report.crops.map((crop) => cropName(crop, lang)).join(', ')} · {day(report.period[0], lang, true)} – {day(report.period[1], lang, true)}
+      </p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:gap-8">
+        {report.horizons.map((horizon) => (
+          <table key={horizon} className="w-full border-collapse text-sm tabular-nums sm:text-[0.95rem]">
+            <caption className="pb-1 text-left font-bold">{c.horizon(horizon)}</caption>
+            <thead><tr className="border-b-2 border-ink">
+              {c.headers.map((header, i) => (
+                <th key={header} scope="col" className={`${th} ${i ? 'text-right' : 'pl-0 text-left'}`}>
+                  {header}
+                  {i === 2 && <span className="block font-normal">{c.target(pct(report.coverage_target))}</span>}
+                </th>
+              ))}
+            </tr></thead>
+            <tbody>{report.scores.filter((row) => row.horizon === horizon && row.crop === 'all').map((row) => (
+              <tr key={row.method} className="border-b border-rule">
+                <th scope="row" className={rowHead}>{c.names[row.method]}</th>
+                <td className={cell}>{num(row.n)}</td>
+                <td className={cell}>{metric(row.coverage, percentage)}</td>
+                <td className={cell}>{metric(row.pinball, loss)}</td>
+                <td className={cell}>{metric(row.p50_error_pct == null ? null : row.p50_error_pct / 100, percentage)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        ))}
+      </div>
+      <p className="mt-2 max-w-[66ch] text-sm text-muted">{c.lossUnits}</p>
+      <p className="mt-1 max-w-[66ch] text-sm">
+        {interval
+          ? <>{verdict.ml_beats_ours ? c.mlWins : verdict.ours_beats_ml ? c.oursWins : c.inconclusive} {c.interval(pct(report.interval_level), intervalBound(interval[0]), intervalBound(interval[1]))}</>
+          : c.noInterval}
+      </p>
+      <div className="mt-5">
+        <h3 id="ml-waiting" className="font-bold">{c.waiting(report.hold_horizon_days)}</h3>
+        <p className="mt-1 max-w-[66ch] text-sm text-muted">{c.waitingLead(pct(report.min_hold_win_share))}</p>
+        <table aria-labelledby="ml-waiting" className="mt-2 w-full border-collapse text-sm tabular-nums sm:text-[0.95rem]">
+          <thead><tr className="border-b-2 border-ink">
+            {c.waitHeaders.map((header, i) => (
+              <th key={header} scope="col" className={`${th} ${i ? 'text-right' : 'pl-0 text-left'}`}>{header}</th>
+            ))}
+          </tr></thead>
+          <tbody>{report.waiting.filter((row) => row.crop === 'all').map((row) => (
+            <tr key={row.method} className="border-b border-rule">
+              <th scope="row" className={rowHead}>{c.names[row.method]}</th>
+              <td className={cell}>{num(row.n)}</td>
+              <td className={cell}>{num(row.waits)}</td>
+              <td className={cell}>{metric(row.mean_gain_rs_per_qtl, money)}</td>
+              <td className={cell}>{metric(row.mean_gain_when_waited, money)}</td>
+              <td className={cell}>{metric(row.share_waits_won, percentage)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-sm text-muted">{c.source(report.data)}</p>
+      <details className="mt-1 max-w-[66ch] text-sm">
+        <summary className="cursor-pointer font-semibold">{c.method}</summary>
+        <ul className="my-1 list-disc space-y-1 pl-5 text-muted">
+          {Object.entries(report.methods).map(([method, description]) => <li key={method}>{description[lang]}</li>)}
+          <li>{c.paired(report.retrain.months)}</li>
+          <li>{c.limits}</li>
+        </ul>
+      </details>
+    </section>
+  )
+}
+
 function StatRow({ label, s }: { label: string; s: BacktestStats }) {
   return (
     <tr className="border-b border-rule">
@@ -252,7 +385,7 @@ export default function Evidence() {
           const ts = d.transport_stress, worst = ts.results[ts.results.length - 1]
           const rows: [string, BacktestStats][] = [[c.assumedCost, s], ...ts.results.map((r) => [c.times(r.transport_cost_x), r] as [string, BacktestStats])]
           return (
-            <section className="border-t-2 border-ink pt-2">
+            <section className={`border-t-2 border-ink pt-2 ${d.ml_compare ? 'lg:col-span-2' : ''}`}>
               <h2 className="pb-2 text-[0.95rem] font-bold">{c.stress}</h2>
               <p className="pb-2 text-sm text-muted">{c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)}</p>
               <table className="w-full border-collapse text-[0.95rem]">
@@ -275,6 +408,7 @@ export default function Evidence() {
             </section>
           )
         })()}
+        {d.ml_compare && <MlOutlook report={d.ml_compare} lang={lang} />}
         {d.language_eval && (() => {
           const le = d.language_eval, langs = ['hi', 'awadhi', 'bhojpuri'].filter((l) => le.by_language[l])
           const first = le.first_run?.by_language
