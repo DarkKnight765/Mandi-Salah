@@ -103,10 +103,12 @@ def ask(body: AskIn):
             raise HTTPException(422, str(e))
     web_question = bool(body.text) and body.channel in ("web", "web_voice")
     if web_question:
-        slots.village = None
         district = _DISTRICT_NAMES.get(places.district_key(slots.district or ""))
         picked = (body.slots or {}).get("district")
-        slots.district = district if district and (picked or rules_parser.names(body.text, district)) else None
+        named = bool(district and rules_parser.names(body.text, district))
+        slots.district = district if district and (picked or named) else None
+        if not named:  # a town without its district: the farmer picks the district, and it is located from that
+            slots.village = None
     origin = ({"lat": body.lat, "lon": body.lon, "label": "your location", "how": "device"}
               if body.lat is not None and body.lon is not None else None)
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
@@ -116,7 +118,7 @@ def ask(body: AskIn):
     con = db.connect()
     if web_question and not origin and slots.quantity is not None:
         with make_client(20) as client:
-            origin = geo.locate(con, client, district=slots.district)
+            origin = geo.locate(con, client, slots.village, slots.district)
         if origin is None:
             return need_more(slots, ["location"])
     advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang)

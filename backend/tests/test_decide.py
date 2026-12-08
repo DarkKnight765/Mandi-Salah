@@ -206,6 +206,14 @@ def test_ask_prompts_for_a_district_when_only_a_town_was_named(con, roads, monke
     assert result["status"] == "ok" and result["facts"]["origin"]["label"] == "Lucknow"
     assert result["slots"]["village"] is None and result["facts"]["qty_qtl"] == 40
 
+    # A town named with its district keeps the town: it is looked up first, the district is the fallback.
+    monkeypatch.setattr(main.parse, "parse_query", lambda _: Slots(
+        crop="potato", quantity=40, unit="qtl", village="malihabad", district="Lucknow"))
+    looked_up.clear()
+    both = api.post("/api/ask", json={"text": "40 क्विंटल आलू, malihabad, lucknow", "channel": channel}).json()
+    assert both["status"] == "ok" and both["slots"]["village"] == "malihabad"
+    assert looked_up[0] == "malihabad, Lucknow, Uttar Pradesh"
+
 
 def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypatch, tmp_path):
     """Render keeps no disk: a redeploy or a wake-up loses the saved answers, so the link's ?q= rebuilds one."""
