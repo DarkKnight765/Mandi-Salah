@@ -32,6 +32,9 @@ const copy = {
       scope: 'This compares the price outlook only; most of the advice’s gain comes from choosing the mandi, which no forecast changes.',
       names: { ours: 'Our method', naive: 'All seasons', ml: 'Machine learning' },
       best: (h: number, names: string) => `Lowest ${h}-day quantile loss — ${names}.`,
+      coverage: (h: number, ml: string, target: string, ours: string, narrow: boolean) =>
+        `At ${h} days, ${narrow ? 'the machine-learning bands were too narrow. The price fell inside them' : 'the price fell inside the machine-learning bands'} ${ml} of the time, against a target of ${target}. Our method covered ${ours}.`,
+      keepSeasonal: 'The app keeps the seasonal method until the machine-learning bands are calibrated.',
       mlWins: 'Machine learning had lower loss than our method across the interval.',
       oursWins: 'Our method had lower loss than machine learning across the interval.',
       inconclusive: 'The interval includes zero, so either method could have lower loss.',
@@ -44,6 +47,8 @@ const copy = {
       lossUnits: 'Quantile loss is in log units × 100. Lower is better.',
       waiting: (h: number) => `Waiting ${h} days`,
       waitingLead: (share: string) => `Wait when the forecast gives at least a ${share} chance of coming out ahead after costs. Gains are in ₹ per quintal, using assumed costs. Selling now at the same mandi counts as zero.`,
+      waitsPaid: (ml: string, ours: string) => `Waiting paid off in ${ml} of machine-learning calls and ${ours} of seasonal calls.`,
+      overconfident: 'Both methods overestimated the chance that waiting would pay.',
       waitHeaders: ['Method', 'Cases', 'Waits', 'Mean, all cases', 'Mean if waited', 'Waits that paid'],
       method: 'How the outlooks were compared',
       paired: (months: number) => `All methods used the same weekly cases. The model was refitted every ${months} months on outcomes known by then. Nearby weeks can share parts of their forecast periods.`,
@@ -86,6 +91,9 @@ const copy = {
       scope: 'यह तुलना केवल भाव के अनुमान की है। सलाह का अधिकतर लाभ सही मंडी चुनने से आता है। भाव का अनुमान उस चुनाव को नहीं बदलता।',
       names: { ours: 'हमारा तरीका', naive: 'सभी मौसम', ml: 'मशीन लर्निंग' },
       best: (h: number, names: string) => `${h} दिन के अनुमान में सबसे कम क्वांटाइल त्रुटि — ${names}।`,
+      coverage: (h: number, ml: string, target: string, ours: string, narrow: boolean) =>
+        `${h} दिन के लिए मशीन लर्निंग की अनुमानित सीमा ${narrow ? 'ज़रूरत से संकरी थी। भाव उसके भीतर' : 'में भाव'} ${ml} बार रहा, जबकि लक्ष्य ${target} था। हमारे तरीके में भाव ${ours} बार सीमा के भीतर रहा।`,
+      keepSeasonal: 'जब तक मशीन लर्निंग की अनुमानित सीमाएँ लक्ष्य के अनुसार ठीक नहीं की जातीं, ऐप मौसमी तरीका ही इस्तेमाल करेगा।',
       mlWins: 'पूरी सीमा में मशीन लर्निंग की त्रुटि हमारे तरीके से कम रही।',
       oursWins: 'पूरी सीमा में हमारे तरीके की त्रुटि मशीन लर्निंग से कम रही।',
       inconclusive: 'सीमा में शून्य है, इसलिए दोनों में से किसी की भी त्रुटि कम हो सकती है।',
@@ -98,6 +106,8 @@ const copy = {
       lossUnits: 'क्वांटाइल त्रुटि लॉग इकाई × 100 में है। कम त्रुटि बेहतर है।',
       waiting: (h: number) => `${h} दिन रुकने का असर`,
       waitingLead: (share: string) => `रुकने का नियम तब लागू होता है जब ख़र्च के बाद लाभ की अनुमानित संभावना कम से कम ${share} हो। औसत लाभ ₹ प्रति क्विंटल में है और ख़र्च अनुमानित हैं। उसी मंडी में तुरंत बेचने पर लाभ का फ़र्क शून्य माना गया है।`,
+      waitsPaid: (ml: string, ours: string) => `मशीन लर्निंग ने जब रुकने की सलाह दी, तब ${ml} बार लाभ हुआ। मौसमी तरीके के लिए यह आँकड़ा ${ours} था।`,
+      overconfident: 'दोनों तरीकों ने रुकने से लाभ की संभावना ज़्यादा आँकी।',
       waitHeaders: ['तरीका', 'मामले', 'रुके', 'औसत, सभी', 'औसत, रुके', 'रुकने से लाभ'],
       method: 'अनुमानों की तुलना कैसे की',
       paired: (months: number) => `हर तरीके को एक ही साप्ताहिक मामलों पर परखा। मॉडल को हर ${months} महीने में तब तक के नतीजों पर फिर से प्रशिक्षित किया। पास के हफ़्तों की अनुमान अवधि कुछ दिनों में एक-दूसरे से मिलती है।`,
@@ -220,6 +230,10 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
   const metric = (value: number | null, formatter: Intl.NumberFormat) => (value == null ? '—' : formatter.format(value))
   const intervalBound = (value: number) => (value !== 0 && Math.abs(value) < 0.001 ? value.toExponential(1) : loss.format(value))
   const winningNames = verdict.lowest_pinball.map((method) => c.names[method]).join(' / ')
+  const overall = report.scores.filter((row) => row.crop === 'all')
+  const waiting = report.waiting.filter((row) => row.crop === 'all')
+  const mlWins = waiting.find((row) => row.method === 'ml')?.share_waits_won
+  const seasonalWins = waiting.find((row) => row.method === 'ours')?.share_waits_won
   const th = 'px-1 pb-1.5 align-bottom text-xs font-bold text-muted'
   const cell = 'px-1 py-2 text-right whitespace-nowrap'
   const rowHead = 'py-2 pr-1 text-left font-semibold'
@@ -228,6 +242,17 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
     <section className="min-w-0 border-t-2 border-ink pt-2 lg:col-span-2">
       <h2 className="pb-2 text-[0.95rem] font-bold">{c.title}</h2>
       {winningNames && <p className="max-w-[66ch] font-semibold">{c.best(verdict.horizon, winningNames)}</p>}
+      {report.horizons.map((horizon) => {
+        const rows = overall.filter((row) => row.horizon === horizon)
+        const ml = rows.find((row) => row.method === 'ml')?.coverage
+        const ours = rows.find((row) => row.method === 'ours')?.coverage
+        if (ml == null || ours == null) return null
+        return <p key={horizon} className="mt-1 max-w-[66ch] text-sm">
+          {c.coverage(horizon, percentage.format(ml), percentage.format(report.coverage_target),
+            percentage.format(ours), ml < report.coverage_target - 0.03)}
+        </p>
+      })}
+      <p className="mt-1 max-w-[66ch] text-sm">{c.keepSeasonal}</p>
       <p className="mt-1 max-w-[66ch] text-sm">{c.scope}</p>
       <p className="mt-1 text-sm text-muted">
         {report.crops.map((crop) => cropName(crop, lang)).join(', ')} · {day(report.period[0], lang, true)} – {day(report.period[1], lang, true)}
@@ -244,7 +269,7 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
                 </th>
               ))}
             </tr></thead>
-            <tbody>{report.scores.filter((row) => row.horizon === horizon && row.crop === 'all').map((row) => (
+            <tbody>{overall.filter((row) => row.horizon === horizon).map((row) => (
               <tr key={row.method} className="border-b border-rule">
                 <th scope="row" className={rowHead}>{c.names[row.method]}</th>
                 <td className={cell}>{num(row.n)}</td>
@@ -264,14 +289,20 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
       </p>
       <div className="mt-5">
         <h3 id="ml-waiting" className="font-bold">{c.waiting(report.hold_horizon_days)}</h3>
-        <p className="mt-1 max-w-[66ch] text-sm text-muted">{c.waitingLead(pct(report.min_hold_win_share))}</p>
+        <p className="mt-1 max-w-[66ch] text-sm text-muted">
+          {c.waitingLead(percentage.format(report.min_hold_win_share))}
+          {mlWins != null && seasonalWins != null && <>
+            {' '}{c.waitsPaid(percentage.format(mlWins), percentage.format(seasonalWins))}
+            {mlWins < report.min_hold_win_share && seasonalWins < report.min_hold_win_share && <> {c.overconfident}</>}
+          </>}
+        </p>
         <table aria-labelledby="ml-waiting" className="mt-2 w-full border-collapse text-sm tabular-nums sm:text-[0.95rem]">
           <thead><tr className="border-b-2 border-ink">
             {c.waitHeaders.map((header, i) => (
               <th key={header} scope="col" className={`${th} ${i ? 'text-right' : 'pl-0 text-left'}`}>{header}</th>
             ))}
           </tr></thead>
-          <tbody>{report.waiting.filter((row) => row.crop === 'all').map((row) => (
+          <tbody>{waiting.map((row) => (
             <tr key={row.method} className="border-b border-rule">
               <th scope="row" className={rowHead}>{c.names[row.method]}</th>
               <td className={cell}>{num(row.n)}</td>
