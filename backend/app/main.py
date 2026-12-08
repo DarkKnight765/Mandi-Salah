@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import brief, crops, dashboard, db, ivr, slip, sms, telegram, whatsapp
+from . import brief, crops, dash_ask, dashboard, db, ivr, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -456,6 +456,18 @@ def dashboard_brief(crop: str = "paddy", lang: str = "hi"):
     """This week for one crop in a few sentences: figures from the dashboard, wording by the LLM (number-guarded)."""
     known_crop(crop)
     return brief.get(db.connect(), today_ist(), crop, lang if lang in brief.LANGS else "hi")
+
+
+class DashAskIn(BaseModel):
+    text: str = Field(min_length=2, max_length=300)
+
+
+@app.post("/api/dashboard/ask")
+def dashboard_ask(body: DashAskIn):
+    """An official's question in their own words: the LLM picks the list (and period), code builds and filters it."""
+    a = dash_ask.answer(db.connect(), today_ist(), body.text)
+    a["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in a["rows"] if "market" in r}
+    return a
 
 
 DIST = (BACKEND.parent / "frontend" / "dist").resolve()

@@ -235,6 +235,18 @@ export const checkSlip = (body: { image?: string; fields?: SlipFields }) =>
 export interface Brief { text: string; by: string; since: string; today: string }
 export const getBrief = (crop: string, lang: string) => call<Brief>(`/api/dashboard/brief?crop=${crop}&lang=${lang}`)
 
+/** an official's question: the LLM (or keyword rules) picked the list and period; the rows are the dashboard's own */
+export interface DashRow {
+  market?: string; district?: string; date: string; variety?: string; modal_price?: number; msp?: number; gap?: number
+  nearby_median?: number; ratio?: number; price?: number; mandis?: number; collected?: boolean
+}
+export interface DashAnswer {
+  understood: { kind: 'below_msp' | 'low' | 'check' | 'prices' | 'reporting' | null; crop: string | null; district: string | null; days: number; by: string }
+  rows: DashRow[]; total: number; since?: string; today?: string; names_hi?: Record<string, string>
+}
+export const askDashboard = (text: string) =>
+  call<DashAnswer>('/api/dashboard/ask', { method: 'POST', body: JSON.stringify({ text }) })
+
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }
   crop: string

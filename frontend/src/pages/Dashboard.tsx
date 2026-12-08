@@ -1,9 +1,11 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
+import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
 import { findCrop } from '../lib/crops'
 import { getBrief, getDashboard, type Brief, type Dashboard as Data } from '../lib/api'
+import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
@@ -107,22 +109,6 @@ const copy = {
 const th = 'pb-1.5 text-xs font-bold text-muted'
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
 
-type Cell = string | number | null
-// every row of a table (not just the 15 shown) as a spreadsheet for an official's report. The BOM makes Excel read
-// the Devanagari as UTF-8; a text cell that starts like a formula is quoted so a spreadsheet never runs it.
-function saveCsv(file: string, rows: Cell[][]) {
-  const cell = (v: Cell) => {
-    const s = v == null ? '' : typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')],
-                                        { type: 'text/csv;charset=utf-8' }))
-  a.download = file
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-}
-
 function Table({ head, children }: { head: [string, 'left' | 'right'][]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
@@ -208,6 +194,7 @@ export default function Dashboard() {
             <p className="mt-1.5 text-xs text-muted">{c.briefBy(brief.by)}</p>
           </> : <p className="mt-1 text-sm text-muted">{c.briefLoading}</p>}
         </section>}
+        <AskData />
         <section className="mt-5 border-t-2 border-ink pt-3">
           <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">
             {s.has_msp ? (s.buying_open ? c.open(s, name) : c.closed(s, name)) : c.noMsp(s, name)}
