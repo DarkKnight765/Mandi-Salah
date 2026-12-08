@@ -191,7 +191,7 @@ crops:
   sesame:
     en: Sesame (til)
     hi: तिल
-    words: [til, sesame, तिल]
+    words: [til, sesame, sesamum, तिल]
     commodities: [Sesamum(Sesame,Gingelly,Til)]
     varieties:
       white: {en: White, hi: सफ़ेद, words: [safed, white, सफ़ेद, सफेद], feed: [White]}

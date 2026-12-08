@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
-import { copy, signed } from '../copy/evidence'
+import { copy, signed, signedRs } from '../copy/evidence'
 import { copy as how } from '../copy/howitworks'
-import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally } from '../lib/api'
+import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally, type MlCompare } from '../lib/api'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
 // gains are drawn in reflective white, losses in the road-edge grey; the zero line and the legend's counts carry the
@@ -148,6 +148,113 @@ const Bullets = ({ items, muted }: { items: ReactNode[]; muted?: boolean }) => (
   </ul>
 )
 
+/** the offline machine-learning comparison: the same weekly cases, scored by quantile loss and band coverage */
+function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
+  const c = copy[lang].ml
+  const { verdict } = report
+  const interval = report.intervals.find((row) => row.horizon === verdict.horizon && row.crop === 'all')?.interval
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
+  const loss = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
+  const money = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+  const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+  const metric = (value: number | null, f: Intl.NumberFormat) => (value == null ? '—' : f.format(value))
+  const bound = (value: number) => (value !== 0 && Math.abs(value) < 0.001 ? value.toExponential(1) : loss.format(value))
+  const winners = verdict.lowest_pinball.map((method) => c.names[method]).join(' / ')
+  const overall = report.scores.filter((row) => row.crop === 'all')
+  const waiting = report.waiting.filter((row) => row.crop === 'all')
+  const mlWon = waiting.find((row) => row.method === 'ml')?.share_waits_won
+  const oursWon = waiting.find((row) => row.method === 'ours')?.share_waits_won
+
+  return (
+    <Block id="ml-h" title={c.title} className="lg:col-span-2">
+      {winners && <p className="max-w-[70ch] text-[1.0625rem] font-bold">{c.best(verdict.horizon, winners)}</p>}
+      <div className="mt-2 flex max-w-[70ch] flex-col gap-1.5 text-[0.9375rem] leading-relaxed">
+        {report.horizons.map((horizon) => {
+          const rows = overall.filter((row) => row.horizon === horizon)
+          const ml = rows.find((row) => row.method === 'ml')?.coverage
+          const ours = rows.find((row) => row.method === 'ours')?.coverage
+          if (ml == null || ours == null) return null
+          return <p key={horizon}>{c.coverage(horizon, share.format(ml), share.format(report.coverage_target), share.format(ours), ml < report.coverage_target - 0.03)}</p>
+        })}
+        <p>{c.keepSeasonal}</p>
+        <p className="text-muted">{c.scope}</p>
+      </div>
+      <p className="mt-3 flex flex-wrap gap-1.5">
+        <Plate>{report.crops.map((crop) => cropName(crop, lang)).join(', ')} · {day(report.period[0], lang, true)} – {day(report.period[1], lang, true)}</Plate>
+      </p>
+      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {report.horizons.map((horizon) => (
+          <div key={horizon} className="overflow-x-auto">
+            <table className="tbl min-w-[30rem]">
+              <caption className="pb-1.5 text-left font-bold">{c.horizon(horizon)}</caption>
+              <thead><tr>
+                {c.headers.map((header, i) => (
+                  <th key={header} scope="col" className={i ? 'num' : ''}>
+                    {header}{i === 2 && <span className="block font-normal">{c.target(pct(report.coverage_target))}</span>}
+                  </th>
+                ))}
+              </tr></thead>
+              <tbody>{overall.filter((row) => row.horizon === horizon).map((row) => (
+                <tr key={row.method}>
+                  <th scope="row">{c.names[row.method]}</th>
+                  <td className="num">{num(row.n)}</td>
+                  <td className="num">{metric(row.coverage, share)}</td>
+                  <td className={`num ${verdict.lowest_pinball.includes(row.method) && horizon === verdict.horizon ? 'font-bold' : ''}`}>{metric(row.pinball, loss)}</td>
+                  <td className="num">{metric(row.p50_error_pct == null ? null : row.p50_error_pct / 100, share)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+      <p className="cap mt-2">{c.lossUnits}</p>
+      <p className="mt-1.5 max-w-[70ch] text-[0.9375rem]">
+        {interval
+          ? <>{verdict.ml_beats_ours ? c.mlWins : verdict.ours_beats_ml ? c.oursWins : c.inconclusive} {c.interval(pct(report.interval_level), bound(interval[0]), bound(interval[1]))}</>
+          : c.noInterval}
+      </p>
+
+      <h3 id="ml-waiting" className="mt-6 font-bold">{c.waiting(report.hold_horizon_days)}</h3>
+      <p className="cap mt-1 max-w-[70ch] text-[0.875rem]">
+        {c.waitingLead(share.format(report.min_hold_win_share))}
+        {mlWon != null && oursWon != null && <>
+          {' '}{c.waitsPaid(share.format(mlWon), share.format(oursWon))}
+          {mlWon < report.min_hold_win_share && oursWon < report.min_hold_win_share && <> {c.overconfident}</>}
+        </>}
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table aria-labelledby="ml-waiting" className="tbl min-w-[36rem]">
+          <thead><tr>
+            {c.waitHeaders.map((header, i) => <th key={header} scope="col" className={i ? 'num' : ''}>{header}</th>)}
+          </tr></thead>
+          <tbody>{waiting.map((row) => (
+            <tr key={row.method}>
+              <th scope="row">{c.names[row.method]}</th>
+              <td className="num">{num(row.n)}</td>
+              <td className="num">{num(row.waits)}</td>
+              <td className="num">{metric(row.mean_gain_rs_per_qtl, money)}</td>
+              <td className="num">{metric(row.mean_gain_when_waited, money)}</td>
+              <td className="num">{metric(row.share_waits_won, share)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-3 flex flex-wrap gap-1.5"><Plate>{c.source(report.data)}</Plate><Plate assumed>{lang === 'hi' ? 'ख़र्च: अनुमान' : 'Costs: assumed'}</Plate></p>
+      <details className="group mt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+          <Icon name="chevron" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+          {c.method}
+        </summary>
+        <Bullets muted items={[
+          ...Object.values(report.methods).map((description) => description[lang]),
+          c.paired(report.retrain.months),
+          c.limits,
+        ]} />
+      </details>
+    </Block>
+  )
+}
+
 export default function Evidence() {
   const { lang } = useUi()
   const c = copy[lang], h = how[lang]
@@ -173,7 +280,7 @@ export default function Evidence() {
         <h2 id="ev-h" className="sr-only">{c.h1}</h2>
         {paid && (
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[2.75rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums sm:text-[3.5rem]">{signed(typical)} ₹</span>
+            <span className="text-[2.75rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums sm:text-[3.5rem]">{signedRs(typical)}</span>
             <span className="text-[1.125rem] font-bold">{lang === 'hi' ? 'प्रति क्विंटल, आम तौर पर' : 'a quintal, in the typical case'}</span>
           </p>
         )}
@@ -186,7 +293,7 @@ export default function Evidence() {
         </p>
       </Sign>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {d.all_gains_when_differed?.length
           ? <section aria-label={c.chart} className={`${panel} self-start`}><Histogram gains={d.all_gains_when_differed} lang={lang} /></section>
           : null}
@@ -205,7 +312,7 @@ export default function Evidence() {
         ]} />
       </Block>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {ts && (() => {
           const worst = ts.results[ts.results.length - 1]
           const rows: [string, BacktestStats][] = [[c.assumedCost, s], ...ts.results.map((r) => [c.times(r.transport_cost_x), r] as [string, BacktestStats])]
@@ -231,6 +338,8 @@ export default function Evidence() {
             </Block>
           )
         })()}
+
+        {d.ml_compare && <MlOutlook report={d.ml_compare} lang={lang} />}
 
         {le && (() => {
           const langs = ['hi', 'awadhi', 'bhojpuri'].filter((l) => le.by_language[l])

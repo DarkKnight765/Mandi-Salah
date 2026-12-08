@@ -48,7 +48,8 @@ def test_the_reply_is_the_answers_own_parts_filled_by_code():
         assert q["parts"] == ["msp_quality", "msp_allowance"] and "17" in q["text"] and "₹20" in q["text"]
         assert lang == "en" or not compose._DIGIT.search(q["voice_text"])  # spoken: numbers as words
         how = followup.reply(PADDY, "how_to_sell_at_centre", lang)
-        assert how["parts"] == ["msp_centre_how"] and "1800-1800-150" in how["text"] and "48" in how["text"]
+        assert how["parts"] == ["msp_centre_how", "msp_centre_needs"] and "1800-1800-150" in how["text"] and "48" in how["text"]
+        assert ("khatauni" if lang == "en" else "खतौनी") in how["text"]                       # the documents, from msp.yaml
         assert followup.reply(PADDY, "why_this_mandi", lang)["parts"] == ["action_move"]
         assert followup.reply(PADDY, "price_outlook", lang)["parts"] == ["outlook"]
         assert followup.reply(PADDY, "msp_and_dates", lang)["parts"] == ["msp_open"]

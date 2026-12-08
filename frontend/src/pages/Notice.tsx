@@ -17,22 +17,25 @@ export default function Notice() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
+  const bare = !params.get('market')     // a bare /notice: nothing to draft
   useEffect(() => {
+    if (bare) return
     let live = true
     getNotice(qs, lang).then((x) => { if (live) { setN(x); setText(x.text); setError('') } })
       .catch((e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [qs, lang])
+  }, [qs, lang, bare])
+  const problem = bare ? c.noSale : error
 
   const copyText = () => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
   const crop = params.get('crop')
 
   return (
-    <Page busy={!n && !error} className="print:max-w-none print:p-0">
+    <Page busy={!n && !problem} className="print:max-w-none print:p-0">
       <div className="print:hidden">
         <Title sub={c.lead}>{c.h1}</Title>
-        {error && <Note kind="stop" role="alert">{error}</Note>}
-        {!n && !error && <Loading>{c.loading}</Loading>}
+        {problem && <Note kind="stop" role="alert">{problem}</Note>}
+        {!n && !problem && <Loading>{c.loading}</Loading>}
         {n && (
           <section className="panel p-4 sm:p-5">
             <label className="block">

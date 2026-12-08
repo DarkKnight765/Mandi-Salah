@@ -411,7 +411,7 @@ def evidence():
     # the histogram needs every gain where the advice differed; the table only a recent sample
     report["all_gains_when_differed"] = [r["gain_per_qtl"] for r in rows if r["action"] != "sell_here"]
     report["decisions"] = rows[-40:]
-    for key in ("language_eval", "followup_eval"):               # python -m app.eval_language / app.eval_followup
+    for key in ("language_eval", "followup_eval", "ml_compare"):
         if (path := settings.data_dir / f"{key}.json").exists():
             report[key] = json.loads(path.read_text(encoding="utf-8"))
     return report

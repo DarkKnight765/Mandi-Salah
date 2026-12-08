@@ -30,9 +30,11 @@ def test_the_line_is_filled_by_code_and_reworded_only_when_both_checks_pass():
     out = questions.line(s, "en")
     assert out == {"text": "In the last 7 days farmers asked 7 questions, against 3 in the 7 days before. Most were about "
                            "paddy (5). Most came from Sitapur (5).", "by": "rules"}
-    tie = questions.build([(TODAY, "paddy", "Sitapur", "advice", "web", "hi", 1), (TODAY, "paddy", "Lucknow", "advice", "web", "hi", 1)],
+    tie = questions.build([(TODAY, "paddy", "Sitapur", "advice", "web", "hi", 2), (TODAY, "paddy", "Lucknow", "advice", "web", "hi", 2)],
                           TODAY, 8)
-    assert questions.line(tie, "en")["text"].endswith("Most were about paddy (2).")      # districts tie: no "most"
+    assert questions.line(tie, "en")["text"].endswith("Most were about paddy (4).")      # districts tie: no "most"
+    few = questions.build([(TODAY, "paddy", "Sitapur", "advice", "web", "hi", 1)], TODAY, 8)
+    assert questions.line(few, "en")["text"] == "In the last 7 days farmers asked 1 question, against 0 in the 7 days before."
     assert questions.line(s, "hi")["text"].startswith("पिछले 7 दिनों में किसानों ने 7 सवाल पूछे")
     good = lambda raw: raw.replace("In the last", "Over the last")
     assert questions.line(s, "en", good, check=lambda a, b: True)["text"].startswith("Over the last 7 days")

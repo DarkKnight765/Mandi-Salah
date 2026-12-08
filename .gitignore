@@ -26,6 +26,8 @@ Thumbs.db
 
 # the daily collector's local log (it changes every evening; not part of the code)
 backend/data/collector.log
+# the rule watcher's report (written by the same evening job)
+backend/data/rule_watch.json
 
 # Android app: build outputs, local SDK path, and never a signing key or a built APK
 android/.gradle/

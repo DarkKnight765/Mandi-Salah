@@ -24,6 +24,7 @@ export type LoadState = 'loading' | 'ready' | 'failed'
  *  tiles, so a failure stays). Our own markers and lines go on at 'style.load', before the tiles. */
 export function watchLoad(map: maplibregl.Map, set: (s: LoadState) => void) {
   let loaded = false, failed = false
+  set('loading')     // a rebuilt map (new points) starts over: label on until its tiles arrive
   map.on('error', () => { if (!loaded) { failed = true; set('failed') } })
   map.once('load', () => { loaded = true; if (!failed) set('ready') })
 }

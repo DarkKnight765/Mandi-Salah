@@ -46,6 +46,8 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (h) for a scheme question, pick one quoted passage by id (`schemes.py`); the reply is the passage as written.
   - (i) for a complaint, pick the problem and where it happened from fixed lists (`complaint.py`); the offices and
     numbers come from `data/complaints.yaml`.
+  - (j) copy the MSP figures of a new PIB release into fixed fields (`rule_watch.py`, each evening); code keeps
+    only figures written in the release and compares them with `msp.yaml`. Nothing changes a rule: a person does.
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -249,6 +251,8 @@ python -m app.collectors.run ceda --from 2019-01-01 --crops Potato Paddy   # his
 python -m app.collectors.run roads       # road km between neighbouring mandis (public OSRM), cached
 python -m app.collectors.run centres    # UP purchase centres (eproc public report) -> data/purchase_centres.csv.gz
 python -m app.backtest                   # rolling-origin backtest -> data/evidence.json
+python -m pip install -r requirements-offline.txt  # includes the offline ML dependency
+python -m app.ml_compare                 # full data/mandi.db -> data/ml_compare.json
 python -m app.snapshot                   # freeze data/snapshot.db for the Render deploy
 python -m app.crops                      # feed labels and commodities the crop catalogue doesn't map yet
 python -m app.eval_language              # how well questions are understood, per language -> data/language_eval.json
@@ -841,6 +845,41 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Checked locally against Neon and Groq (4 questions counted; the reworded line passed both checks) at 390 and
     1440 px in both languages; the test rows were removed.
   - 207 tests.
+- [x] (8 Dec) **Rule watcher** (`rule_watch.py`, run by `scripts/collect_daily.cmd` before the price pull; its
+  failure never stops the pull). It only reports: `data/rule_watch.json` (not in git) and lines in the collector
+  log, `CHECK:` first.
+  - Code only: every PIB release `msp.yaml` cites (PRID 2260618 Kharif, 2316941 Rabi) is read again, and each figure
+    we take from it must still be written there. First run: 18 of 18 found.
+  - New releases: PIB Delhi's month so far (`AllRelease.aspx`, English and Hindi; about 560 by 8 Dec) plus its RSS
+    feeds (the latest 20, for the month's first evening). Titles are matched on MSP words, or buying words with a
+    crop word; each word must start a word (धान sits inside प्रधानमंत्री). A matching release is read once; one
+    the LLM couldn't read is tried again the next evening.
+  - The LLM copies `{name, msp_rs, season}`; code drops any figure not written in the text, maps the printed name
+    with the crop catalogue's words ("sesamum" added to sesame) and gives a verdict per figure: match (any of the
+    crop's MSPs, so no variety is needed), differs, newer season (time to update), older season, not in our rules.
+  - Measured on the two real releases: the first prompt copied last season's column (paddy 2369 for 2441), because
+    the flattened table hid the headers. Rows and cells are now kept apart, and the prompt says the announced MSP
+    comes first in a row. Then gpt-oss-20b: 6 of 6 runs right (Kharif 13 of 13 of our figures, Rabi 5 of 5; Ragi,
+    Moong, Sunflower, Nigerseed, Safflower "not in our rules"; no false alarm), about 1.4 s each. 120b was over its
+    daily token cap that afternoon, so it is unmeasured on the final prompt.
+  - The scheduled task runs the main checkout's code: it takes effect once this is merged and pulled there.
+  - 210 tests.
+- [x] (8 Dec) **Does machine learning beat our method?** (`python -m app.ml_compare`, `data/ml_compare.json`, and
+  `/evidence` in English and Hindi). Replayed weekly potato and paddy outlooks from 3 Jan 2022 to 16 Nov 2026
+  across the six backtest districts. Every method got the same cases. Quantile gradient boosting used all available
+  UP history through each quarterly cutoff, with fixed settings and only targets already known by then.
+  - **14 days (7,697 cases):** quantile loss was 1.830 for ML, 2.040 for our seasonal method and 2.206 for all
+    seasons. The paired 90% interval for ML minus our method was −0.263 to −0.153, resampling whole weeks. Band
+    coverage was 72.7%, 75.9% and 76.8% respectively, against an 80% target.
+  - **30 days (7,533 cases):** loss was 2.935 for ML, 3.030 for our method and 3.445 for all seasons. The shared
+    waiting rule averaged +Rs 5.07/qtl for ML (417 waits, 62.6% paid), +Rs 0.83/qtl for our method (47 waits,
+    61.7% paid) and zero for all seasons (no waits). Costs are assumed. This tests the price outlook and waiting at
+    the same mandi. The headline backtest gain mostly comes from choosing the mandi.
+  - **Limits:** the price series uses daily crop medians across the change from CEDA to data.gov.in, with a short
+    overlap. The replay uses trading dates as availability dates, and adjacent forecast windows can overlap.
+    Quarterly run on the full local database took 355.6 s. The live app still uses the seasonal method. Calibrate
+    the ML bands and validate waiting on fresh data before considering a switch.
+  - 216 tests. Frontend production build and evidence tables checked at 390 and 1440 px in both languages.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

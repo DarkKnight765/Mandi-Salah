@@ -1,0 +1,412 @@
+{
+  "generated_at": "2026-12-08T11:27:47+00:00",
+  "period": [
+    "2022-01-03",
+    "2026-11-16"
+  ],
+  "crops": [
+    "potato",
+    "paddy"
+  ],
+  "districts": [
+    "Lucknow",
+    "Barabanki",
+    "Sitapur",
+    "Unnao",
+    "Hardoi",
+    "Rae Bareli"
+  ],
+  "horizons": [
+    14,
+    30
+  ],
+  "methods": {
+    "ours": {
+      "en": "Past price changes from the same time of year, using the app’s method.",
+      "hi": "ऐप के तरीके से, पिछले वर्षों में इसी मौसम के भावों में बदलाव।"
+    },
+    "naive": {
+      "en": "Past price changes from all seasons, with the same pooling rule.",
+      "hi": "सभी मौसमों के पुराने भावों में बदलाव, मंडियों के आँकड़े मिलाने का वही नियम।"
+    },
+    "ml": {
+      "en": "Gradient boosting estimates price ranges from recent prices and the season.",
+      "hi": "ग्रेडिएंट बूस्टिंग हाल के भावों और मौसम से भावों की सीमा का अनुमान लगाती है।"
+    }
+  },
+  "features": [
+    "Day-of-year sine and cosine",
+    "Trailing 7-, 14- and 28-day log price changes",
+    "Log price relative to the mandi's trailing 365-day median",
+    "Log price relative to the same-day median across reporting mandis",
+    "Days the mandi reported in the last 28 days"
+  ],
+  "retrain": {
+    "window": "expanding",
+    "months": 3,
+    "hyperparameters": {
+      "max_iter": 300,
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 50,
+      "early_stopping": false,
+      "random_state": 0
+    }
+  },
+  "run_seconds": 355.6,
+  "latest_price_date": "2026-12-07",
+  "coverage_target": 0.8,
+  "interval_level": 0.9,
+  "intervals": [
+    {
+      "horizon": 14,
+      "crop": "potato",
+      "interval": [
+        -0.23377678350207085,
+        -0.06692296314913779
+      ]
+    },
+    {
+      "horizon": 14,
+      "crop": "paddy",
+      "interval": [
+        -0.3342497648161,
+        -0.22505301199357466
+      ]
+    },
+    {
+      "horizon": 14,
+      "crop": "all",
+      "interval": [
+        -0.26274869960849834,
+        -0.15326620466763713
+      ]
+    },
+    {
+      "horizon": 30,
+      "crop": "potato",
+      "interval": [
+        -0.06926722354104613,
+        0.25568035075178236
+      ]
+    },
+    {
+      "horizon": 30,
+      "crop": "paddy",
+      "interval": [
+        -0.3834795736139867,
+        -0.26453767010890916
+      ]
+    },
+    {
+      "horizon": 30,
+      "crop": "all",
+      "interval": [
+        -0.18894069992918078,
+        -0.0003850451143520821
+      ]
+    }
+  ],
+  "hold_horizon_days": 30,
+  "min_hold_win_share": 0.9,
+  "scores": [
+    {
+      "method": "ours",
+      "horizon": 14,
+      "crop": "potato",
+      "n": 4193,
+      "coverage": 0.810398282852373,
+      "below_p10": 0.10541378487956117,
+      "above_p90": 0.08418793226806583,
+      "pinball": 2.471704515768985,
+      "p50_error_pct": 4.0000000000000036
+    },
+    {
+      "method": "naive",
+      "horizon": 14,
+      "crop": "potato",
+      "n": 4193,
+      "coverage": 0.8149296446458383,
+      "below_p10": 0.10279036489387074,
+      "above_p90": 0.08227999046029096,
+      "pinball": 2.791155643206113,
+      "p50_error_pct": 4.0370370370370505
+    },
+    {
+      "method": "ml",
+      "horizon": 14,
+      "crop": "potato",
+      "n": 4193,
+      "coverage": 0.7221559742427855,
+      "below_p10": 0.17409968995945624,
+      "above_p90": 0.10374433579775817,
+      "pinball": 2.320372208812142,
+      "p50_error_pct": 3.8762434101145105
+    },
+    {
+      "method": "ours",
+      "horizon": 14,
+      "crop": "paddy",
+      "n": 3504,
+      "coverage": 0.6977739726027398,
+      "below_p10": 0.1404109589041096,
+      "above_p90": 0.1618150684931507,
+      "pinball": 1.5227697444518584,
+      "p50_error_pct": 1.0393006452037667
+    },
+    {
+      "method": "naive",
+      "horizon": 14,
+      "crop": "paddy",
+      "n": 3504,
+      "coverage": 0.7123287671232876,
+      "below_p10": 0.13213470319634704,
+      "above_p90": 0.1555365296803653,
+      "pinball": 1.5048088689560364,
+      "p50_error_pct": 0.9592381302907627
+    },
+    {
+      "method": "ml",
+      "horizon": 14,
+      "crop": "paddy",
+      "n": 3504,
+      "coverage": 0.7323059360730594,
+      "below_p10": 0.1252853881278539,
+      "above_p90": 0.14240867579908675,
+      "pinball": 1.24411921237382,
+      "p50_error_pct": 1.0654835618820746
+    },
+    {
+      "method": "ours",
+      "horizon": 14,
+      "crop": "all",
+      "n": 7697,
+      "coverage": 0.7591269325711316,
+      "below_p10": 0.12134597895283877,
+      "above_p90": 0.11952708847602962,
+      "pinball": 2.0397092658410636,
+      "p50_error_pct": 2.5396825396825418
+    },
+    {
+      "method": "naive",
+      "horizon": 14,
+      "crop": "all",
+      "n": 7697,
+      "coverage": 0.7682213849551773,
+      "below_p10": 0.11614914901909835,
+      "above_p90": 0.11562946602572431,
+      "pinball": 2.205556176274547,
+      "p50_error_pct": 2.2222222222222254
+    },
+    {
+      "method": "ml",
+      "horizon": 14,
+      "crop": "all",
+      "n": 7697,
+      "coverage": 0.7267766662335975,
+      "below_p10": 0.15187735481356374,
+      "above_p90": 0.12134597895283877,
+      "pinball": 1.8304163169685825,
+      "p50_error_pct": 2.514865934918098
+    },
+    {
+      "method": "ours",
+      "horizon": 30,
+      "crop": "potato",
+      "n": 4130,
+      "coverage": 0.7583535108958838,
+      "below_p10": 0.14576271186440679,
+      "above_p90": 0.09588377723970944,
+      "pinball": 3.939022136864833,
+      "p50_error_pct": 8.285560511997769
+    },
+    {
+      "method": "naive",
+      "horizon": 30,
+      "crop": "potato",
+      "n": 4130,
+      "coverage": 0.7966101694915254,
+      "below_p10": 0.1188861985472155,
+      "above_p90": 0.08450363196125908,
+      "pinball": 4.74991062120134,
+      "p50_error_pct": 8.333333333333325
+    },
+    {
+      "method": "ml",
+      "horizon": 30,
+      "crop": "potato",
+      "n": 4130,
+      "coverage": 0.5980629539951574,
+      "below_p10": 0.2576271186440678,
+      "above_p90": 0.14430992736077483,
+      "pinball": 4.031017631025485,
+      "p50_error_pct": 8.558774999599155
+    },
+    {
+      "method": "ours",
+      "horizon": 30,
+      "crop": "paddy",
+      "n": 3403,
+      "coverage": 0.675580370261534,
+      "below_p10": 0.14634146341463414,
+      "above_p90": 0.17807816632383192,
+      "pinball": 1.9273794343451591,
+      "p50_error_pct": 2.1428571428571352
+    },
+    {
+      "method": "naive",
+      "horizon": 30,
+      "crop": "paddy",
+      "n": 3403,
+      "coverage": 0.7331766088745225,
+      "below_p10": 0.11842491918895093,
+      "above_p90": 0.14839847193652658,
+      "pinball": 1.8621637821375905,
+      "p50_error_pct": 1.8817204301075252
+    },
+    {
+      "method": "ml",
+      "horizon": 30,
+      "crop": "paddy",
+      "n": 3403,
+      "coverage": 0.7043784895680282,
+      "below_p10": 0.13576256244490156,
+      "above_p90": 0.15985894798707023,
+      "pinball": 1.6046513227808883,
+      "p50_error_pct": 2.093731536112209
+    },
+    {
+      "method": "ours",
+      "horizon": 30,
+      "crop": "all",
+      "n": 7533,
+      "coverage": 0.7209611044736493,
+      "below_p10": 0.14602416036107793,
+      "above_p90": 0.1330147351652728,
+      "pinball": 3.030271291693659,
+      "p50_error_pct": 4.8458149779735615
+    },
+    {
+      "method": "naive",
+      "horizon": 30,
+      "crop": "all",
+      "n": 7533,
+      "coverage": 0.767954334262578,
+      "below_p10": 0.11867781760254878,
+      "above_p90": 0.11336784813487323,
+      "pinball": 3.44538354124197,
+      "p50_error_pct": 4.444444444444451
+    },
+    {
+      "method": "ml",
+      "horizon": 30,
+      "crop": "all",
+      "n": 7533,
+      "coverage": 0.6460905349794238,
+      "below_p10": 0.20257533519182264,
+      "above_p90": 0.1513341298287535,
+      "pinball": 2.9349171999945063,
+      "p50_error_pct": 5.075021133627344
+    }
+  ],
+  "waiting": [
+    {
+      "method": "ours",
+      "crop": "potato",
+      "n": 4130,
+      "waits": 31,
+      "mean_gain_rs_per_qtl": 0.6540742130750608,
+      "mean_gain_when_waited": 87.1395645161291,
+      "share_waits_won": 0.6451612903225806
+    },
+    {
+      "method": "naive",
+      "crop": "potato",
+      "n": 4130,
+      "waits": 0,
+      "mean_gain_rs_per_qtl": 0.0,
+      "mean_gain_when_waited": null,
+      "share_waits_won": null
+    },
+    {
+      "method": "ml",
+      "crop": "potato",
+      "n": 4130,
+      "waits": 391,
+      "mean_gain_rs_per_qtl": 7.926406331234866,
+      "mean_gain_when_waited": 83.72393388235294,
+      "share_waits_won": 0.6214833759590793
+    },
+    {
+      "method": "ours",
+      "crop": "paddy",
+      "n": 3403,
+      "waits": 16,
+      "mean_gain_rs_per_qtl": 1.051652159858948,
+      "mean_gain_when_waited": 223.67326875000003,
+      "share_waits_won": 0.5625
+    },
+    {
+      "method": "naive",
+      "crop": "paddy",
+      "n": 3403,
+      "waits": 0,
+      "mean_gain_rs_per_qtl": 0.0,
+      "mean_gain_when_waited": null,
+      "share_waits_won": null
+    },
+    {
+      "method": "ml",
+      "crop": "paddy",
+      "n": 3403,
+      "waits": 26,
+      "mean_gain_rs_per_qtl": 1.5988624008228036,
+      "mean_gain_when_waited": 209.26649038461542,
+      "share_waits_won": 0.6923076923076923
+    },
+    {
+      "method": "ours",
+      "crop": "all",
+      "n": 7533,
+      "waits": 47,
+      "mean_gain_rs_per_qtl": 0.8336783220496484,
+      "mean_gain_when_waited": 133.61912340425536,
+      "share_waits_won": 0.6170212765957447
+    },
+    {
+      "method": "naive",
+      "crop": "all",
+      "n": 7533,
+      "waits": 0,
+      "mean_gain_rs_per_qtl": 0.0,
+      "mean_gain_when_waited": null,
+      "share_waits_won": null
+    },
+    {
+      "method": "ml",
+      "crop": "all",
+      "n": 7533,
+      "waits": 417,
+      "mean_gain_rs_per_qtl": 5.0679658699057475,
+      "mean_gain_when_waited": 91.55152733333333,
+      "share_waits_won": 0.6258992805755396
+    }
+  ],
+  "verdict": {
+    "horizon": 14,
+    "lowest_pinball": [
+      "ml"
+    ],
+    "ml_beats_ours": true,
+    "ours_beats_ml": false
+  },
+  "data": "Data: CEDA Agri Market Data, Ashoka University, and data.gov.in (Agmarknet).",
+  "era_split": "2025-10-15",
+  "caveats": [
+    "Shared weekly cases with both prices and all outlooks; results apply to these observed cases.",
+    "CEDA reports mandi-level prices. data.gov.in includes variety and grade; like the app, this experiment uses crop-level daily medians.",
+    "The waiting test uses an identical quantile rule at the same mandi and assumed costs. The live advice also has a minimum median gain.",
+    "Retrospective prices are treated as available on their trading date; publication delays and revisions are not replayed.",
+    "The paired bootstrap groups mandis by origin week. Adjacent weeks can still share outcomes because forecast horizons overlap."
+  ]
+}

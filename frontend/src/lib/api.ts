@@ -296,6 +296,39 @@ export interface BacktestStats {
   mean_gain_per_load: number | null
 }
 
+export type MlMethod = 'ours' | 'naive' | 'ml'
+export interface MlCompare {
+  generated_at: string
+  period: [string, string]
+  crops: string[]
+  districts: string[]
+  horizons: number[]
+  methods: Record<MlMethod, { en: string; hi: string }>
+  features: string[]
+  retrain: { window: string; months: number; hyperparameters: Record<string, number | boolean> }
+  run_seconds: number
+  latest_price_date: string
+  coverage_target: number
+  interval_level: number
+  intervals: { horizon: number; crop: string; interval: [number, number] | null }[]
+  hold_horizon_days: number
+  min_hold_win_share: number
+  scores: {
+    method: MlMethod; horizon: number; crop: string; n: number; coverage: number | null
+    below_p10: number | null; above_p90: number | null; pinball: number | null; p50_error_pct: number | null
+  }[]
+  waiting: {
+    method: MlMethod; crop: string; n: number; waits: number; mean_gain_rs_per_qtl: number | null
+    mean_gain_when_waited: number | null; share_waits_won: number | null
+  }[]
+  verdict: {
+    horizon: number; lowest_pinball: MlMethod[]; ml_beats_ours: boolean | null; ours_beats_ml: boolean | null
+  }
+  data: string
+  era_split: string
+  caveats: string[]
+}
+
 export interface Evidence {
   generated_at: string
   period: [string, string]
@@ -316,6 +349,7 @@ export interface Evidence {
     results: (BacktestStats & { transport_cost_x: number })[] }
   language_eval?: LanguageEval
   followup_eval?: FollowupEval
+  ml_compare?: MlCompare
 }
 
 type FollowRuns = Record<string, { n: number; rules: number; llm?: number; llm_fell_back?: number }>

@@ -102,7 +102,7 @@ function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
           <input type="number" inputMode="decimal" min={1} max={10000} step="any" required value={q} disabled={busy}
                  onChange={(e) => setQ(e.target.value)} className="field font-bold" />
         </label>
-        <label className="min-w-0 flex-1 basis-48">
+        <label className="min-w-0 basis-full sm:flex-1 sm:basis-48">     {/* a phone gives the menu its own row: Hindi vehicle names are long */}
           <span className="label">{t.vehicle}</span>
           <select value={v} disabled={busy} onChange={(e) => setV(e.target.value)} className="field font-semibold">
             <option value="">{t.cheapest}</option>

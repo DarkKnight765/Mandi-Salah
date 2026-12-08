@@ -63,7 +63,9 @@ export default function Mandi() {
     ...d.flags.unusual.map((u) => ({ k: `u${u.date}${u.variety}`, date: u.date, text: (u.scope === 'up' ? c.checkUp : c.check)(u.ratio, u.nearby_median), stop: false })),
   ].sort((x, y) => y.date.localeCompare(x.date))
   const msp = d.msp
-  const move = here && a.action === 'move' && a.best_mandi
+  // gain_per_qtl is set only when another mandi pays more; the action may still say sell_msp, hold or store
+  const move = here && a.best_mandi && a.best_mandi !== here.market && (a.gain_per_qtl ?? 0) > 0
+  const centre = a.action === 'sell_msp' ? a.msp_centre : null
 
   return (
     <Page wide>
@@ -110,6 +112,7 @@ export default function Mandi() {
               <h2 id="else-h" className="h-sec">{c.elsewhere}</h2>
               {here && <p className="max-w-[60ch] text-[1.0625rem] leading-snug [&_b]:font-extrabold">
                 {move ? c.move(m(a.best_mandi), a.gain_per_qtl ?? 0, a.gain_total ?? 0, d.qty_qtl) : c.stay}
+                {centre && <> {c.centre(a.centre_near?.name ?? centre.centre?.name ?? c.aCentre, centre.km, centre.gain_per_qtl, m(centre.mandi))}</>}
               </p>}
               <Gantry options={a.options} pick={here ? (a.best_mandi ?? '') : ''} origin={d.mandi} namesHi={d.names_hi}
                       today={d.today} qty={d.qty_qtl} />

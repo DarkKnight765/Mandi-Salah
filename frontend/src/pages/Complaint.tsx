@@ -16,8 +16,10 @@ export default function Complaint() {
   const [error, setError] = useState('')
   const mic = useDictation(setText)
 
+  const [sent, setSent] = useState('')
   const send = (q: string) => {
-    if (q.trim().length < 3 || busy) return
+    if (q.trim().length < 3 || busy || (r && q.trim() === sent)) return     // counted once, not per press
+    setSent(q.trim())
     setBusy(true)
     setError('')
     sendComplaint(q.trim(), lang).then(setR).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
