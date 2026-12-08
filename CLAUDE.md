@@ -771,7 +771,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   `my_mandi`) and shows the verdict and take-home (for a purchase-centre answer, the centre's take-home and its gain
   over the mandi), the last 14 days at the advised mandi as a small line, the days left in the MSP buying window,
   and the answers opened on this phone (20 kept; the same question on the same day keeps the latest). A link to the
-  full answer. Frontend only. Google sign-in to copy it across phones waits for the OAuth client and a database.
+  full answer. Google sign-in (below) copies it across phones.
 - [x] (8 Dec) **Scheme answers in the government's own words** (`schemes.py`, `data/schemes.yaml`,
   `POST /api/schemes`, `GET /api/schemes`, page `/schemes` linked from Ask): 19 passages quoted word for word, 7 from
   government releases (PIB Kharif MSP 2026-27, PIB's PM-AASHA and pulses-mission backgrounders, All India Radio on
@@ -783,6 +783,30 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   wrote; keyword rules (whole words, crop breaks ties) stand in. The reply is the quote with its source and link;
   none gives the helpline 1800-1800-150. Real questions: the LLM 10 of 10 sensible ("tractor subsidy" and "onion MSP"
   get the helpline); rules 10 of 11. Web page only for now; chat channels don't route to it yet. 195 tests.
+- [x] (8 Dec) **My Mandi on every phone: Google sign-in** (`account.py`; `GET /api/me/config`, `POST/GET/PUT/DELETE
+  /api/me`; the "On every phone" box on `/my`; `/privacy`).
+  - Google's own button (Identity Services script, popup) gives an ID token; Google's tokeninfo endpoint checks it,
+    and we check audience = our client and the issuer. The phone then holds our own HMAC token for 30 days, keyed
+    by `DATABASE_URL` itself, so there is no extra secret (a new database address signs everyone out).
+  - The database is Neon's free Postgres (project `mandi-salah`, Singapore, pooled address; `psycopg[binary]`, one
+    connection per request). It holds one table, `my_mandi(uid, data jsonb, updated)`: uid = SHA-256 of the
+    Google `sub`, data = the My Mandi copy (32 KB cap). No name or email; the first name is only shown, from Google's
+    reply, and kept on the phone.
+  - Sync (`lib/mine.ts`):
+    - Signing in merges the phone's copy with the server's and saves the result on both.
+    - Opening `/my` pulls what other phones saved; nothing is copied back until something changes on this phone.
+    - Every save, removal or newly opened answer is copied up.
+    - The newest crop, load and place wins (`mineAt`; a removal counts as a save); past answers are merged, 20
+      newest.
+  - "Delete my copy on the server" erases the row and signs out; other phones keep their own copies.
+  - Without `DATABASE_URL` the box stays hidden.
+  - The Google client ID is public (in `config.py`). `DATABASE_URL` goes in `.env` and on Render (`render.yaml`
+    lists it).
+  - Checked in Playwright with `/api/me` stubbed: another phone's save arrives, the lists merge, a removal copies up
+    as removed, and Delete erases and signs out.
+  - The `/privacy` page (English and Hindi, linked from Google's sign-in screen) lists what each channel keeps and
+    which services see what.
+  - 199 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

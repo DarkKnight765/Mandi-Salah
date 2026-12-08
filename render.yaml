@@ -35,6 +35,9 @@ services:
         sync: false
       - key: STT_BASE_URL
         sync: false
+      # My Mandi on every phone (Google sign-in): Neon's pooled Postgres address; without it sign-in stays hidden
+      - key: DATABASE_URL
+        sync: false
       - key: WA_PHONE_NUMBER_ID
         sync: false
       - key: WA_ACCESS_TOKEN

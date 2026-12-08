@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import brief, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
+from . import account, brief, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -496,7 +496,66 @@ def scheme_list():
     return [{k: p[k] for k in ("id", "title", "publisher", "official", "date", "url")} for p in schemes.passages()]
 
 
-DIST = (BACKEND.parent / "frontend" / "dist").resolve()
+class SignIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)   # Google's ID token from the sign-in button
+
+
+class MyData(BaseModel):
+    data: dict
+
+
+def _me(request: Request) -> str:
+    """The signed-in farmer's hashed account ID, from our token in the Authorization header."""
+    if not account.enabled():
+        raise HTTPException(503, "sign-in is not set up on this server")
+    u = account.uid_from(request.headers.get("authorization", "").removeprefix("Bearer "))
+    if not u:
+        raise HTTPException(401, "please sign in again")
+    return u
+
+
+@app.get("/api/me/config")
+def my_config():
+    return {"client_id": settings.google_client_id, "enabled": account.enabled()}
+
+
+@app.post("/api/me")
+def sign_in(body: SignIn):
+    """Sign in with Google: our token for 30 days, the first name (shown, never stored) and the saved My Mandi."""
+    if not account.enabled():
+        raise HTTPException(503, "sign-in is not set up on this server")
+    try:
+        c = account.google_user(body.credential)
+    except httpx.HTTPError:
+        raise HTTPException(503, "Google could not be reached; try again")
+    if not c:
+        raise HTTPException(401, "Google did not accept this sign-in; try again")
+    u = account.uid(c["sub"])
+    return {"token": account.token_for(u), "name": c.get("given_name") or c.get("name") or "", "data": account.load(u)}
+
+
+@app.get("/api/me")
+def my_data(request: Request):
+    return {"data": account.load(_me(request))}
+
+
+@app.put("/api/me")
+def my_data_save(body: MyData, request: Request):
+    u = _me(request)
+    if len(json.dumps(body.data, ensure_ascii=False).encode()) > account.MAX_BYTES:
+        raise HTTPException(413, "too much to save")
+    account.save(u, body.data)
+    return {"ok": True}
+
+
+@app.delete("/api/me")
+def my_data_erase(request: Request):
+    """The farmer's copy on the server, deleted (each phone keeps its own until removed there)."""
+    account.erase(_me(request))
+    return {"ok": True}
+
+
+DIST =(BACKEND.parent / "frontend" / "dist").resolve()
 
 
 @app.get("/{path:path}", include_in_schema=False)
