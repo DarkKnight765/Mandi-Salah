@@ -166,6 +166,9 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
 
     need = api.post("/api/ask", json={"text": "aloo bechu ya ruku?"}).json()
     assert need["status"] == "need_more" and set(need["missing"]) == {"quantity", "location"}
+    districts = need["districts"]
+    assert len(districts) == len({d["en"] for d in districts}) == len({d["hi"] for d in districts}) == 75
+    assert all(not d["hi"].isascii() for d in districts)
 
 
 def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypatch, tmp_path):

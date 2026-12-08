@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
 import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
+import DetailSection from '../components/DetailSection'
 import { Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/dashboard'
 import { getBrief, getChargeSummary, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ChargeSummary, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
@@ -29,10 +30,6 @@ function Table({ head, children }: { head: [string, 'left' | 'right'][]; childre
     </div>
   )
 }
-
-const Section = ({ id, children, className = '' }: { id: string; children: ReactNode; className?: string }) => (
-  <section aria-labelledby={id} className={`border-t border-lane pt-4 ${className}`}>{children}</section>
-)
 
 // what farmers are asking, all crops: weekly counts of answered questions and the last 7 days by crop, district and
 // channel, with one line filled by code (AI-worded only when it passes the number checks); counts only, never words
@@ -59,8 +56,7 @@ function Asking({ lang }: { lang: UiLang }) {
     </div>
   )
   return (
-    <Section id="asking-h">
-      <h2 id="asking-h" className="h-sec">{t.h}</h2>
+    <DetailSection id="asking-h" title={t.h}>
       <p className="cap mt-0.5 max-w-[80ch]">{t.lead}</p>
       <p className="mt-2 max-w-[70ch] text-[1.0625rem]">{s.line.text}</p>
       <p className="cap mt-0.5">{t.by(s.line.by)}</p>
@@ -84,7 +80,7 @@ function Asking({ lang }: { lang: UiLang }) {
         {list(t.districts, s.districts.map((x) => ({ label: x.key ? (lang === 'hi' ? x.hi ?? x.key : x.key) : t.unknown, n: x.n })))}
         {list(t.channels, s.channels.map((x) => ({ label: ch[x.key]?.[lang === 'hi' ? 1 : 0] ?? x.key, n: x.n })))}
       </div>
-    </Section>
+    </DetailSection>
   )
 }
 
@@ -102,8 +98,7 @@ function Complaints({ lang }: { lang: UiLang }) {
   const label = (k: string) => s.labels[k]?.[lang] ?? k
   const top = Math.max(1, ...s.by_problem.map((x) => x.n))
   return (
-    <Section id="cmp-h">
-      <h2 id="cmp-h" className="h-sec">{t.h} <span className="font-normal text-muted">({num(s.total)})</span></h2>
+    <DetailSection id="cmp-h" title={t.h} count={s.total}>
       <p className="cap mt-0.5 pb-3">{t.lead(day(s.since, lang), day(s.today, lang))}</p>
       {s.total === 0 ? <p className="cap">{t.none}</p> : (
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
@@ -131,7 +126,7 @@ function Complaints({ lang }: { lang: UiLang }) {
           </table>
         </div>
       )}
-    </Section>
+    </DetailSection>
   )
 }
 
@@ -158,8 +153,7 @@ function Charges({ lang }: { lang: UiLang }) {
   const rs = (x: number | null) => (x == null ? '–' : `₹${x.toLocaleString(hi ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 1 })}`)
   const cols = [['commission_pct', t.commission, pct], ['labour_per_qtl', t.labour, rs], ['weighing_per_qtl', t.weighing, rs]] as const
   return (
-    <Section id="chg-h">
-      <h2 id="chg-h" className="h-sec">{t.h} <span className="font-normal text-muted">({num(s.total)})</span></h2>
+    <DetailSection id="chg-h" title={t.h} count={s.total}>
       <p className="cap mt-0.5 max-w-[80ch] pb-3">{t.lead(day(s.since, lang), day(s.today, lang))}</p>
       {s.total === 0 ? <p className="cap">{t.none} <Link to="/slip" className="link">{t.slip}</Link></p> : (
         <>
@@ -186,7 +180,7 @@ function Charges({ lang }: { lang: UiLang }) {
           </Table>
         </>
       )}
-    </Section>
+    </DetailSection>
   )
 }
 
@@ -232,15 +226,9 @@ export default function Dashboard() {
   const more = (key: string, n: number) => n > 15 && !open[`${d.crop}-${key}`] && (
     <button type="button" onClick={() => setOpen({ ...open, [`${d.crop}-${key}`]: true })} className="btn btn-line mt-3">{c.showAll(n)}</button>
   )
-  // a table's heading with its download button (the file holds every row, in the page's language)
-  const heading = (id: string, title: string, key: string, rows: Cell[][]) => (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-      <h2 id={id} className="h-sec">{title}</h2>
-      {rows.length > 1 && (
-        <button type="button" aria-label={`${c.csv}: ${title}`} onClick={() => saveCsv(`mandi-salah-${d.crop}-${key}-${d.today}.csv`, rows)}
-                className="btn btn-line btn-sm">{c.csv}</button>
-      )}
-    </div>
+  const download = (title: string, key: string, rows: () => Cell[][]) => (
+    <button type="button" aria-label={`${c.csv}: ${title}`} onClick={() => saveCsv(`mandi-salah-${d.crop}-${key}-${d.today}.csv`, rows())}
+            className="btn btn-line btn-sm mb-3">{c.csv}</button>
   )
   const near = (u: Data['unusual'][number]) => [m(u.market), u.district, u.variety, u.date, Math.round(u.modal_price),
                                                 Math.round(u.nearby_median), u.scope === 'up' ? c.upWide : u.peers]
@@ -308,16 +296,17 @@ export default function Dashboard() {
               <p className="mt-3"><Plate>{lang === 'hi' ? 'भाव' : 'Prices'}: {d.source}{d.latest_price_date ? `, ${day(d.latest_price_date, lang, true)}` : ''}</Plate></p>
             </Sign>
 
-            {!(briefHere && !brief.text) && (
-              <section aria-labelledby="brief-h" aria-busy={!briefHere} className="panel p-4">
-                <h2 id="brief-h" className="h-sec">{c.brief}</h2>
-                {briefHere ? <>
-                  <p lang={lang} className="mt-1.5 max-w-[70ch] text-[1.0625rem] leading-relaxed">{brief.text}</p>
-                  <p className="cap mt-1.5">{c.briefBy(brief.by)}</p>
-                </> : <div className="mt-2"><Loading>{c.briefLoading}</Loading></div>}
-              </section>
-            )}
-            <AskData />
+            <div className="panel divide-y divide-lane">
+              {!(briefHere && !brief.text) && (
+                <DetailSection id="brief-h" title={c.brief}>
+                  {briefHere ? <>
+                    <p lang={lang} className="max-w-[70ch] text-[1.0625rem] leading-relaxed">{brief.text}</p>
+                    <p className="cap mt-1.5">{c.briefBy(brief.by)}</p>
+                  </> : <Loading>{c.briefLoading}</Loading>}
+                </DetailSection>
+              )}
+              <AskData />
+            </div>
           </div>
 
           <section aria-labelledby="map-h">
@@ -338,106 +327,106 @@ export default function Dashboard() {
           </section>
         </div>
 
-        <Section id="arr-h">
-          <h2 id="arr-h" className="h-sec">{c.arrivals}</h2>
-          {arrival ? <>
-            <p className="cap mt-0.5 pb-3">{c.arrivalsLead}</p>
-            <ArrivalSeason crop={d.crop} s={arrival} namesHi={d.names_hi} />
-          </> : <p className="cap mt-1">{c.noArrivals(name)}</p>}
-        </Section>
+        <div className="panel min-w-0 divide-y divide-lane">
+          <DetailSection id="arr-h" title={c.arrivals}>
+            {arrival ? <>
+              <p className="cap mt-0.5 pb-3">{c.arrivalsLead}</p>
+              <ArrivalSeason crop={d.crop} s={arrival} namesHi={d.names_hi} />
+            </> : <p className="cap mt-1">{c.noArrivals(name)}</p>}
+          </DetailSection>
 
-        <Section id="rep-h">
-          <h2 id="rep-h" className="h-sec pb-3">{c.reporting(name)}</h2>
-          <ol className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
-            {d.reporting.map((r) => (
-              <li key={r.date} className={`flex h-[5.25rem] flex-col justify-between rounded-[8px] p-2 ${r.collected
-                ? 'border-[1.5px] border-lane bg-asphalt-2' : 'border-[1.5px] border-dashed border-edge'}`}>
-                <span className="text-[1.5rem] font-extrabold leading-none">{Number(r.date.slice(8))}</span>
-                <span className="text-xs leading-tight">
-                  {r.collected ? <><b className="text-sm">{r.crops[d.crop] ?? 0}</b> <span className="text-muted">{c.of(r.mandis)}</span></>
-                    : <span className="text-muted">{r.date === d.today ? c.notYet : c.notCollected}</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
-          {d.reporting.some((r) => !r.collected && r.date !== d.today) && <p className="cap mt-2">{c.notCollectedNote}</p>}
-        </Section>
-
-        {buying && (
-          <Section id="below-h">
-            {heading('below-h', c.below, 'below-msp', [
-              [c.mandi, c.district, c.variety, c.date, c.price, 'MSP', c.short, c.pctCol, c.until],
-              ...d.below_msp.map((b) => [m(b.market), b.district, b.variety, b.date, Math.round(b.modal_price), b.msp,
-                                         Math.round(b.gap), b.pct_below, b.buying_until])])}
-            <div className="pt-2">
-              {d.below_msp.length === 0 ? <p className="cap">{c.none}</p> : (
-                <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right'], [c.notice, 'right']]}>
-                  {shown('below', d.below_msp).map((b) => (
-                    <tr key={`${b.market}-${b.date}-${b.variety}`}>
-                      <th scope="row">{open_(b.market)}{b.variety && <span className="block text-xs font-normal text-muted">{b.variety}</span>}</th>
-                      <td className="text-muted">{b.district}</td>
-                      <td>{day(b.date, lang)}</td>
-                      <td className="num">{num(b.modal_price)}</td>
-                      <td className="num whitespace-nowrap font-bold text-stop">−{num(b.gap)} <span className="font-normal text-muted">({b.pct_below}%)</span></td>
-                      <td className="num text-muted">{b.buying_until && day(b.buying_until, lang, true)}</td>
-                      <td className="num">{draft('below', b.market, b.date, b.variety)}</td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-              {more('below', d.below_msp.length)}
-            </div>
-          </Section>
-        )}
-
-        <Section id="low-h">
-          {heading('low-h', c.low, 'low-price', [
-            [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.lowBy, c.pctCol],
-            ...d.low.map((u) => [...near(u), Math.round(u.gap), u.pct_below])])}
-          <p className="cap mt-0.5 pb-2">{c.lowLead}</p>
-          {d.low.length === 0 ? <p className="cap">{c.none}</p> : (
-            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right'], [c.notice, 'right']]}>
-              {shown('low', d.low).map((u) => (
-                <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`}>
-                  <th scope="row">{open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
-                    <span className="block text-xs font-normal text-muted">{u.variety}</span></th>
-                  <td>{day(u.date, lang)}</td>
-                  <td className="num">{num(u.modal_price)}</td>
-                  <td className="num text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
-                  <td className="num whitespace-nowrap font-bold text-stop">−{num(u.gap)} <span className="font-normal text-muted">({u.pct_below}%)</span></td>
-                  <td className="num">{draft('low', u.market, u.date, u.variety)}</td>
-                </tr>
+          <DetailSection id="rep-h" title={c.reporting(name)}>
+            <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-7 sm:gap-2.5">
+              {d.reporting.map((r) => (
+                <li key={r.date} className={`flex min-h-[5.25rem] flex-col justify-between rounded-[8px] p-2 ${r.collected
+                  ? 'border-[1.5px] border-lane bg-asphalt-2' : 'border-[1.5px] border-dashed border-edge'}`}>
+                  <span className="text-[1.5rem] font-extrabold leading-none">{Number(r.date.slice(8))}</span>
+                  <span className="text-xs leading-tight">
+                    {r.collected ? <><b className="text-sm">{r.crops[d.crop] ?? 0}</b> <span className="text-muted">{c.of(r.mandis)}</span></>
+                      : <span className="text-muted">{r.date === d.today ? c.notYet : c.notCollected}</span>}
+                  </span>
+                </li>
               ))}
-            </Table>
-          )}
-          {more('low', d.low.length)}
-        </Section>
+            </ol>
+            {d.reporting.some((r) => !r.collected && r.date !== d.today) && <p className="cap mt-2">{c.notCollectedNote}</p>}
+          </DetailSection>
 
-        <Section id="odd-h">
-          {heading('odd-h', c.unusual, 'prices-to-check', [
-            [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.times],
-            ...d.unusual.map((u) => [...near(u), Number(u.ratio.toFixed(2))])])}
-          <p className="cap mt-0.5 max-w-[90ch] pb-2">{c.unusualLead}</p>
-          {d.unusual.length === 0 ? <p className="cap">{c.none}</p> : (
-            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.times, 'right']]}>
-              {shown('odd', d.unusual).map((u) => (
-                <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`}>
-                  <th scope="row">{open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
-                    <span className="block text-xs font-normal text-muted">{u.variety}</span></th>
-                  <td>{day(u.date, lang)}</td>
-                  <td className="num">{num(u.modal_price)}</td>
-                  <td className="num text-muted">{num(u.nearby_median)} <span className="text-xs">({u.scope === 'up' ? c.upWide : u.peers})</span></td>
-                  <td className="num font-bold text-caution">×{u.ratio.toFixed(2)}</td>
-                </tr>
-              ))}
-            </Table>
+          {buying && (
+            <DetailSection id="below-h" title={c.below} count={d.below_msp.length}>
+              {d.below_msp.length > 0 && download(c.below, 'below-msp', () => [
+                [c.mandi, c.district, c.variety, c.date, c.price, 'MSP', c.short, c.pctCol, c.until],
+                ...d.below_msp.map((b) => [m(b.market), b.district, b.variety, b.date, Math.round(b.modal_price), b.msp,
+                                           Math.round(b.gap), b.pct_below, b.buying_until])])}
+              <div className="pt-2">
+                {d.below_msp.length === 0 ? <p className="cap">{c.none}</p> : (
+                  <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right'], [c.notice, 'right']]}>
+                    {shown('below', d.below_msp).map((b) => (
+                      <tr key={`${b.market}-${b.date}-${b.variety}`}>
+                        <th scope="row">{open_(b.market)}{b.variety && <span className="block text-xs font-normal text-muted">{b.variety}</span>}</th>
+                        <td className="text-muted">{b.district}</td>
+                        <td>{day(b.date, lang)}</td>
+                        <td className="num">{num(b.modal_price)}</td>
+                        <td className="num whitespace-nowrap font-bold text-stop">−{num(b.gap)} <span className="font-normal text-muted">({b.pct_below}%)</span></td>
+                        <td className="num text-muted">{b.buying_until && day(b.buying_until, lang, true)}</td>
+                        <td className="num">{draft('below', b.market, b.date, b.variety)}</td>
+                      </tr>
+                    ))}
+                  </Table>
+                )}
+                {more('below', d.below_msp.length)}
+              </div>
+            </DetailSection>
           )}
-          {more('odd', d.unusual.length)}
-        </Section>
 
-        <Asking lang={lang} />
-        <Complaints lang={lang} />
-        <Charges lang={lang} />
+          <DetailSection id="low-h" title={c.low} count={d.low.length}>
+            {d.low.length > 0 && download(c.low, 'low-price', () => [
+              [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.lowBy, c.pctCol],
+              ...d.low.map((u) => [...near(u), Math.round(u.gap), u.pct_below])])}
+            <p className="cap mt-0.5 pb-2">{c.lowLead}</p>
+            {d.low.length === 0 ? <p className="cap">{c.none}</p> : (
+              <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right'], [c.notice, 'right']]}>
+                {shown('low', d.low).map((u) => (
+                  <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`}>
+                    <th scope="row">{open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
+                      <span className="block text-xs font-normal text-muted">{u.variety}</span></th>
+                    <td>{day(u.date, lang)}</td>
+                    <td className="num">{num(u.modal_price)}</td>
+                    <td className="num text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
+                    <td className="num whitespace-nowrap font-bold text-stop">−{num(u.gap)} <span className="font-normal text-muted">({u.pct_below}%)</span></td>
+                    <td className="num">{draft('low', u.market, u.date, u.variety)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+            {more('low', d.low.length)}
+          </DetailSection>
+
+          <DetailSection id="odd-h" title={c.unusual} count={d.unusual.length}>
+            {d.unusual.length > 0 && download(c.unusual, 'prices-to-check', () => [
+              [c.mandi, c.district, c.variety, c.date, c.price, c.nearby, c.peers, c.times],
+              ...d.unusual.map((u) => [...near(u), Number(u.ratio.toFixed(2))])])}
+            <p className="cap mt-0.5 max-w-[90ch] pb-2">{c.unusualLead}</p>
+            {d.unusual.length === 0 ? <p className="cap">{c.none}</p> : (
+              <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.times, 'right']]}>
+                {shown('odd', d.unusual).map((u) => (
+                  <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`}>
+                    <th scope="row">{open_(u.market)} <span className="font-normal text-muted">{u.district}</span>
+                      <span className="block text-xs font-normal text-muted">{u.variety}</span></th>
+                    <td>{day(u.date, lang)}</td>
+                    <td className="num">{num(u.modal_price)}</td>
+                    <td className="num text-muted">{num(u.nearby_median)} <span className="text-xs">({u.scope === 'up' ? c.upWide : u.peers})</span></td>
+                    <td className="num font-bold text-caution">×{u.ratio.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+            {more('odd', d.unusual.length)}
+          </DetailSection>
+
+          <Asking lang={lang} />
+          <Complaints lang={lang} />
+          <Charges lang={lang} />
+        </div>
       </div>
 
       <footer className="mt-12 flex flex-wrap gap-1.5 border-t border-lane pt-4">

@@ -1,8 +1,8 @@
 // The question: one overhead sign, one box to type or speak into, and three exits to the other tools.
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon, Note, Page, Plate, Sign } from '../components/ui'
-import { copy, DISTRICTS, EXAMPLES } from '../copy/ask'
+import { copy, EXAMPLES } from '../copy/ask'
 import { answerHref, ask, type NeedMore, type Slots } from '../lib/api'
 import { allCrops } from '../lib/crops'
 import { useUi } from '../lib/i18n'
@@ -13,6 +13,14 @@ export default function Ask() {
   const c = copy[lang]
   const navigate = useNavigate()
   const [guided, setGuided] = useState(false)
+  // the crop-details form asks for the district before any answer, so it loads UP's 75 districts itself
+  const [districts, setDistricts] = useState<{ en: string; hi: string }[]>([])
+  useEffect(() => {
+    if (!guided || districts.length) return
+    const ctl = new AbortController()
+    fetch('/api/schemes/districts', { signal: ctl.signal }).then((r) => (r.ok ? r.json() : [])).then(setDistricts).catch(() => {})
+    return () => ctl.abort()
+  }, [guided, districts.length])
   const [text, setText] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
   const [locState, setLocState] = useState<'idle' | 'busy' | 'fail'>('idle')
@@ -133,13 +141,12 @@ export default function Ask() {
             )}
             {missing.has('location') && !coords && (
               <label className="block"><span className="label">{c.where}</span>
-                {guided ? <input required className="field" list="ask-districts" value={extra.district ?? ''}
-                       onChange={e => setExtra({ ...extra, district: e.target.value })} /> : <select required className="field" value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
+                <select required className="field" value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
                   <option value="" disabled>{c.pick}</option>
-                  {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>}
-                {guided && <datalist id="ask-districts">{DISTRICTS.map(d => <option key={d} value={d} />)}</datalist>}
-              </label>
+                  {[...(need?.districts ?? districts)].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map((d) => (
+                    <option key={d.en} value={d.en}>{d[lang]}</option>
+                  ))}
+                </select></label>
             )}
           </fieldset>
         )}
