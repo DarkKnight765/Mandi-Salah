@@ -186,3 +186,14 @@ def complaint(con, f: dict, checks: list[dict]) -> dict | None:
         return None
     m = find_mandi(con, f.get("mandi_text"))
     return {"problem": problem, "place": "mandi", "district": m["district"] if m else None, "because": because}
+
+
+def sale(con, f: dict) -> dict | None:
+    """The sale as My Mandi records it, read off the checked slip by code: the crop (our catalogue's key), the mandi
+    (our name for it), the date, quantity, rate and the amount paid. None without weight and rate."""
+    if not (f.get("weight_qtl") and f.get("rate_rs_per_qtl")):
+        return None
+    m, on = find_mandi(con, f.get("mandi_text")), sale_date(f.get("date_text"))
+    return {"crop": crops.find_crop((f.get("crop_text") or "").lower()), "mandi": m["name"] if m else f.get("mandi_text"),
+            "date": on.isoformat() if on else None, "qty": f["weight_qtl"], "rate": f["rate_rs_per_qtl"],
+            "paid": f.get("net_rs")}

@@ -229,7 +229,7 @@ export interface SlipCheck {
   crop?: string; date?: string; price?: number; rate?: number; gap?: number; msp?: number; helpline?: string
 }
 export const checkSlip = (body: { image?: string; fields?: SlipFields }) =>
-  call<{ fields: SlipFields; checks: SlipCheck[]; read_by: string | null; complaint: ComplaintPick | null }>('/api/slip', { method: 'POST', body: JSON.stringify(body) })
+  call<{ fields: SlipFields; checks: SlipCheck[]; read_by: string | null; complaint: ComplaintPick | null; sale: SlipSale | null }>('/api/slip', { method: 'POST', body: JSON.stringify(body) })
 
 /** the week in a few sentences: figures from the dashboard, wording by the LLM (or the fixed sentences: by = "rules") */
 export interface Brief { text: string; by: string; since: string; today: string }
@@ -256,6 +256,11 @@ export interface SchemeSource { id: string; title: { en: string; hi: string }; p
 export interface SchemeAnswer { passage: (SchemeSource & { lang: string; quote: string }) | null; by: string; helpline: string }
 export const askScheme = (text: string) => call<SchemeAnswer>('/api/schemes', { method: 'POST', body: JSON.stringify({ text }) })
 export const listSchemes = () => call<SchemeSource[]>('/api/schemes')
+/** the passages that name a crop, quoted as written (picked by code, for My Mandi) */
+export const cropSchemes = (crop: string) =>
+  call<(SchemeSource & { lang: string; quote: string })[]>(`/api/schemes?crop=${encodeURIComponent(crop)}`)
+/** the sale as read off a checked slip by code, for My Mandi */
+export interface SlipSale { crop: string | null; mandi: string | null; date: string | null; qty: number; rate: number; paid: number | null }
 
 /** My Mandi on every phone: Google sign-in, then the copy kept on the server under our own token (lib/mine.ts) */
 export const accountConfig = () => call<{ client_id: string; enabled: boolean }>('/api/me/config')
