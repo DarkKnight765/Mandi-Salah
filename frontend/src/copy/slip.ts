@@ -19,6 +19,8 @@ export const copy = {
       commission_rs: 'Commission (₹)', labour_rs: 'Labour (₹)', weighing_rs: 'Weighing (₹)', mandi_fee_rs: 'Mandi fee (₹)',
       other_rs: 'Other deductions (₹)', net_rs: 'Amount paid (₹)', crop_text: 'Crop', mandi_text: 'Mandi', date_text: 'Date' },
     failed: 'The slip could not be read just now. Type the figures instead.',
+    wrong: 'Something on this slip went against you. You can complain about it.', who: 'Find who handles it',
+    keep: 'Save this sale to My Mandi', kept: 'Saved to My Mandi.', open: 'Open My Mandi →',
   },
   hi: {
     h1: 'अपनी बिक्री पर्ची जाँचें',
@@ -33,6 +35,8 @@ export const copy = {
       commission_rs: 'आढ़त / कमीशन (₹)', labour_rs: 'पल्लेदारी (₹)', weighing_rs: 'तौलाई (₹)', mandi_fee_rs: 'मंडी शुल्क (₹)',
       other_rs: 'दूसरी कटौती (₹)', net_rs: 'शुद्ध भुगतान (₹)', crop_text: 'फ़सल', mandi_text: 'मंडी', date_text: 'तारीख़' },
     failed: 'अभी पर्ची नहीं पढ़ी जा सकी। आँकड़े ख़ुद लिखें।',
+    wrong: 'इस पर्ची में कुछ आपके ख़िलाफ़ गया है। आप इसकी शिकायत कर सकते हैं।', who: 'कौन सुनेगा, देखें',
+    keep: 'यह बिक्री मेरी मंडी में सहेजें', kept: 'मेरी मंडी में सहेज दी गई।', open: 'मेरी मंडी खोलें →',
   },
 }
 

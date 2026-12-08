@@ -75,6 +75,14 @@ def test_the_endpoint_counts_without_keeping_the_words(monkeypatch):
     assert r["counted"] is False and r["label"] == "Weighed short"
     assert api.get("/api/complaints/summary").json() is None
     assert api.post("/api/complaint", json={"text": "x"}).status_code == 422
+    # picked by code from a failed slip check: no words, the same lists, a real district or none
+    r = api.post("/api/complaint", json={"problem": "mandi_fee", "place": "mandi", "district": "Bara Banki", "lang": "en",
+                                         "channel": "slip"}).json()
+    assert (r["problem"], r["place"], r["district"], r["by"]) == ("mandi_fee", "mandi", "Barabanki", "slip")
+    assert r["contacts"][0]["id"] == "mandi_samiti"
+    assert api.post("/api/complaint", json={"problem": "anything"}).status_code == 422
+    assert api.post("/api/complaint", json={"problem": "other", "place": "moon"}).status_code == 422
+    assert complaint.given("other", "mandi", "not a place")["district"] is None
 
 
 def test_a_chat_message_naming_a_complaint_gets_the_offices_not_advice(monkeypatch, tmp_path):

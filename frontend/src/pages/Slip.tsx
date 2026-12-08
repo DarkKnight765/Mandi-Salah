@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon, Loading, Note, Page, Plate, Title } from '../components/ui'
 import { copy, NUMBERS, say, TEXTS, type Key } from '../copy/slip'
-import { checkSlip, type SlipCheck, type SlipFields } from '../lib/api'
+import { checkSlip, type ComplaintPick, type SlipCheck, type SlipFields, type SlipSale } from '../lib/api'
+import { addSale } from '../lib/mine'
 import { useUi } from '../lib/i18n'
 
 // a phone photo is 3-8 MB; 1600 px on the long side keeps the print legible at a few hundred KB
@@ -23,8 +24,14 @@ export default function Slip() {
   const [busy, setBusy] = useState<'' | 'reading' | 'checking'>('')
   const [error, setError] = useState('')
   const [preview, setPreview] = useState('')
+  const [complaint, setComplaint] = useState<ComplaintPick | null>(null)
+  const [sale, setSale] = useState<SlipSale | null>(null)
+  const [kept, setKept] = useState(false)
 
-  const show = (f: SlipFields, list: SlipCheck[]) => {
+  const show = (f: SlipFields, list: SlipCheck[], pick: ComplaintPick | null = null, s: SlipSale | null = null) => {
+    setComplaint(pick)
+    setSale(s)
+    setKept(false)
     setFields(Object.fromEntries([...NUMBERS, ...TEXTS].map((k) => [k, f[k] == null ? '' : String(f[k])])) as Record<Key, string>)
     setChecks(list)
   }
@@ -37,7 +44,7 @@ export default function Slip() {
       const image = await shrink(file)
       setPreview(image)
       const r = await checkSlip({ image })
-      setReadBy(r.read_by); show(r.fields, r.checks)
+      setReadBy(r.read_by); show(r.fields, r.checks, r.complaint, r.sale)
     } catch {
       setError(c.failed); blank()
     } finally { setBusy('') }
@@ -50,7 +57,7 @@ export default function Slip() {
     const f: SlipFields = {}
     for (const k of NUMBERS) f[k] = fields[k].trim() === '' ? null : Number(fields[k].replace(/,/g, ''))
     for (const k of TEXTS) f[k] = fields[k].trim() || null
-    try { const r = await checkSlip({ fields: f }); show(r.fields, r.checks) } catch (x) { setError((x as Error).message) } finally { setBusy('') }
+    try { const r = await checkSlip({ fields: f }); show(r.fields, r.checks, r.complaint, r.sale) } catch (x) { setError((x as Error).message) } finally { setBusy('') }
   }
 
   return (
@@ -112,6 +119,23 @@ export default function Slip() {
             ))}
           </ul>
           <p className="cap mt-4"><Plate assumed>{lang === 'hi' ? 'अनुमान' : 'assumed'}</Plate> {c.usual}</p>
+          {complaint && (
+            <Note kind="stop" className="mt-4">
+              <p className="font-bold">{c.wrong}</p>
+              <Link to="/complaint" state={{ pick: complaint }} className="btn btn-white btn-sm mt-2">{c.who}<Icon name="arrow" turn={90} className="size-4" /></Link>
+            </Note>
+          )}
+          {sale?.crop && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {kept ? <p role="status" className="font-bold">{c.kept} <Link to="/my" className="link">{c.open}</Link></p>
+                : <button type="button" className="btn btn-line"
+                          onClick={() => {
+                            addSale({ at: sale.date ?? new Date().toLocaleDateString('en-CA'), crop: sale.crop!, qty: sale.qty, rate: sale.rate,
+                                      mandi: sale.mandi ?? '', ...(sale.paid ? { paid: sale.paid } : {}) })
+                            setKept(true)
+                          }}>{c.keep}</button>}
+            </div>
+          )}
         </section>
       )}
 

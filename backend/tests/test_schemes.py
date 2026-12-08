@@ -43,3 +43,17 @@ def test_the_scheme_endpoints(monkeypatch):
     assert a["passage"]["id"] == "paddy_pay" and a["passage"]["official"] is False
     assert len(api.get("/api/schemes").json()) == len(schemes.passages())
     assert api.post("/api/schemes", json={"text": "x"}).status_code == 422
+
+
+def test_my_mandi_gets_its_crops_passages_quoted_as_written():
+    from fastapi.testclient import TestClient
+    from app import main
+    api = TestClient(main.app)
+    paddy = api.get("/api/schemes", params={"crop": "paddy"}).json()
+    assert 1 <= len(paddy) <= 3 and all("paddy" in next(p for p in schemes.passages() if p["id"] == x["id"])["crops"] for x in paddy)
+    by_id = {p["id"]: p for p in schemes.passages()}
+    assert all(x["quote"] == by_id[x["id"]]["quote"] for x in paddy)                     # word for word
+    sizes = [len(by_id[x["id"]]["crops"]) for x in paddy]
+    assert sizes == sorted(sizes)                                                        # specific ones first
+    assert api.get("/api/schemes", params={"crop": "no-such-crop"}).json() == []
+    assert "quote" not in api.get("/api/schemes").json()[0]                             # the plain list is unchanged

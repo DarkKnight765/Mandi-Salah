@@ -71,3 +71,19 @@ def test_the_slip_endpoint(tmp_path, monkeypatch):
     assert r["read_by"] == settings.vision_model and r["fields"]["net_rs"] == 80380
     typed = api.post("/api/slip", json={"fields": {**SLIP, "net_rs": 81380}}).json()
     assert typed["read_by"] is None and {c["key"]: c["ok"] for c in typed["checks"]}["net"] is True
+    assert r["complaint"] == {"problem": "mandi_fee", "place": "mandi", "district": "Barabanki", "because": ["weighing", "net"]}
+    assert r["sale"] == {"crop": "paddy", "mandi": "Barabanki APMC", "date": "2026-12-01", "qty": 40.0, "rate": 2100.0,
+                         "paid": 80380.0}
+    assert api.post("/api/slip", json={"fields": {"gross_rs": 84000}}).json()["sale"] is None
+
+
+def test_only_a_check_that_went_against_the_farmer_supports_a_complaint(tmp_path):
+    con = mandis(tmp_path)
+    pick = lambda f: slip.complaint(con, f, slip.check(con, f))
+    fair = slip.clean({**SLIP, "weighing_rs": 80, "net_rs": 81420})      # sums right; below MSP is not a complaint
+    assert pick(fair) is None
+    over = slip.clean({**SLIP, "weighing_rs": 80, "net_rs": 82420})      # the slip pays more than the sums: no
+    assert pick(over) is None
+    short = slip.clean({**SLIP, "weighing_rs": 80, "commission_rs": 1660, "gross_rs": 83000, "net_rs": 80860,
+                        "mandi_text": "Some Mandi"})                                     # total 1,000 under 40 x 2,100
+    assert pick(short) == {"problem": "other", "place": "mandi", "district": None, "because": ["gross"]}

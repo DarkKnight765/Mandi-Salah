@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { MicButton } from '../components/FollowUp'
 import { Icon, Loading, Milestone, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/complaint'
-import { sendComplaint, type ComplaintReply } from '../lib/api'
+import { sendComplaint, type ComplaintPick, type ComplaintReply } from '../lib/api'
 import { day, useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
 
@@ -25,6 +25,20 @@ export default function Complaint() {
     sendComplaint(q.trim(), lang).then(setR).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
   }
   const submit = (e: FormEvent) => { e.preventDefault(); send(text) }
+
+  // opened from a failed slip check: the problem was picked by code; asked once, then the page forgets it (a reload
+  // must not count it again)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const asked = useRef(false)
+  useEffect(() => {
+    const pick = (location.state as { pick?: ComplaintPick } | null)?.pick
+    if (!pick || asked.current) return
+    asked.current = true
+    navigate(location.pathname, { replace: true, state: null })
+    setBusy(true)
+    sendComplaint('', lang, pick).then(setR).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
+  }, [location, navigate, lang])
 
   return (
     <Page busy={busy}>
@@ -57,7 +71,7 @@ export default function Complaint() {
         {busy && <Loading>{c.sending}</Loading>}
         {!busy && r && <>
           <Sign tone="blue" arrive={r.label} aria-labelledby="cmp-h">
-            <h2 id="cmp-h" className="text-[1.375rem] font-extrabold leading-tight">{r.label}</h2>
+            <h2 id="cmp-h" className="text-[1.375rem] font-extrabold leading-tight">{r.by === 'slip' && <span className="block text-[0.8125rem] font-bold text-facility-ink">{c.fromSlip}</span>}{r.label}</h2>
             {(r.where || r.district_label) && <p className="mt-1 text-facility-ink">{[r.where, r.district_label].filter(Boolean).join(' · ')}</p>}
             <h3 className="mt-4 text-[0.8125rem] font-bold text-facility-ink">{c.order}</h3>
             <ol className="mt-2 flex flex-col gap-2">

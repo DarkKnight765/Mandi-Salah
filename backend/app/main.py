@@ -449,7 +449,10 @@ def check_slip(body: SlipIn):
         fields = slip.clean(body.fields)
     else:
         raise HTTPException(422, "send a photo or the figures")
-    return {"fields": fields, "checks": slip.check(db.connect(), fields), "read_by": read_by}
+    con = db.connect()
+    checks = slip.check(con, fields)
+    return {"fields": fields, "checks": checks, "read_by": read_by, "complaint": slip.complaint(con, fields, checks),
+            "sale": slip.sale(con, fields)}
 
 
 @app.get("/api/dashboard/brief")
@@ -492,22 +495,34 @@ def scheme_answer(body: SchemeIn):
 
 
 @app.get("/api/schemes")
-def scheme_list():
-    """Every passage we answer from: title, publisher, date and link."""
+def scheme_list(crop: str | None = Query(None, max_length=30)):
+    """Every passage we answer from: title, publisher, date and link. With a crop: that crop's passages, quoted, for
+    My Mandi (picked by code from the crops each passage names; no LLM)."""
+    if crop:
+        return schemes.for_crop(crop)
     return [{k: p[k] for k in ("id", "title", "publisher", "official", "date", "url")} for p in schemes.passages()]
 
 
 class ComplaintIn(BaseModel):
-    text: str = Field(min_length=3, max_length=500)
+    text: str = Field("", max_length=500)
     lang: str = "hi"                                  # en, else Hindi
     channel: str = Field("web", max_length=20)
+    problem: str | None = Field(None, max_length=20)  # or picked by code from a failed slip check (no words)
+    place: str | None = Field(None, max_length=10)
+    district: str | None = Field(None, max_length=40)
 
 
 @app.post("/api/complaint")
 def complaint_answer(body: ComplaintIn, tasks: BackgroundTasks):
     """A complaint: the LLM picks the problem and where; code names the offices and numbers; officials get a count,
     saved after the reply so the farmer never waits on the database."""
-    u = complaint.understand(body.text)
+    if body.problem:
+        if not (u := complaint.given(body.problem, body.place or "unknown", body.district)):
+            raise HTTPException(422, "unknown problem or place")
+    elif len(body.text.strip()) >= 3:
+        u = complaint.understand(body.text)
+    else:
+        raise HTTPException(422, "say what happened")
     tasks.add_task(complaint.record, u, body.channel, today_ist())
     return {**complaint.reply(u, body.lang), "counted": complaint.pg.enabled()}
 
