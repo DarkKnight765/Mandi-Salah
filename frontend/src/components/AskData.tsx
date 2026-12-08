@@ -7,6 +7,7 @@ import { askDashboard, type DashAnswer, type DashRow } from '../lib/api'
 import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
+import DetailSection from './DetailSection'
 import { MicButton } from './FollowUp'
 import { Note } from './ui'
 
@@ -49,8 +50,7 @@ export default function AskData() {
   const title = q?.kind ? [c.kinds[q.kind], crop, q.district, c.days(q.days)].filter(Boolean).join(' · ') : ''
 
   return (
-    <section aria-labelledby="askdata-h" className="panel p-4">
-      <h2 id="askdata-h" className="h-sec">{c.h}</h2>
+    <DetailSection id="askdata-h" title={c.h}>
       <form onSubmit={submit} aria-busy={busy} className="mt-2.5 flex flex-wrap gap-2">
         <label className="min-w-0 grow basis-full sm:basis-64">
           <span className="sr-only">{c.label}</span>
@@ -107,6 +107,6 @@ export default function AskData() {
           </div>
         )}
       </div>
-    </section>
+    </DetailSection>
   )
 }

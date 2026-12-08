@@ -4,13 +4,22 @@
 import type { ReactNode } from 'react'
 import type { Facts } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, type UiLang } from '../lib/i18n'
+import DetailSection from './DetailSection'
 import { Icon, Plate, Sign, directionsUrl } from './ui'
 
 const b = (x: ReactNode) => <b className="font-bold">{x}</b>
 const link = (url: string, label: string) => <a href={url} target="_blank" rel="noreferrer" className="link">{label}</a>
 const est = (hi: boolean) => <Plate assumed>{hi ? 'अनुमानित' : 'estimated'}</Plate>
 
-export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: UiLang; namesHi: Record<string, string>; lead?: boolean }) {
+function ProcurementDetails({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <DetailSection id="msp-h" title={title}>
+      <Sign tone="blue" aria-labelledby="msp-h">{children}</Sign>
+    </DetailSection>
+  )
+}
+
+export default function MspSign({ f, lang, namesHi }: { f: Facts; lang: UiLang; namesHi: Record<string, string> }) {
   const s = f.msp
   const hi = lang === 'hi'
   const crop = cropName(f.crop, lang)
@@ -18,8 +27,7 @@ export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: Ui
 
   if (s?.known && !s.has_msp && schemes.length) {
     return (
-      <Sign tone="blue" aria-labelledby="msp-h">
-        <h2 id="msp-h" className="h-sec flex items-center gap-2"><Icon name="info" className="size-5" />{hi ? 'MSP और सरकारी मदद' : 'MSP and government help'}</h2>
+      <ProcurementDetails title={hi ? 'MSP और सरकारी मदद' : 'MSP and government help'}>
         <p className="mt-1.5">{hi ? `${crop} पर MSP नहीं है।` : `${crop} has no MSP.`}</p>
         {schemes.map((x) => (
           <div key={x.name.en} className="mt-3 border-t border-reflect/25 pt-2.5">
@@ -32,7 +40,7 @@ export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: Ui
             </p>
           </div>
         ))}
-      </Sign>
+      </ProcurementDetails>
     )
   }
   if (!s?.known || !s.has_msp || !s.msp_rs_per_qtl) return null
@@ -66,11 +74,8 @@ export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: Ui
   })()
 
   return (
-    <Sign tone="blue" aria-labelledby="msp-h" arrive={lead ? f.today : undefined}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 id="msp-h" className="h-sec flex items-center gap-2"><Icon name="rupee" className="size-5" />{hi ? 'MSP और सरकारी ख़रीद' : 'MSP and government buying'}</h2>
-        {s.season && <span className="text-sm font-semibold text-facility-ink">{s.season}</span>}
-      </div>
+    <ProcurementDetails title={hi ? 'MSP और सरकारी ख़रीद' : 'MSP and government buying'}>
+      {s.season && <p className="text-sm font-semibold text-facility-ink">{s.season}</p>}
       <p className="mt-2 text-[2rem] font-extrabold leading-none tracking-[-0.01em]">{rupees(s.msp_rs_per_qtl)} <span className="text-base font-bold text-facility-ink">{hi ? 'प्रति क्विंटल' : 'a quintal'}</span></p>
       <p className="mt-2 leading-relaxed">{hi ? <>{crop} का MSP।</> : <>The MSP for {crop.toLowerCase()}.</>}{' '}{status}</p>
 
@@ -152,6 +157,6 @@ export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: Ui
         {s.centres?.source_url && s.buying === 'centres' && <Plate><a href={s.centres.source_url} target="_blank" rel="noreferrer">{hi ? 'पंजीकरण और भुगतान' : 'registration and payment'}</a></Plate>}
         {s.verify && <Plate assumed>{hi ? 'एक और आधिकारिक स्रोत से जाँच बाकी' : 'awaiting a second official source'}</Plate>}
       </p>
-    </Sign>
+    </ProcurementDetails>
   )
 }
