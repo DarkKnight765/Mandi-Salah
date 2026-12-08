@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, questions, schemes, slip, sms, telegram, whatsapp
+from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, pg, questions, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -453,6 +453,29 @@ def check_slip(body: SlipIn):
     checks = slip.check(con, fields)
     return {"fields": fields, "checks": checks, "read_by": read_by, "complaint": slip.complaint(con, fields, checks),
             "sale": slip.sale(con, fields)}
+
+
+@app.post("/api/slip/share")
+def share_slip(body: SlipIn):
+    """The farmer shares a checked slip's charges with the officials' count: code checks the figures again and keeps
+    only rates and which checks failed (slip.report), never the photo, a name, a phone or an amount."""
+    if body.fields is None:
+        raise HTTPException(422, "send the checked figures")
+    con = db.connect()
+    fields = slip.clean(body.fields)
+    r = slip.report(con, fields, slip.check(con, fields))
+    if r is None:
+        raise HTTPException(422, "the slip needs a weight, a rate and a mandi we know")
+    ok = slip.share(r, today_ist())
+    if pg.enabled() and not ok:
+        raise HTTPException(503, "the count could not be saved just now; try again")
+    return {"shared": ok, "report": r}
+
+
+@app.get("/api/charges/summary")
+def charges_summary(days: int = Query(30, ge=1, le=365)):
+    """Charges on the slips farmers shared, by mandi, against the charges we assume; null without the database."""
+    return slip.charges_summary(today_ist(), days)
 
 
 @app.get("/api/dashboard/brief")

@@ -47137,5 +47137,176 @@
    "near_km": 0.0,
    "hold_cost": 0
   }
- ]
+ ],
+ "more_crops": {
+  "crops": [
+   "wheat",
+   "mustard",
+   "onion"
+  ],
+  "period": [
+   "2025-10-15",
+   "2026-11-04"
+  ],
+  "generated_at": "2026-12-08T14:15:24+00:00",
+  "summary": {
+   "overall": {
+    "decisions": 687,
+    "mean_gain_per_qtl": 67.3,
+    "median_gain_per_qtl": 0.0,
+    "advice_differed": 305,
+    "mean_gain_when_differed": 151.6,
+    "median_gain_when_differed": 97.8,
+    "share_differed_and_won": 0.79,
+    "share_differed_and_lost": 0.21,
+    "mean_gain_per_load": 2692
+   },
+   "by_era": {
+    "Oct 2025 onward (data.gov.in, variety level)": {
+     "decisions": 687,
+     "mean_gain_per_qtl": 67.3,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 305,
+     "mean_gain_when_differed": 151.6,
+     "median_gain_when_differed": 97.8,
+     "share_differed_and_won": 0.79,
+     "share_differed_and_lost": 0.21,
+     "mean_gain_per_load": 2692
+    }
+   },
+   "by_crop": {
+    "mustard": {
+     "decisions": 191,
+     "mean_gain_per_qtl": 83.8,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 93,
+     "mean_gain_when_differed": 172.1,
+     "median_gain_when_differed": 173.3,
+     "share_differed_and_won": 0.72,
+     "share_differed_and_lost": 0.28,
+     "mean_gain_per_load": 3352
+    },
+    "onion": {
+     "decisions": 203,
+     "mean_gain_per_qtl": 113.9,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 97,
+     "mean_gain_when_differed": 238.5,
+     "median_gain_when_differed": 173.7,
+     "share_differed_and_won": 0.84,
+     "share_differed_and_lost": 0.16,
+     "mean_gain_per_load": 4558
+    },
+    "wheat": {
+     "decisions": 293,
+     "mean_gain_per_qtl": 24.2,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 115,
+     "mean_gain_when_differed": 61.7,
+     "median_gain_when_differed": 50.4,
+     "share_differed_and_won": 0.82,
+     "share_differed_and_lost": 0.18,
+     "mean_gain_per_load": 969
+    }
+   },
+   "by_action": {
+    "move": {
+     "decisions": 305,
+     "mean_gain_per_qtl": 151.6,
+     "median_gain_per_qtl": 97.8,
+     "advice_differed": 305,
+     "mean_gain_when_differed": 151.6,
+     "median_gain_when_differed": 97.8,
+     "share_differed_and_won": 0.79,
+     "share_differed_and_lost": 0.21,
+     "mean_gain_per_load": 6063
+    },
+    "sell_here": {
+     "decisions": 382,
+     "mean_gain_per_qtl": 0.0,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 0,
+     "mean_gain_when_differed": null,
+     "median_gain_when_differed": null,
+     "share_differed_and_won": null,
+     "share_differed_and_lost": null,
+     "mean_gain_per_load": 0
+    }
+   },
+   "by_district": {
+    "Barabanki": {
+     "decisions": 122,
+     "mean_gain_per_qtl": 136.4,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 67,
+     "mean_gain_when_differed": 248.4,
+     "median_gain_when_differed": 86.1,
+     "share_differed_and_won": 0.76,
+     "share_differed_and_lost": 0.24,
+     "mean_gain_per_load": 5457
+    },
+    "Hardoi": {
+     "decisions": 117,
+     "mean_gain_per_qtl": 77.8,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 57,
+     "mean_gain_when_differed": 159.7,
+     "median_gain_when_differed": 77.0,
+     "share_differed_and_won": 0.81,
+     "share_differed_and_lost": 0.19,
+     "mean_gain_per_load": 3112
+    },
+    "Lucknow": {
+     "decisions": 116,
+     "mean_gain_per_qtl": -12.9,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 34,
+     "mean_gain_when_differed": -44.0,
+     "median_gain_when_differed": 96.1,
+     "share_differed_and_won": 0.76,
+     "share_differed_and_lost": 0.24,
+     "mean_gain_per_load": -516
+    },
+    "Rae Bareli": {
+     "decisions": 110,
+     "mean_gain_per_qtl": 61.3,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 53,
+     "mean_gain_when_differed": 127.3,
+     "median_gain_when_differed": 105.3,
+     "share_differed_and_won": 0.77,
+     "share_differed_and_lost": 0.23,
+     "mean_gain_per_load": 2454
+    },
+    "Sitapur": {
+     "decisions": 119,
+     "mean_gain_per_qtl": 112.6,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 47,
+     "mean_gain_when_differed": 285.1,
+     "median_gain_when_differed": 141.2,
+     "share_differed_and_won": 0.85,
+     "share_differed_and_lost": 0.15,
+     "mean_gain_per_load": 4504
+    },
+    "Unnao": {
+     "decisions": 103,
+     "mean_gain_per_qtl": 17.8,
+     "median_gain_per_qtl": 0.0,
+     "advice_differed": 47,
+     "mean_gain_when_differed": 38.9,
+     "median_gain_when_differed": 98.6,
+     "share_differed_and_won": 0.81,
+     "share_differed_and_lost": 0.19,
+     "mean_gain_per_load": 711
+    }
+   }
+  },
+  "skipped_typos": 11,
+  "caveats": [
+   "History for these crops starts in Oct 2025 (data.gov.in), so the outlook has no past seasons to go on: every decision is sell here or move, never wait.",
+   "A decision is left out when either sale would be valued at a likely typo: over twice or under half the UP-wide median for the same variety and grade that day (wheat and mustard, which have an MSP; the engine already never recommends such a price). The potato and paddy results above do not apply this filter.",
+   "Same load, vehicle, districts, assumed costs and caveats as above."
+  ]
+ }
 }

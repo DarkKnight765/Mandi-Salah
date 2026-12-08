@@ -166,3 +166,15 @@ def test_a_longer_hold_horizon_is_judged_but_the_calendar_still_shows_fourteen_d
                           rule_overrides={"min_hold_win_share": 0.6, "hold_horizon_days": 30})
     assert f["action"] == "store" and f["hold_days"] == 30 and f["sell_on"] == "2025-12-20"
     assert len(f["calendar"]["days"]) == 14 and f["calendar"]["sell_window"] == []   # the sale day is past the grid
+
+
+def test_backtest_will_not_value_a_sale_at_a_typo_price(tmp_path):
+    from app import backtest, db
+    from test_dashboard import DAY, row
+    con = db.connect(tmp_path / "t.db")
+    db.upsert_prices(con, [row(f"M{i} APMC", "Mustard", 6000 + 50 * i) for i in range(5)]
+                     + [row("Banthara APMC", "Mustard", 17100)])
+    is_typo = lambda price: backtest.typo(con, ["Mustard"], "Other|FAQ", DAY.isoformat(), price)
+    assert is_typo(17100) and is_typo(2500) and not is_typo(6300)
+    # too few mandis that day for a UP median: nothing is called a typo
+    assert not backtest.typo(con, ["Mustard"], "Other|FAQ", "2026-11-30", 17100)

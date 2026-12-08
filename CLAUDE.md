@@ -324,7 +324,8 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     publishing the app. Changing app settings through the API is disabled for this app; use the dashboard.
 - [ ] UptimeRobot monitor on `/api/health` every 5 min (user account needed).
 - [x] (4 Dec) **Daily collector and publish, unattended:** Task Scheduler "MandiSalah Collector", 18:30 IST, runs
-      `scripts/collect_daily.cmd`.
+      `scripts/collect_daily.cmd`. (8 Dec, user OK) A second daily trigger at 21:30 catches a day whose prices were
+      not out at 18:30 (8 Dec: 0 rows at 18:30); an unchanged snapshot is not pushed.
   - It pulls data.gov.in (3 tries, 10 min apart), builds the snapshot and pushes it to main, so Render redeploys
     with the day's prices.
   - The push goes through a separate worktree, `C:\Users\harsh\.mandi-salah-publish`, detached at origin/main and
@@ -889,6 +890,26 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   and both UI languages checked at 360 px (no sideways scroll). A second direction, Chikankari, was stopped by the
   user. `DESIGN.md` still describes Panchang until it is rewritten from the shipped build. The Android app's status
   bar colour is compiled into the APK (brand red); rebuild it to match the dark site.
+- [x] (8 Dec) **Charges on farmers' slips, for officials** (user asked for more features; the idea list's "farmer
+  reports feed the dashboard"). After the slip check, "Share these charges with officials" (`POST /api/slip/share`):
+  code checks the figures again and keeps, by mandi and district, only rates (commission %, labour and weighing per
+  quintal, the gap to the mandi's own report) and which checks failed (`slip.report`; Postgres `slip_reports`). Never
+  the photo, a name, a phone, the weight or an amount; the slip page and `/privacy` say so. The dashboard's box
+  (`GET /api/charges/summary`) puts mandis whose slips charged more or paid under the mandi's report first, and sets
+  farmers' median charges (with the count) against the `costs.yaml` rates. Nothing changes those rates by itself: a
+  person does. Farmer-shared, not verified; anyone can share (no rate limit, demo scale). Checked against Neon end to
+  end (slip → share → dashboard, both languages, 360 and 1440 px); the test rows were removed.
+- [x] (8 Dec) **Backtest for wheat, mustard and onion** (`python -m app.backtest --more-only` updates only this
+  section of `evidence.json`; a full run writes it too; `/evidence` shows it under the crop and district table). Same
+  engine, load, districts and assumed costs, on data.gov.in history only (15 Oct 2025 to 4 Nov 2026), so no outlook and
+  never "wait". Kept apart from the potato and paddy headline, which is unchanged (+65.4, +91.7, 86%).
+  - A first run valued some mustard sales at feed typos (Banthara Rs 17,100 while UP sat near 6,000: one decision at
+    +11,512/qtl, another at -10,705). So this section leaves out a decision when either realized price is over twice or
+    under half the UP-wide median for the same class that day (`backtest.typo`, the engine's own `slip_test`; MSP crops
+    only, so not onion): 11 left out. The headline does not apply this filter (the page says so).
+  - **Result, 687 decisions:** the advice differed 305 times, won 79%, mean +152/qtl when it differed. Mustard 93 of
+    191, won 72%, +172 (median +173). Onion 97 of 203, won 84%, +239 (median +174). Wheat 115 of 293, won 82%, +62
+    (median +50). About 10 minutes on the full database.
 - [x] (8 Dec) **Looks: night or day, and a crop's field** (user asked; `lib/theme.ts`, the sun/moon button in the
   header). Night is the default (the shipped Highway look); Day is a light ground for phones in sunlight (type
   15.8:1, muted 6.5:1; signs keep their night colours, so green, blue and yellow mean the same). The road's verges can

@@ -19,7 +19,7 @@ export default function NotFound() {
         <h1 id="nf-h" className="mt-5 text-[2rem] font-extrabold leading-tight sm:text-[2.5rem]">{c.h1}</h1>
         <p className="mt-2 max-w-[52ch] text-muted">{c.p}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/" className="btn btn-primary">{c.ask}<Icon name="arrow" turn={90} className="size-5" /></Link>
+          <Link to="/ask" className="btn btn-primary">{c.ask}<Icon name="arrow" turn={90} className="size-5" /></Link>
           <Link to="/dashboard" className="btn btn-line">{c.watch}</Link>
         </div>
       </Sign>

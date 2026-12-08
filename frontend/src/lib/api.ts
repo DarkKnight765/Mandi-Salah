@@ -261,6 +261,16 @@ export const cropSchemes = (crop: string) =>
   call<(SchemeSource & { lang: string; quote: string })[]>(`/api/schemes?crop=${encodeURIComponent(crop)}`)
 /** the sale as read off a checked slip by code, for My Mandi */
 export interface SlipSale { crop: string | null; mandi: string | null; date: string | null; qty: number; rate: number; paid: number | null }
+/** share a checked slip's charges with the officials' count: the server checks again and keeps rates and failed checks only */
+export const shareSlip = (fields: SlipFields) =>
+  call<{ shared: boolean }>('/api/slip/share', { method: 'POST', body: JSON.stringify({ fields }) })
+
+/** charges on the slips farmers shared, by mandi, against the charges our sums assume (null without the database) */
+export interface ChargeSummary { since: string; today: string; total: number; assumed: boolean
+  overall: Record<'commission_pct' | 'labour_per_qtl' | 'weighing_per_qtl', { median: number | null; n: number; usual: number }>
+  mandis: { mandi: string; mandi_hi: string; district: string | null; district_hi: string | null; n: number; charged_more: number
+    below_report: number; commission_pct: number | null; labour_per_qtl: number | null; weighing_per_qtl: number | null }[] }
+export const getChargeSummary = (days = 30) => call<ChargeSummary | null>(`/api/charges/summary?days=${days}`)
 
 /** My Mandi on every phone: Google sign-in, then the copy kept on the server under our own token (lib/mine.ts) */
 export const accountConfig = () => call<{ client_id: string; enabled: boolean }>('/api/me/config')
@@ -355,6 +365,8 @@ export interface Evidence {
   language_eval?: LanguageEval
   followup_eval?: FollowupEval
   ml_compare?: MlCompare
+  more_crops?: { crops: string[]; period: [string, string]; skipped_typos: number
+    summary: { overall: BacktestStats; by_crop: Record<string, BacktestStats> } | null }
 }
 
 type FollowRuns = Record<string, { n: number; rules: number; llm?: number; llm_fell_back?: number }>

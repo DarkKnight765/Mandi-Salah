@@ -5,7 +5,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app import db, ml_compare
+pytest.importorskip("sklearn")    # offline-only dependency (requirements-offline.txt)
+
+from app import db, ml_compare  # noqa: E402
 from app.engine import forecast, rules
 
 
