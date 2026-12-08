@@ -449,7 +449,9 @@ def check_slip(body: SlipIn):
         fields = slip.clean(body.fields)
     else:
         raise HTTPException(422, "send a photo or the figures")
-    return {"fields": fields, "checks": slip.check(db.connect(), fields), "read_by": read_by}
+    con = db.connect()
+    checks = slip.check(con, fields)
+    return {"fields": fields, "checks": checks, "read_by": read_by, "complaint": slip.complaint(con, fields, checks)}
 
 
 @app.get("/api/dashboard/brief")
@@ -498,16 +500,25 @@ def scheme_list():
 
 
 class ComplaintIn(BaseModel):
-    text: str = Field(min_length=3, max_length=500)
+    text: str = Field("", max_length=500)
     lang: str = "hi"                                  # en, else Hindi
     channel: str = Field("web", max_length=20)
+    problem: str | None = Field(None, max_length=20)  # or picked by code from a failed slip check (no words)
+    place: str | None = Field(None, max_length=10)
+    district: str | None = Field(None, max_length=40)
 
 
 @app.post("/api/complaint")
 def complaint_answer(body: ComplaintIn, tasks: BackgroundTasks):
     """A complaint: the LLM picks the problem and where; code names the offices and numbers; officials get a count,
     saved after the reply so the farmer never waits on the database."""
-    u = complaint.understand(body.text)
+    if body.problem:
+        if not (u := complaint.given(body.problem, body.place or "unknown", body.district)):
+            raise HTTPException(422, "unknown problem or place")
+    elif len(body.text.strip()) >= 3:
+        u = complaint.understand(body.text)
+    else:
+        raise HTTPException(422, "say what happened")
     tasks.add_task(complaint.record, u, body.channel, today_ist())
     return {**complaint.reply(u, body.lang), "counted": complaint.pg.enabled()}
 
