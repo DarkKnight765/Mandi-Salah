@@ -25,6 +25,8 @@ export const copy = {
     shareWhat: 'Only the mandi, the crop, the date, each charge as a rate and which checks failed go into a count on the officials’ dashboard. Not the photo, your name, your phone, the weight or any amount.',
     shared: 'Shared. Officials see it in the count of charges by mandi.', sharedOff: 'The count is not switched on here, so nothing was shared.',
     dashboard: 'See the dashboard →',
+    shareNoMandi: 'This slip can’t be counted: it needs a weight, a rate and a mandi we recognise. Correct the mandi name and check again.',
+    shareFailed: 'It could not be shared just now. Please try again.',
   },
   hi: {
     h1: 'अपनी बिक्री पर्ची जाँचें',
@@ -45,6 +47,8 @@ export const copy = {
     shareWhat: 'अधिकारियों के डैशबोर्ड की गिनती में सिर्फ़ मंडी, फ़सल, तारीख़, हर कटौती की दर और कौन-सी जाँच ग़लत निकली, जाते हैं। फ़ोटो, आपका नाम, फ़ोन, तौल या कोई रक़म नहीं।',
     shared: 'भेज दिया। अधिकारी इसे मंडी-वार कटौतियों की गिनती में देखेंगे।', sharedOff: 'यहाँ गिनती चालू नहीं है, इसलिए कुछ नहीं भेजा गया।',
     dashboard: 'डैशबोर्ड देखें →',
+    shareNoMandi: 'यह पर्ची गिनी नहीं जा सकती: इसके लिए तौल, दर और ऐसी मंडी चाहिए जिसे हम पहचानते हों। मंडी का नाम सुधारें और फिर से जाँचें।',
+    shareFailed: 'अभी भेजा नहीं जा सका। फिर कोशिश करें।',
   },
 }
 

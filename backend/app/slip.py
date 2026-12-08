@@ -216,7 +216,13 @@ def report(con, f: dict, checks: list[dict]) -> dict | None:
     return {"mandi": m["name"], "district": m["district"], "crop": crops.find_crop((f.get("crop_text") or "").lower()),
             "sale_day": on.isoformat() if on else None, "commission_pct": by.get("commission", {}).get("pct"),
             "labour_per_qtl": by.get("labour", {}).get("per_qtl"), "weighing_per_qtl": by.get("weighing", {}).get("per_qtl"),
-            "rate_gap_rs": by.get("market", {}).get("gap"), "flags": [c["key"] for c in checks if c["ok"] is False]}
+            "rate_gap_rs": by.get("market", {}).get("gap"), "flags": [c["key"] for c in checks if against(c)]}
+
+
+def against(c: dict) -> bool:
+    """A failed check that went against the farmer. A slip whose total or payment is above our sums (a fee the buyer
+    paid, say) failed the check but took nothing off the farmer, as complaint() also reads it."""
+    return c["ok"] is False and not (c["key"] in ("net", "gross") and c.get("diff", 0) >= 0)
 
 
 def share(r: dict, today: date) -> bool:

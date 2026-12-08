@@ -154,7 +154,7 @@ export default function Slip() {
                 <button type="button" className="btn btn-line mt-3" disabled={shared === 'busy'}
                         onClick={async () => {
                           setShared('busy')
-                          try { setShared((await shareSlip(checked)).shared ? 'yes' : 'off') } catch (x) { setShared((x as Error).message) }
+                          try { setShared((await shareSlip(checked)).shared ? 'yes' : 'off') } catch (x) { setShared((x as { status?: number }).status === 422 ? c.shareNoMandi : c.shareFailed) }
                         }}>{shared === 'busy' ? c.sharing : c.share}</button>
                 {shared && shared !== 'busy' && <Note kind="stop" role="alert" className="mt-3">{shared}</Note>}
               </>

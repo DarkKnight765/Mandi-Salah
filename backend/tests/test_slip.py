@@ -104,6 +104,15 @@ def test_a_shared_slip_keeps_only_rates_and_failed_checks_and_the_dashboard_rank
     # no amount, weight or words leave the slip: only rates and check names
     assert not {"weight_qtl", "net_rs", "gross_rs", "mandi_text", "farmer"} & set(kept)
     assert c.post("/api/slip/share", json={"fields": {**SLIP, "mandi_text": "kahin aur"}}).status_code == 422
+    # paid more than the sums give (a fee the buyer paid): the check fails, but nothing went against the farmer
+    saved.clear()
+    c.post("/api/slip/share", json={"fields": {**SLIP, "net_rs": 82380}})
+    assert "net" not in saved[0]["flags"] and "weighing" in saved[0]["flags"]
+    # the database is set up but the save fails: say so, don't claim the count is off
+    monkeypatch.setattr(settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(slip, "share", lambda r, today: False)
+    assert c.post("/api/slip/share", json={"fields": SLIP}).status_code == 503
+    monkeypatch.setattr(settings, "database_url", "")
     assert c.post("/api/slip/share", json={}).status_code == 422
 
     usual = {"commission_pct": 2.0, "hammali_rs_per_qtl": 8, "weighing_rs_per_qtl": 2, "assumption": True, "source": "x"}

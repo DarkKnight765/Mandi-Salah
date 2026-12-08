@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, questions, schemes, slip, sms, telegram, whatsapp
+from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, pg, questions, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -466,7 +466,10 @@ def share_slip(body: SlipIn):
     r = slip.report(con, fields, slip.check(con, fields))
     if r is None:
         raise HTTPException(422, "the slip needs a weight, a rate and a mandi we know")
-    return {"shared": slip.share(r, today_ist()), "report": r}
+    ok = slip.share(r, today_ist())
+    if pg.enabled() and not ok:
+        raise HTTPException(503, "the count could not be saved just now; try again")
+    return {"shared": ok, "report": r}
 
 
 @app.get("/api/charges/summary")

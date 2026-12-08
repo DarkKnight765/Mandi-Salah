@@ -10,7 +10,7 @@ import { copy } from '../copy/dashboard'
 import { getBrief, getChargeSummary, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ChargeSummary, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { saveCsv, type Cell } from '../lib/csv'
-import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
 
@@ -145,14 +145,14 @@ function Charges({ lang }: { lang: UiLang }) {
         none: 'अभी तक कोई पर्ची नहीं भेजी गई। किसान पर्ची जाँच के बाद भेजते हैं:', slip: 'पर्ची जाँच →',
         mandi: 'मंडी', slips: 'पर्चियाँ', more: 'ज़्यादा कटा', below: 'मंडी भाव से कम', commission: 'आढ़त', labour: 'पल्लेदारी /क्विं.', weighing: 'तौलाई /क्विं.',
         paid: (n: number) => (n === 1 ? '1 पर्ची से' : `${num(n)} पर्चियों का मध्य`), usual: (x: string) => `हमारा अनुमान ${x}`,
-        rule: 'हमारे हिसाब में ये अनुमानित दरें हैं; इन्हें कोई व्यक्ति ही बदलता है, किसानों की पर्चियाँ अपने-आप नहीं।' }
+        rule: 'हमारे हिसाब में ये अनुमानित दरें हैं; इन्हें कोई व्यक्ति ही बदलता है, किसानों की पर्चियाँ अपने-आप नहीं। “ज़्यादा कटा”: पर्ची का हिसाब किसान के ख़िलाफ़ कम निकला, या कोई कटौती हमारी अनुमानित दर से ऊपर थी।' }
     : { h: 'Charges on farmers’ slips', lead: (a: string, b: string) => `${a} to ${b}: slips farmers shared after checking them. Only the mandi, crop, date, each charge as a rate and which checks failed; never the photo, a name or an amount. Farmer-shared, not verified.`,
         none: 'No slips shared yet. Farmers share them after the slip check:', slip: 'Slip check →',
         mandi: 'Mandi', slips: 'Slips', more: 'Charged more', below: 'Under the mandi’s rate', commission: 'Commission', labour: 'Labour /qtl', weighing: 'Weighing /qtl',
         paid: (n: number) => (n === 1 ? 'from 1 slip' : `median of ${num(n)} slips`), usual: (x: string) => `we assume ${x}`,
-        rule: 'Our sums use estimated charges; a person changes them, never the shared slips by themselves.' }
+        rule: 'Our sums use estimated charges; a person changes them, never the shared slips by themselves. “Charged more”: the slip’s own sums came out short for the farmer, or a charge sat above our assumed rate.' }
   const pct = (x: number | null) => (x == null ? '–' : `${x.toLocaleString(hi ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 1 })}%`)
-  const rs = (x: number | null) => (x == null ? '–' : rupees(x))
+  const rs = (x: number | null) => (x == null ? '–' : `₹${x.toLocaleString(hi ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 1 })}`)
   const cols = [['commission_pct', t.commission, pct], ['labour_per_qtl', t.labour, rs], ['weighing_per_qtl', t.weighing, rs]] as const
   return (
     <Section id="chg-h">
