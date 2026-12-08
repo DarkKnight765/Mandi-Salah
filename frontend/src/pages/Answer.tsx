@@ -8,6 +8,7 @@ import TakeHome from '../components/TakeHome'
 import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option, type Slots } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
+import { remember, saveMine } from '../lib/mine'
 import { useSpeaker } from '../lib/speech'
 
 const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
@@ -168,12 +169,13 @@ export default function Answer() {
   const [error, setError] = useState('')
   const [switching, setSwitching] = useState<AnswerLang | null>(null)
   const [reasking, setReasking] = useState(false)
+  const [saved, setSaved] = useState(false)
   const navigate = useNavigate()
   const speaker = useSpeaker(data?.answer.lang === 'en' ? 'en' : 'hi')
 
   useEffect(() => {
     let live = true
-    getAnswer(id, undefined, q).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message))
+    getAnswer(id, undefined, q).then((d) => { if (live) { setData(d); remember(d) } }).catch((e: Error) => live && setError(e.message))
     return () => { live = false }
   }, [id, q])
 
@@ -286,7 +288,13 @@ export default function Answer() {
       {f.price_date && <p>{t.source}: <b className="font-semibold text-ink">{sourceName(f)}, {day(f.price_date, lang, true)}</b></p>}
       {f.assumed && <p>{t.costs}: <span className="font-semibold text-assumed">{t.assumed}</span></p>}
       {f.calendar && <p>{t.history}: CEDA Agri Market Data, Ashoka University</p>}
-      <Link to="/" className="mt-3 inline-block text-sm font-semibold text-ink">{t.askAgain}</Link>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {f.qty_qtl && f.action !== 'msp_only' ? (saved
+          ? <Link to="/my" className="text-sm font-semibold text-ink">{t.savedMine}</Link>
+          : <button type="button" onClick={() => { saveMine(data); setSaved(true) }}
+                    className="min-h-10 border-[1.5px] border-ink px-3 text-sm font-semibold text-ink hover:bg-paper-dim">{t.saveMine}</button>) : null}
+        <Link to="/" className="text-sm font-semibold text-ink">{t.askAgain}</Link>
+      </div>
     </>
   )
 

@@ -10,6 +10,7 @@ import Ask from './pages/Ask'
 import Dashboard from './pages/Dashboard'
 import Evidence from './pages/Evidence'
 import Mandi from './pages/Mandi'
+import My from './pages/My'
 import Notice from './pages/Notice'
 import Slip from './pages/Slip'
 
@@ -40,6 +41,7 @@ function App() {
           <Route path="mandi/:market" element={<Mandi />} />
           <Route path="slip" element={<Slip />} />
           <Route path="notice" element={<Notice />} />
+          <Route path="my" element={<My />} />
         </Routes>
       </BrowserRouter>
     </UiLangContext.Provider>

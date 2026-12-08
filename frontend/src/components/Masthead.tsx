@@ -3,7 +3,7 @@ import { useUi } from '../lib/i18n'
 
 export default function Masthead() {
   const { lang, setLang } = useUi()
-  const nav: [string, string, string][] = [['/', 'Ask', 'सवाल'], ['/dashboard', 'Mandi watch', 'निगरानी'], ['/evidence', 'Evidence', 'सबूत']]
+  const nav: [string, string, string][] = [['/', 'Ask', 'सवाल'], ['/my', 'My Mandi', 'मेरी मंडी'], ['/dashboard', 'Mandi watch', 'निगरानी'], ['/evidence', 'Evidence', 'सबूत']]
   const links = (cls: string) => nav.map(([to, en, hi]) => (
     <NavLink key={to} to={to} end
              className={({ isActive }) => `${cls} text-sm font-semibold text-white ${isActive ? 'underline decoration-2' : 'no-underline hover:underline'}`}>

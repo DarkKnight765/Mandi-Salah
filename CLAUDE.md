@@ -764,6 +764,13 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   polish only the body paragraph, under the number guard and the meaning check. The official edits it, then copies
   or prints it (print shows the letter only); nothing is sent. A sale no longer on the lists (or older than 31 days)
   gives 404. Real drafts on the 7 Dec snapshot: 1-3 s each. 191 tests.
+- [x] (8 Dec) **"My Mandi", the farmer's own page** (`/my`, `pages/My.tsx`, `lib/mine.ts`; in the masthead): the
+  farmer's crop, load and place, saved on the phone only (localStorage), from a short form (which asks the usual
+  parser) or "Save as My Mandi" on any answer. Each visit asks the engine again with today's prices (channel
+  `my_mandi`) and shows the verdict and take-home (for a purchase-centre answer, the centre's take-home and its gain
+  over the mandi), the last 14 days at the advised mandi as a small line, the days left in the MSP buying window,
+  and the answers opened on this phone (20 kept; the same question on the same day keeps the latest). A link to the
+  full answer. Frontend only. Google sign-in to copy it across phones waits for the OAuth client and a database.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
