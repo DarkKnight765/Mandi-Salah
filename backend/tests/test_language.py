@@ -253,3 +253,17 @@ def test_voice_notes_can_use_their_own_key_and_address(monkeypatch):
     monkeypatch.setattr(settings, "stt_base_url", "https://api.groq.com/openai/v1/")
     stt.transcribe(b"ogg")
     assert seen == {"url": "https://api.groq.com/openai/v1/audio/transcriptions", "auth": "Bearer stt-key"}
+
+
+@pytest.mark.parametrize("text, first, also", [
+    ("40 quintal aloo aur 20 quintal tamatar, lucknow", ("potato", 40), [("tomato", 20)]),
+    ("aloo 40 quintal, tamatar 20 quintal barabanki", ("potato", 40), [("tomato", 20)]),
+    ("मेरे पास 40 क्विंटल आलू और 20 क्विंटल टमाटर है", ("potato", 40), [("tomato", 20)]),
+    ("dhan 50 quintal aur makka 10 quintal, gehun bhi 5 quintal", ("paddy", 50), [("maize", 10), ("wheat", 5)]),
+    ("aloo aur tamatar 40 quintal", ("tomato", 40), [("potato", None)]),        # one load: never shared out
+    ("basmati dhan 30 quintal", ("basmati", 30), []),                            # one crop, said two ways
+    ("40 kuntal aloo, store karun?", ("potato", 40), []),
+])
+def test_each_crop_named_keeps_its_own_load(text, first, also):
+    s = rules_parser.parse(text)
+    assert (s.crop, s.quantity) == first and [(a.crop, a.quantity) for a in s.also] == also

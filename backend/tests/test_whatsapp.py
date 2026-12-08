@@ -110,3 +110,30 @@ def test_a_failed_delivery_is_logged_with_its_reason(api, caplog):
     assert PHONE not in caplog.text and api.sent == []                 # no reply to a receipt, no number logged
     recent = api.get("/api/whatsapp/recent").json()
     assert "131030" in recent[-1]["event"] and PHONE not in str(recent)
+
+
+def test_two_crops_in_one_message_each_get_an_answer(api):
+    """"40 kuntal aloo aur 30 kuntal dhan": both crops answered, each with its own link; a crop named without a load
+    is asked for, never guessed; a follow-up then concerns the crop just answered, not the old list again."""
+    t = compose.templates()
+    pin = {"latitude": NEAR["lat"], "longitude": NEAR["lon"]}
+    post(api, text(1, "40 kuntal aloo aur 30 kuntal dhan"))
+    assert api.sent[-1][1] == t["hi"]["wa_need_location"]              # the place first; both crops wait for it
+    post(api, {"from": PHONE, "id": "wamid.2", "type": "location", "location": pin})
+    body = api.sent[-1][1]
+    con = main.db.connect()
+    rows = con.execute("SELECT id, slots_json FROM advice_log ORDER BY rowid").fetchall()
+    assert [(json.loads(r["slots_json"])["crop"], json.loads(r["slots_json"])["quantity"]) for r in rows] == [
+        ("potato", 40), ("paddy", 30)]
+    first, second = body.split("\n\n———\n\n")                    # one answer after the other
+    assert f"/answer/{rows[0]['id']}?" in first and "प्रति क्विंटल" in first
+    assert "धान" in second or "1800-1800-150" in second                # the test data has no paddy prices: says so
+
+    post(api, text(3, "aloo 40 kuntal aur tamatar bhi hai"))            # tomato with no load of its own
+    body = api.sent[-1][1]
+    assert body.count("https://mandi.example/answer/") == 1
+    assert body.endswith(t["hi"]["also_need_qty"].format(crops="टमाटर", crop="टमाटर"))
+    n = con.execute("SELECT count(*) FROM advice_log").fetchone()[0]
+    post(api, text(4, "60 kuntal ho to?"))                              # about the potato just answered
+    assert con.execute("SELECT count(*) FROM advice_log").fetchone()[0] - n in (1, 2)
+    assert "टमाटर" not in api.sent[-1][1].split("———")[0] and "———" not in api.sent[-1][1]

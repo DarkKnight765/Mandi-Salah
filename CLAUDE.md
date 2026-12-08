@@ -943,6 +943,22 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - **Behaviour change:** answers asked from fields alone (no words) are not reworded by the LLM, which saves Groq's
     quota.
   - 224 backend tests and 11 frontend tests; CI now runs lint and the frontend tests too.
+- [x] (8 Dec) **Several crops in one question** (user asked): "40 quintal aloo aur 20 quintal tamatar" was answered
+  as 40 quintals of tomato. The parser kept one crop (the longest name) and the first quantity.
+  - Code finds every crop named (`crops.mentions`) and gives each its own quantity (`rules_parser.loads`): a quantity
+    belongs to the nearest crop not cut off from it by "aur"/"and"/a comma. When several crops are named, this
+    pairing outranks the LLM's one crop field. A crop with no quantity of its own is asked for, never guessed.
+  - The first crop with a quantity is answered first; the others ride in `Slots.also` (3 at most).
+  - **Web:** `/api/ask` returns `also`: each other crop's own answer (id, link, first sentence), or none when it
+    has no quantity. The answer page lists them under "You also asked about", with a quantity box for those
+    without one. The extra answers are asked from fields, so the LLM doesn't reword them (Groq's quota).
+  - **WhatsApp, Telegram, SMS:** every answer in one reply, separated by a rule, plus "send the crop with its
+    quantity" (`also_need_qty`) for one without. The other crops wait while a place is asked for; once
+    answered they are cleared, so "60 quintal ho to?" concerns the first crop.
+  - **IVR:** answers the first crop and says to ask about the others separately (`ivr_also`).
+  - **The Awadhi and Bhojpuri wording of both new sentences is not native-checked.**
+  - Checked: none of the 184 eval questions now reads as two crops. On the 7 Dec snapshot, three questions took
+    about 3 s each. 235 backend tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

@@ -419,3 +419,26 @@ def test_market_plan_without_a_load_flags_slips_as_the_engine_does(con, monkeypa
     rows = market_plan(con, None, MarketRequest(crop="mustard", lat=NEAR["lat"], lon=NEAR["lon"]), TODAY)["nearby"]
     assert {r["market"]: r["unusual"] for r in rows} == {
         "Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}
+
+
+def test_a_web_question_with_two_crops_answers_both(con, roads, monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.config import settings
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    monkeypatch.setattr(main.llm, "client", lambda: None)
+    api = TestClient(main.app)
+
+    r = api.post("/api/ask", json={"text": "40 kuntal aloo aur 30 kuntal dhan", **NEAR}).json()
+    assert r["status"] == "ok" and r["facts"]["crop"] == "potato" and r["facts"]["qty_qtl"] == 40
+    (other,) = r["also"]
+    assert (other["crop"], other["quantity"]) == ("paddy", 30) and other["lead"]
+    paddy = api.get(f"/api/answer/{other['id']}", params={"q": other["q"]}).json()
+    assert paddy["facts"]["crop"] == "paddy" and paddy["facts"]["qty_qtl"] == 30
+    assert api.get(f"/api/answer/{r['id']}").json()["also"] == r["also"]     # kept with the answer
+
+    r = api.post("/api/ask", json={"text": "40 kuntal aloo, aur dhan bhi", **NEAR}).json()
+    assert [(a["crop"], a["quantity"], "id" in a) for a in r["also"]] == [("paddy", None, False)]   # asked, not guessed
+    assert "also" not in api.post("/api/ask", json={"text": "40 kuntal aloo", **NEAR}).json()

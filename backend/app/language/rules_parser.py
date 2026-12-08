@@ -10,7 +10,7 @@ from .. import crops
 from ..engine import places
 from ..engine.units import UNIT_ALIASES
 from .numbers import WORD_TO_NUMBER, to_ascii_digits
-from .slots import Slots
+from .slots import Load, Slots
 
 VEHICLES = {
     "tractor_trolley": ["tractor", "trolley", "trali", "ट्रैक्टर", "ट्रेक्टर", "ट्राली", "ट्रॉली"],
@@ -139,6 +139,38 @@ def _words_to_digits(text: str) -> str:
     return _TOKEN.sub(lambda m: str(WORD_TO_NUMBER.get(m[0], m[0])), text)     # "pachis," too
 
 
+# what separates one crop's part of a question from the next: "40 qtl aloo, aur 20 qtl tamatar"
+_SEP = re.compile(r"[,;|।]|\b(?:aur|and|tatha|va|evam|or)\b|और|तथा|एवं")
+
+
+def loads(low: str) -> list[tuple[str, float | None, str | None]]:
+    """Each crop a question names with its own quantity, in the order said. A quantity belongs to the nearest crop
+    not cut off from it by "aur" or a comma, so "aloo 40 qtl, tamatar 20 qtl" and "40 qtl aloo aur 20 qtl tamatar"
+    both read right; a crop with no quantity of its own gets None (the farmer is asked, never guessed for)."""
+    found = crops.mentions(low)
+    got: dict[str, tuple[float, str]] = {}
+    for m in _QTY.finditer(low):
+        def gap(f):
+            a, b = (m.end(), f[0]) if m.end() <= f[0] else (f[1], m.start())
+            return bool(_SEP.search(low[a:b])), abs(b - a)
+        if found:
+            got.setdefault(min(found, key=gap)[2], (float(m[1]), UNIT_ALIASES[m[2].lower()]))
+    return [(k, *got.get(k, (None, None))) for _, _, k in found]
+
+
+def several(s: Slots, low: str) -> None:
+    """A question naming more than one crop: the first crop with a quantity is answered first, the others ride in
+    s.also (each gets its own answer). One crop: nothing changes."""
+    crop_loads = loads(low)
+    if len(crop_loads) < 2:
+        return
+    first = next((c for c in crop_loads if c[1] is not None), crop_loads[0])
+    s.crop, s.quantity, s.unit = first
+    s.variety = crops.find_variety(s.crop, low)
+    s.also = [Load(crop=k, variety=crops.find_variety(k, low), quantity=q, unit=u)
+              for k, q, u in crop_loads if k != s.crop]
+
+
 def parse(text: str) -> Slots:
     raw = to_ascii_digits(text)
     low = _words_to_digits(raw.lower())
@@ -151,6 +183,7 @@ def parse(text: str) -> Slots:
     if m:
         s.quantity = float(m.group(1))
         s.unit = UNIT_ALIASES[m.group(2).lower()]
+    several(s, low)
 
     for veh, words in VEHICLES.items():
         if _has(low, words):

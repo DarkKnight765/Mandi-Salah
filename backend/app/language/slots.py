@@ -10,6 +10,14 @@ Vehicle = Literal["tractor_trolley", "pickup", "truck"]
 Intent = Literal["advice", "price", "msp", "other"]
 
 
+class Load(BaseModel):
+    """Another crop in the same question ("40 qtl aloo aur 20 qtl tamatar"): it gets its own answer."""
+    crop: str
+    variety: str | None = None
+    quantity: float | None = None
+    unit: str | None = None
+
+
 class Slots(BaseModel):
     language: Language = "hi"
     intent: Intent = "advice"
@@ -25,6 +33,7 @@ class Slots(BaseModel):
     # pay to take this load to the nearest mandi): every trip is costed at that level. Only from the web page.
     transport_x: float | None = Field(None, ge=0.1, le=10)
     parser: Literal["llm", "rules"] = "rules"
+    also: list[Load] = Field(default_factory=list)   # the other crops named, in the order said (3 at most)
 
     @model_validator(mode="after")
     def _catalogue(self):
@@ -35,6 +44,7 @@ class Slots(BaseModel):
             self.crop = None
         if self.crop and self.variety and self.variety not in crops.varieties(self.crop):
             self.variety = crops.find_variety(self.crop, self.variety.lower())
+        self.also = [a for a in self.also if a.crop in crops.keys() and a.crop != self.crop][:3]
         return self
 
     def missing(self) -> list[str]:
