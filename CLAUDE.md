@@ -44,6 +44,8 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (f) for an official's question, pick one dashboard list and the period (`dash_ask.py`); code builds the rows.
   - (g) polish the body of a draft notice to a district officer (`notice.py`), under the same two checks as (d).
   - (h) for a scheme question, pick one quoted passage by id (`schemes.py`); the reply is the passage as written.
+  - (i) for a complaint, pick the problem and where it happened from fixed lists (`complaint.py`); the offices and
+    numbers come from `data/complaints.yaml`.
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -807,6 +809,26 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - The `/privacy` page (English and Hindi, linked from Google's sign-in screen) lists what each channel keeps and
     which services see what.
   - 199 tests.
+- [x] (8 Dec) **Complaints, routed** (`complaint.py`, `data/complaints.yaml`, `POST /api/complaint`,
+  `GET /api/complaints/summary`, page `/complaint` linked from Ask, a box on the dashboard; on WhatsApp, Telegram and
+  SMS for any message naming शिकायत / shikayat / complaint).
+  - The LLM picks one of 5 problems (late payment, weighed short, centre closed or refused, extra fee or bribe,
+    other) and where it happened (purchase centre, mandi, unknown). Keyword rules stand in, Roman and Devanagari
+    plus English.
+  - The district comes from the parser's dictionary of 75 districts.
+  - The reply is the offices in order, each with its source and date, plus what to keep ready:
+    - purchase centre: 1800-1800-150, then the District Food Marketing Officer;
+    - mandi: the Mandi Samiti office (`assumption: true`; no Mandi Parishad complaint line was found);
+    - short weighing: Legal Metrology, Lucknow (0522-2628063) and the National Consumer Helpline 1915;
+    - always last: CM Helpline 1076 / Jansunwai.
+  - Nothing is forwarded (that needs IGRS). Postgres keeps a count only (`complaints`: day, problem, place,
+    district, channel), never the words, saved after the reply. The first connection after Neon's idle sleep timed
+    out once at 8 s, so it now waits 15 s and tries twice.
+  - The Postgres connection moved to `pg.py`, shared with sign-in.
+  - Real run (Groq gpt-oss-120b): 10 of 10 sensible, in Hindi, Bhojpuri, Hinglish and English, 1.1-1.5 s warm. The
+    test rows were removed from Neon.
+  - Checked at 390 and 1440 px in both languages.
+  - 204 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

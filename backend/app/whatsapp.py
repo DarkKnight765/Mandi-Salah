@@ -12,7 +12,7 @@ import httpx
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
-from . import crops as catalogue, db
+from . import complaint, crops as catalogue, db
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
 from .language import compose, followup, parse, rules_parser
@@ -105,6 +105,10 @@ def understood(slots: Slots, origin: dict | None) -> str:
     return " · ".join(p for p in (crop, qty, place) if p)
 
 
+# a message naming a complaint goes to complaint.py (the offices and helplines that handle it), not to the advice
+COMPLAINT_WORDS = ["शिकायत", "सिकायत", "shikayat", "shikayet", "sikayat", "complaint", "complain"]
+
+
 def reply(con, msg: dict, advise, sms: bool = False) -> str:
     """The reply to one incoming message. advise(slots, origin, query) -> (advice_id, record), as the web app's.
     sms: the same conversation by SMS, where a location can only be typed, not shared.
@@ -151,6 +155,11 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, 
         slots, heard = slots.model_copy(update={"village": None, "district": None}), True
     elif msg.get("type") == "text":
         text = msg["text"]["body"].strip()
+        if rules_parser._has(text.lower(), COMPLAINT_WORDS):   # a complaint: who handles it, never advice
+            from .engine.decide import today_ist
+            channel = "sms" if sms else "telegram" if msg["from"].startswith("tg:") else "whatsapp"
+            lang = "en" if rules_parser.detect_language(text) == "en" else "hi"
+            return complaint.text(complaint.answer(text, lang, channel, today_ist())), slots, origin, None
         new = parse.parse_query(text)
         heard = any(getattr(new, k) is not None for k in FIELDS) or new.intent != "advice"
         words = set(text.lower().translate({ord(c): " " for c in ",.!?।"}).split())   # "namaste!" is a greeting

@@ -11,18 +11,17 @@ import json
 import time
 
 import httpx
-import psycopg
 
+from . import pg
 from .config import settings
 
 DAYS = 30
 MAX_BYTES = 32_000   # My Mandi plus 20 past answers is about 4 KB
 ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
-_ready = False
 
 
 def enabled() -> bool:
-    return bool(settings.database_url and settings.google_client_id)
+    return pg.enabled() and bool(settings.google_client_id)
 
 
 def google_user(credential: str) -> dict | None:
@@ -65,29 +64,18 @@ def uid_from(token: str) -> str | None:
     return u
 
 
-def _db() -> psycopg.Connection:
-    global _ready
-    # a connection per request: a few a day. prepare_threshold=None suits Neon's pooled (PgBouncer) address
-    con = psycopg.connect(settings.database_url, autocommit=True, connect_timeout=8, prepare_threshold=None)
-    if not _ready:
-        con.execute("CREATE TABLE IF NOT EXISTS my_mandi (uid TEXT PRIMARY KEY, data JSONB NOT NULL, "
-                    "updated TIMESTAMPTZ NOT NULL DEFAULT now())")
-        _ready = True
-    return con
-
-
 def load(u: str) -> dict | None:
-    with _db() as con:
+    with pg.connect() as con:
         row = con.execute("SELECT data FROM my_mandi WHERE uid = %s", (u,)).fetchone()
     return row[0] if row else None
 
 
 def save(u: str, data: dict) -> None:
-    with _db() as con:
+    with pg.connect() as con:
         con.execute("INSERT INTO my_mandi (uid, data) VALUES (%s, %s::jsonb) ON CONFLICT (uid) "
                     "DO UPDATE SET data = excluded.data, updated = now()", (u, json.dumps(data, ensure_ascii=False)))
 
 
 def erase(u: str) -> None:
-    with _db() as con:
+    with pg.connect() as con:
         con.execute("DELETE FROM my_mandi WHERE uid = %s", (u,))

@@ -1,0 +1,93 @@
+# Where a farmer's complaint should go: real offices and numbers only, each with its source and the date checked.
+# The LLM only picks the problem and where it happened (a purchase centre or a mandi); code builds the reply from this
+# file. Nothing is forwarded: the farmer calls or registers the complaint, and we keep a count (problem, place kind,
+# district, day) for officials. Forwarding would need UP's Jansunwai (IGRS) system.
+contacts:
+  fcs:
+    name: {en: "UP Food and Civil Supplies helpline (toll-free)", hi: "उत्तर प्रदेश खाद्य एवं रसद विभाग हेल्पलाइन (टोल-फ़्री)"}
+    phone: "1800-1800-150"
+    source: "fcs.up.gov.in, the number in its header (also data/rules/msp.yaml)"
+    url: https://fcs.up.gov.in
+    date: 2026-12-07
+    assumption: false
+  dfmo:
+    name: {en: "District Food Marketing Officer, {district}", hi: "ज़िला खाद्य विपणन अधिकारी, {district}"}
+    source: "Patrika on UP's 2026 wheat buying: with a problem, farmers can contact the district food marketing officer, the tehsil's regional marketing officer or the block's marketing officer"
+    url: https://www.patrika.com/lucknow-news/good-news-yogi-government-gift-to-farmers-wheat-procurement-starts-from-today-at-2275-quintal-8751481
+    date: 2026-12-08
+    assumption: false
+  mandi_samiti:
+    name: {en: "the Mandi Samiti office at that mandi (its secretary)", hi: "उसी मंडी का मंडी समिति कार्यालय (मंडी सचिव)"}
+    source: "UP Krishi Utpadan Mandi Adhiniyam, 1964: each mandi is run by a Mandi Samiti with a secretary"
+    url: https://www.indiacode.nic.in/bitstream/123456789/15730/1/english25of1964.pdf
+    date: 2026-12-08
+    assumption: true    # that it is the first stop for a dispute over a sale; no Mandi Parishad complaint line was found
+  legal_metrology:
+    name: {en: "Legal Metrology (weights and measures), Controller's office, Lucknow", hi: "विधिक माप विज्ञान (बाट-माप) नियंत्रक कार्यालय, लखनऊ"}
+    phone: "0522-2628063"
+    source: "Department of Consumer Affairs, Government of India: list of Controllers of Legal Metrology"
+    url: https://consumeraffairs.nic.in/sites/default/files/Controllers_address_LM_0.pdf
+    date: 2026-12-08
+    assumption: false
+  nch:
+    name: {en: "National Consumer Helpline (toll-free)", hi: "राष्ट्रीय उपभोक्ता हेल्पलाइन (टोल-फ़्री)"}
+    phone: "1915"
+    source: "consumerhelpline.gov.in, contact page: 1915 or 1800-11-4000, 8 am to 8 pm"
+    url: https://consumerhelpline.gov.in/public/contact
+    date: 2026-12-08
+    assumption: false
+  cm:
+    name: {en: "CM Helpline (toll-free), or online on Jansunwai", hi: "मुख्यमंत्री हेल्पलाइन (टोल-फ़्री), या ऑनलाइन जनसुनवाई पर"}
+    phone: "1076"
+    url: https://jansunwai.up.nic.in
+    source: "UP government, CM Helpline page: a complaint on 1076 is logged on IGRS (Jansunwai) and sent to the department concerned"
+    source_url: https://upite.gov.in/Pages/cmhelpline.aspx
+    date: 2026-12-08
+    assumption: false
+
+places:
+  centre: {en: "at a purchase centre", hi: "क्रय केंद्र पर"}
+  mandi: {en: "at a mandi", hi: "मंडी में"}
+  unknown: {en: "", hi: ""}
+
+# words for the backup rules when the LLM is down (whole words or phrases, Roman and Devanagari)
+place_words:
+  centre: [kray kendra, kraya kendra, kharid kendra, kendra, centre, center, sentar, sarkari kharid, msp, क्रय केंद्र,
+           ख़रीद केंद्र, खरीद केंद्र, केंद्र, केन्द्र, सेंटर, सरकारी ख़रीद, सरकारी खरीद, एमएसपी, समर्थन मूल्य]
+  mandi: [mandi, aadhti, arhtiya, adhtiya, vyapari, beopari, trader, मंडी, मण्डी, आढ़ती, आढ़तिया, आढ़तियों, व्यापारी, बेपारी]
+
+problems:
+  late_payment:
+    label: {en: "Payment not received", hi: "भुगतान नहीं मिला"}
+    words: [bhugtan, payment, paisa nahi, paise nahi, paisa nahin, rupaya nahi, rupaye nahi, abhi tak paisa, भुगतान,
+            not paid, payment pending, pending payment, payment not received, no payment, पेमेंट, पैसा नहीं, पैसे नहीं, रुपया नहीं, रुपये नहीं, पैसा अभी तक, पइसा नाहीं, पईसा ना]
+    route: {centre: [fcs, dfmo, cm], mandi: [mandi_samiti, cm], unknown: [fcs, mandi_samiti, cm]}
+    keep: {en: "the purchase receipt or sale slip, the date of sale and the amount due",
+           hi: "ख़रीद की रसीद या बिक्री पर्ची, बिक्री की तारीख़ और बकाया रक़म"}
+  short_weighing:
+    label: {en: "Weighed short", hi: "कम तौल"}
+    words: [kam tol, kam taul, tol kam, taul kam, ghattauli, ghatauli, kanta, kaanta, weight kam, vajan kam, wajan kam,
+            weighed short, short weight, short weighing, underweight, less weight, कम तौल, तौल कम, कम तोल, तोल कम, घटतौली, कांटा, काँटा, वजन कम, वज़न कम, कम तौला, कम तौलल]
+    route: {centre: [fcs, dfmo, legal_metrology, cm], mandi: [mandi_samiti, legal_metrology, nch, cm],
+            unknown: [legal_metrology, nch, cm]}
+    keep: {en: "the weighing slip, the weight you expected (from another scale) and the date",
+           hi: "तौल पर्ची, जितना वज़न होना चाहिए था (दूसरे कांटे से) और तारीख़"}
+  centre_closed:
+    label: {en: "Purchase centre closed or refused to buy", hi: "क्रय केंद्र बंद या ख़रीद से मना"}
+    words: [band tha, band hai, band mila, mana kar, mana kiya, nahi kharida, nahi khareeda, wapas bhej, lauta diya,
+            was closed, centre closed, center closed, refused to buy, turned away, sent back, बंद था, बंद है, बंद मिला, बंद रहा, मना कर, मना किया, नहीं ख़रीदा, नहीं खरीदा, वापस भेज, लौटा दिया, ना खरीदलस]
+    route: {centre: [fcs, dfmo, cm], mandi: [fcs, dfmo, cm], unknown: [fcs, dfmo, cm]}
+    keep: {en: "the centre's name, the date and time, and your registration or token number",
+           hi: "केंद्र का नाम, तारीख़ और समय, और आपका पंजीकरण या टोकन नंबर"}
+  mandi_fee:
+    label: {en: "Extra fee, deduction or bribe", hi: "ज़्यादा शुल्क, कटौती या घूस"}
+    words: [shulk, fees, fee, katauti, kaat liya, commission, palledari, hammali, ghoos, rishwat, extra paisa,
+            deducted, deduction, extra charge, bribe, शुल्क, फीस, कटौती, काट लिया, काट लिहलस, कमीशन, पल्लेदारी, हम्माली, घूस, रिश्वत, ज़्यादा पैसा, ज्यादा पैसा]
+    route: {centre: [fcs, dfmo, cm], mandi: [mandi_samiti, cm], unknown: [mandi_samiti, fcs, cm]}
+    keep: {en: "the sale slip showing the deduction, the date and who took it",
+           hi: "कटौती दिखाती बिक्री पर्ची, तारीख़ और किसने लिया"}
+  other:
+    label: {en: "Another problem", hi: "कोई और समस्या"}
+    words: []
+    route: {centre: [fcs, cm], mandi: [mandi_samiti, cm], unknown: [cm]}
+    keep: {en: "the date, the place and what happened", hi: "तारीख़, जगह और क्या हुआ"}
