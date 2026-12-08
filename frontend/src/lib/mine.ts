@@ -55,12 +55,12 @@ function push() {
 export function forgetMine() { drop(MINE); write(AT, Date.now()); push() }
 
 /** save an answer's question (crop, load, place, vehicle, variety, own transport cost) as My Mandi */
-export function saveMine(a: Advice) {
+export function saveMine(a: Advice, since = Date.now()) {
   const { crop, variety, quantity, unit, village, district, vehicle, transport_x } = a.slots
   const o = a.facts.origin
   const pin = o && !(village || district) ? { lat: o.lat, lon: o.lon } : {}
   write(MINE, { slots: { crop, variety, quantity, unit, village, district, vehicle, transport_x }, ...pin,
-                place: placeOf(a), lang: a.answer.lang, qtl: a.facts.qty_qtl, since: Date.now() } satisfies Mine)
+                place: placeOf(a), lang: a.answer.lang, qtl: a.facts.qty_qtl, since } satisfies Mine)
   write(AT, Date.now())
   push()
 }

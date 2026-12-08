@@ -102,7 +102,7 @@ export default function AdviceForm() {
       if (res.status === 'need_more') {
         setNeed(res)
         if (res.missing.includes('quantity')) setExtra((x) => ({ unit: res.slots.unit || 'qtl', ...x }))
-      } else navigate(answerHref(res))
+      } else navigate(answerHref(res), { state: res })
     } catch {
       setError(c.failed)
     } finally {

@@ -44,9 +44,9 @@ export default function WatchUpdates({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const savedPage = pathname === '/dashboard/saved'
+  const showAllWatches = pathname === '/dashboard/saved' || pathname === '/my'
   useEffect(() => {
-    const requested = savedPage ? list : list.filter(w => w.alert !== 'off')
+    const requested = showAllWatches ? list : list.filter(w => w.alert !== 'off')
     if (!requested.length) return
     let live = true
     let pending = false
@@ -101,7 +101,7 @@ export default function WatchUpdates({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('online', check)
     }
-  }, [list, savedPage, attempt])
+  }, [list, showAllWatches, attempt])
 
   function markRead(crop: string) {
     const snap = last.current[crop]

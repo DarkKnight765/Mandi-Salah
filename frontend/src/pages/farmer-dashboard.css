@@ -1,0 +1,49 @@
+.farmer-dashboard {
+  --dashboard-edge: var(--color-rule);
+  --dashboard-gutter: clamp(1rem, 2.6vw, 2rem);
+}
+.farmer-dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+.farmer-dashboard-heading header { margin: 0; }
+.farmer-dashboard-heading h1 { font-size: clamp(2.1rem, 4vw, 3.15rem); }
+.farmer-dashboard-heading header p { margin-top: .25rem; font-weight: 600; }
+.farmer-dashboard-heading button { background: var(--surface); }
+.farmer-dashboard-grid, .farmer-dashboard-history {
+  display: grid; align-items: start; gap: var(--dashboard-gutter);
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+}
+.farmer-dashboard-tools { display: grid; gap: .75rem; }
+.farmer-dashboard-primary > *, .farmer-watch, .farmer-shortcuts {
+  border-radius: 1.15rem; border: 1px solid var(--dashboard-edge); background: var(--surface);
+}
+.farmer-dashboard-primary > .farmer-decision, .farmer-load-form, .farmer-watch { padding: clamp(1rem, 2.3vw, 1.75rem); }
+.farmer-dashboard-primary > .farmer-decision { background: var(--recommendation); border-color: var(--metric-edge); }
+.farmer-decision .plate { font-size: .9rem; }
+.farmer-decision .decision-date { font-size: 1rem; color: var(--positive); }
+.load-figures { display: flex; flex-wrap: wrap; gap: 1rem clamp(1.5rem, 3vw, 3rem); margin: 1rem 0; padding-block: 1rem; border-block: 1px solid var(--metric-edge); }
+.load-figures dt, .load-figures small { color: var(--color-muted); }
+.load-figures dt { font-weight: 650; }
+.load-figures dd { color: var(--positive); font-weight: 750; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.2; }
+.load-figures div:first-child dd { font-size: clamp(2.1rem, 4vw, 3rem); }
+.farmer-watch header { display: flex; gap: .6rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.farmer-watch header a { color: var(--positive); font-weight: 700; text-decoration: underline; }
+.farmer-watch > p, .farmer-watch li p { color: var(--color-muted); margin-block: .5rem; }
+.farmer-watch .action-outline { margin-top: .5rem; }
+.farmer-watch li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: .5rem; padding-top: .7rem; border-top: 1px solid var(--dashboard-edge); margin-top: .65rem; }
+.farmer-watch li > div { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
+.farmer-watch li p { grid-column: 1 / -1; margin: 0; font-size: .94rem; }
+.farmer-watch li b { font-variant-numeric: tabular-nums; }
+.farmer-watch .crop-update { color: var(--positive); font-weight: 650; font-size: .9rem; }
+.farmer-shortcuts { overflow: hidden; }
+.farmer-shortcuts a { display: flex; align-items: center; gap: .85rem; min-height: 3.2rem; padding: .8rem 1rem; text-decoration: none; font-weight: 700; }
+.farmer-shortcuts a + a { border-top: 1px solid var(--dashboard-edge); }
+.farmer-shortcuts a:hover { background: var(--color-paper-dim); }
+.farmer-shortcuts a:focus-visible { outline-offset: -3px; }
+.farmer-shortcuts svg { color: var(--positive); }
+.farmer-shortcuts svg:last-child { margin-inline-start: auto; width: 1rem; }
+.farmer-dashboard-history > div { min-width: 0; }
+.farmer-dashboard :is(input, select) { min-width: 0; max-width: 100%; }
+@media (max-width: 740px) {
+  .farmer-dashboard-grid, .farmer-dashboard-history { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .farmer-dashboard-history { gap: 0; }
+  .farmer-dashboard-heading { gap: .5rem; }
+}
