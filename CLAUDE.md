@@ -33,11 +33,15 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
 - **Demo build only**, not production. Everything real: real data, real channels. Assumed values are tagged as assumptions.
 - **All services free except the Claude API**, which the user provides (`ANTHROPIC_API_KEY`).
   Model: `CLAUDE_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is the cheaper option).
-- **Claude only does two jobs** (plus one pick, 8 Dec):
+- **Claude only does two jobs** (plus a pick, the officials' brief, slip reading and dashboard questions, 8 Dec):
   - (a) parse the farmer's words into slots and detect the language (hi / awadhi / bhojpuri);
   - (b) render the answer template, which uses `{placeholders}`, in that language;
   - (c) for a follow-up about an answer, pick one topic from a fixed list (`language/followup.py`); the reply is the
     answer's own template parts for that topic, filled by code. It never writes the reply.
+  - (d) reword the officials' brief (`brief.py`): used only if the number guard passes and a second call
+    (`language/meaning.py`) agrees every figure and place still belongs to the same fact;
+  - (e) copy a sale slip's printed figures into fixed fields (vision, `slip.py`); the farmer checks them, code sums;
+  - (f) for an official's question, pick one dashboard list and the period (`dash_ask.py`); code builds the rows.
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -57,12 +61,10 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     (`rules_parser.MARKERS`) now outvote the model's language call.
   - WhatsApp and Telegram voice notes go to Groq's `whisper-large-v3` on the same key (`app/language/stt.py`, free:
     7,200 audio seconds an hour), with language `hi` so it writes Devanagari.
-  - **OpenAI key expected 9 Dec (user, 8 Dec).** Ready for it: `STT_API_KEY` / `STT_BASE_URL` keep voice notes on
-    Groq (OpenAI has no whisper-large-v3); `reasoning_effort: low` is sent to gpt-5 models too. On Render set
-    `LLM_API_KEY`, `LLM_BASE_URL=https://api.openai.com/v1`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` (an OpenAI model) and
-    the two `STT_*` (the Groq key and URL). These are `sync: false` in `render.yaml`: a `value:` there is written back
-    on every Blueprint sync, which the daily push triggers. Then re-run `eval_language` and `eval_followup` to measure
-    whether it is better, rather than presume it.
+  - **No OpenAI key (user, 8 Dec): everything stays on Groq's free tier.** Slip photos go to Groq's
+    `qwen/qwen3.8-27b` vision model (`VISION_MODEL`) on the same key. The `STT_*` settings and the `sync: false`
+    LLM variables in `render.yaml` stay: they let any OpenAI-compatible provider take the text jobs later (re-run
+    `eval_language` and `eval_followup` after a switch, rather than presume it is better).
 - **Awadhi and Bhojpuri are first-class (user requirement, 26 Nov):** questions in, answers out, text and voice, with
   speech accuracy measured per language.
 - **Calls (user, 5 Dec):** the priority is that a caller speaking Bhojpuri is *understood*; the reply may be in
@@ -725,6 +727,34 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     Fatehpur gains +126; at 2.5x (Rs 4,920 instead of our Rs 1,968 to Kanpur), sell at Kanpur.
   - Web page only. A chat message such as "bhada 1500" is not read yet.
   - 176 tests.
+- [x] (8 Dec) **Three more AI parts, for officials and farmers** (user asked; Groq only):
+  - **Officials' brief** on the dashboard (`brief.py`, `GET /api/dashboard/brief?crop=&lang=hi|en`): this week for one
+    crop in 3-5 fixed sentences filled from `dashboard.build` (below MSP while buying is open, low-price hotspots by
+    district, prices to check, the district to look at first, reporting). The LLM rewords them for senior officers.
+    The rewording is used only if the number guard passes and a second LLM call (`language/meaning.py`) says every
+    figure and place still belongs to the same fact; otherwise the fixed sentences show. Cached per day, crop and
+    language (a failed rewording is not cached). Found while building: one rewording kept every number but tied
+    Hardoi's 16 cases to the slips sentence, another was garbled ("Mandis in 2..."). The meaning check catches both.
+  - **Sale slip check** (`/slip`, linked from Ask; `slip.py`, `POST /api/slip`): the farmer photographs the slip after
+    selling. Qwen (`VISION_MODEL`) copies the printed figures into fixed fields and never calculates; the farmer sees
+    and corrects them, or types them. Code checks weight x rate against the total, total minus deductions against the
+    amount paid (Rs 10 leeway), commission, labour and weighing against the `costs.yaml` charges (assumptions, and the
+    page says so), the rate against that mandi's report for the crop within 3 days of the sale, and MSP while buying
+    is open (with the helpline). The browser shrinks the photo to 1600 px; it is never stored, and no name or phone
+    is read. Mock Barabanki slip: every figure read right in about 1.2 s; the planted Rs 1,000 shortfall and a high
+    weighing charge were flagged. `/api/health` shows `vision_error`.
+  - **Ask the dashboard** (`dash_ask.py`, `POST /api/dashboard/ask`; a box under the brief, typed or spoken): the LLM
+    only picks the list (below MSP, low against nearby mandis, prices to check, latest prices, reporting, or none) and
+    the period. Crop and district come from the farmer parser's dictionaries; keyword rules stand in when the LLM is
+    down. Code builds the list with `dashboard.build` and keeps the district's rows. The page shows what was
+    understood and who picked it, the rows (mandi names link to their pages) and a CSV (`saveCsv` moved to
+    `lib/csv.ts`). On the 7 Dec snapshot, 7 of 7 real questions understood in 0.4-1.5 s, "barish kab hogi" as none;
+    Sitapur paddy below MSP over 10 days gave 12 sales, the lowest Sidhauli at Rs 1,827.
+  - **Limits:** neither new reader is measured on a question set like `eval_language`; the slip reader was tried on
+    two mock slips only (real slips vary: handwriting, J-form layouts); the usual charges are still placeholders.
+  - A dev server started before a new component file was added did not generate its Tailwind classes (the build
+    did); restart `npm run dev` after adding a file.
+  - 188 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
