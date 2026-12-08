@@ -94,7 +94,8 @@ def need_more(slots: Slots, missing: list[str]) -> dict:
 async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     return {"ok": True, "latest_price_date": latest, "llm": llm.model_name() if llm.client() else "rules",
-            "llm_error": llm.last_error, "stt_error": stt.last_error, "vision_error": slip.last_error}
+            "llm_error": llm.last_error, "stt_error": stt.last_error, "vision_error": slip.last_error,
+            "voice_replies": settings.voice_replies, "tts_error": tts.last_error}
 
 
 @app.post("/api/ask")
@@ -260,9 +261,16 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
     {"sms": sms.send_sms, "telegram": telegram.send_text}.get(channel, whatsapp.send_text)(m["from"], body)
     if pin and channel != "sms":                       # the centre or mandi to go to, as a map pin (SMS: text only)
         (telegram.send_venue if channel == "telegram" else whatsapp.send_location)(m["from"], pin)
-    if spoken and settings.voice_replies and channel != "sms":     # the answer again as a voice note, after the text
-        if mp3 := tts.synthesize(*spoken):
-            (telegram.send_voice if channel == "telegram" else whatsapp.send_voice)(m["from"], mp3)
+    if spoken and channel != "sms":                    # the answer again as a voice note, after the text
+        if not settings.voice_replies:
+            whatsapp.note("voice note skipped: VOICE_REPLIES is off", channel=channel)
+        elif not (mp3 := tts.synthesize(*spoken)):
+            whatsapp.note(f"voice note not made: {tts.last_error}", True, channel)
+        else:
+            try:
+                (telegram.send_voice if channel == "telegram" else whatsapp.send_voice)(m["from"], mp3)
+            except Exception as e:                     # the text is out already; only the voice note is lost
+                whatsapp.note(f"voice note failed: {type(e).__name__}", True, channel)
 
 
 # Render's free plan keeps no disk: every redeploy (each evening's prices) and every wake-up from sleep starts from
