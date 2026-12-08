@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import brief, crops, dashboard, db, ivr, sms, telegram, whatsapp
+from . import brief, crops, dashboard, db, ivr, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -78,7 +78,7 @@ class AskIn(BaseModel):
 async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
     return {"ok": True, "latest_price_date": latest, "llm": llm.model_name() if llm.client() else "rules",
-            "llm_error": llm.last_error, "stt_error": stt.last_error}
+            "llm_error": llm.last_error, "stt_error": stt.last_error, "vision_error": slip.last_error}
 
 
 @app.post("/api/ask")
@@ -425,6 +425,30 @@ def dashboard_view(days: int = 7, crop: str = "paddy"):
     hot = [h for a in d["arrivals"].values() for h in a["hot_mandis"]]
     d["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in d["below_msp"] + d["low"] + d["unusual"] + d["map"] + hot}
     return d
+
+
+class SlipIn(BaseModel):
+    image: str | None = Field(None, max_length=6_000_000)   # the photo as a data URL; the page shrinks it first
+    fields: dict | None = None                              # or the figures, as corrected by the farmer
+
+
+@app.post("/api/slip")
+def check_slip(body: SlipIn):
+    """A sale slip: the vision model copies its figures (never stored with the photo), code checks every sum."""
+    read_by = None
+    if body.image:
+        m = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)", body.image)
+        if not m:
+            raise HTTPException(422, "send a JPEG, PNG or WebP photo")
+        fields = slip.read(base64.b64decode(m.group(2)), m.group(1))
+        if fields is None:
+            raise HTTPException(503, "the slip could not be read just now; type the figures instead")
+        read_by = settings.vision_model
+    elif body.fields is not None:
+        fields = slip.clean(body.fields)
+    else:
+        raise HTTPException(422, "send a photo or the figures")
+    return {"fields": fields, "checks": slip.check(db.connect(), fields), "read_by": read_by}
 
 
 @app.get("/api/dashboard/brief")

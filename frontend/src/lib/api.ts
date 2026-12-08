@@ -220,6 +220,17 @@ export interface Dashboard {
 
 export const getDashboard = (crop: string, days = 7) => call<Dashboard>(`/api/dashboard?days=${days}&crop=${crop}`)
 
+export type SlipFields = Partial<Record<'weight_qtl' | 'rate_rs_per_qtl' | 'gross_rs' | 'commission_rs' | 'labour_rs' |
+  'weighing_rs' | 'mandi_fee_rs' | 'other_rs' | 'net_rs', number | null> & Record<'crop_text' | 'mandi_text' | 'date_text', string | null>>
+/** one sum on a sale slip, worked out by the server; ok: true adds up, false look into it, null for information */
+export interface SlipCheck {
+  key: string; ok: boolean | null; calc?: number; printed?: number; diff?: number; deductions?: number; pct?: number
+  usual_pct?: number; per_qtl?: number; usual_per_qtl?: number; amount?: number; mandi?: string; mandi_hi?: string
+  crop?: string; date?: string; price?: number; rate?: number; gap?: number; msp?: number; helpline?: string
+}
+export const checkSlip = (body: { image?: string; fields?: SlipFields }) =>
+  call<{ fields: SlipFields; checks: SlipCheck[]; read_by: string | null }>('/api/slip', { method: 'POST', body: JSON.stringify(body) })
+
 /** the week in a few sentences: figures from the dashboard, wording by the LLM (or the fixed sentences: by = "rules") */
 export interface Brief { text: string; by: string; since: string; today: string }
 export const getBrief = (crop: string, lang: string) => call<Brief>(`/api/dashboard/brief?crop=${crop}&lang=${lang}`)

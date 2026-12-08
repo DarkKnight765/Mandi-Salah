@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { answerHref, ask, type NeedMore, type Slots } from '../lib/api'
 import { allCrops } from '../lib/crops'
 import { useUi } from '../lib/i18n'
@@ -25,6 +25,7 @@ const copy = {
     crop: 'Crop', qty: 'How much', unit: 'Unit', where: 'District', pick: 'Choose…',
     units: { qtl: 'quintal', bag: 'bori (50 kg)', kg: 'kg' },
     data: 'Prices: Agmarknet via data.gov.in, updated daily. Transport and mandi charges are estimates until field quotes arrive.',
+    slip: 'Sold already? Check your sale slip: photograph it, and we check every sum and your rate.',
   },
   hi: {
     h1: 'आज बेचें, रुकें, या दूसरी मंडी?',
@@ -37,6 +38,7 @@ const copy = {
     crop: 'फ़सल', qty: 'कितना', unit: 'इकाई', where: 'ज़िला', pick: 'चुनें…',
     units: { qtl: 'क्विंटल', bag: 'बोरी (50 किलो)', kg: 'किलो' },
     data: 'भाव: एगमार्कनेट (data.gov.in), रोज़ अपडेट। भाड़ा और मंडी ख़र्च अभी अनुमानित हैं।',
+    slip: 'बेच चुके हैं? अपनी बिक्री पर्ची जाँचें: फ़ोटो लें, हम हर जोड़-घटाव और आपकी दर जाँचेंगे।',
   },
 }
 
@@ -171,6 +173,9 @@ export default function Ask() {
         {error && <p role="alert" className="border-2 border-panchang px-3 py-2 text-sm">{error}</p>}
       </form>
 
+      <Link to="/slip" className="mt-8 flex min-h-12 items-center justify-between gap-3 border-2 border-ink px-4 py-2 font-semibold hover:bg-paper-dim">
+        <span>{c.slip}</span><span aria-hidden="true">→</span>
+      </Link>
       <p className="mt-10 border-t border-rule pt-3 text-xs text-muted">{c.data}</p>
     </main>
   )
