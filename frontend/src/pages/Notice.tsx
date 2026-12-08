@@ -12,6 +12,7 @@ const copy = {
     by: (b: string) => (b === 'rules' ? 'Wording: fixed template.' : `Wording polished by AI (${b}); its figures were checked against the template's.`),
     label: 'Letter (you can edit it)', copy: 'Copy', copied: 'Copied', print: 'Print', loading: 'Drafting…',
     back: '← Back to mandi watch',
+    noSale: 'Open a draft notice from a flagged sale on the mandi watch page.',
   },
   hi: {
     h1: 'ज़िला अधिकारी को नोटिस का मसौदा',
@@ -19,6 +20,7 @@ const copy = {
     by: (b: string) => (b === 'rules' ? 'शब्द: तय नमूना।' : `शब्द AI (${b}) ने सुधारे; आँकड़े नमूने से मिलाकर जाँचे गए।`),
     label: 'पत्र (आप बदल सकते हैं)', copy: 'कॉपी करें', copied: 'कॉपी हो गया', print: 'प्रिंट करें', loading: 'मसौदा बन रहा है…',
     back: '← मंडी निगरानी पर लौटें',
+    noSale: 'नोटिस का मसौदा मंडी निगरानी पेज पर किसी चिह्नित बिक्री से खोलें।',
   },
 }
 
@@ -36,6 +38,7 @@ export default function Notice() {
     let live = true
     setN(null)
     setError('')
+    if (!params.get('market')) { setError(c.noSale); return }     // a bare /notice: nothing to draft
     getNotice(qs, lang).then((x) => { if (live) { setN(x); setText(x.text) } })
       .catch((e: Error) => live && setError(e.message))
     return () => { live = false }

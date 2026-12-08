@@ -11,6 +11,7 @@ import psycopg
 from . import brief, crops, pg
 from .language import compose, llm, meaning
 
+MIN_LEAD = 3            # "most were about paddy (1)" says nothing: name a leader only from a few questions up
 SKIP = {"rebuilt"}      # a reopened answer link, worked out again, is not a new question
 log = logging.getLogger(__name__)
 _cache: dict = {}
@@ -18,10 +19,12 @@ _cache: dict = {}
 T = {
     "en": {"none": "No questions were answered in the last {days} days.",
            "week": "In the last {days} days farmers asked {n} questions, against {prev} in the {days} days before.",
+           "week_one": "In the last {days} days farmers asked {n} question, against {prev} in the {days} days before.",
            "top_crop": "Most were about {crop} ({crop_n}).",
            "top_district": "Most came from {district} ({district_n})."},
     "hi": {"none": "पिछले {days} दिनों में कोई सवाल नहीं आया।",
            "week": "पिछले {days} दिनों में किसानों ने {n} सवाल पूछे, उससे पहले के {days} दिनों में {prev}।",
+           "week_one": "पिछले {days} दिनों में किसानों ने {n} सवाल पूछा, उससे पहले के {days} दिनों में {prev}।",
            "top_crop": "सबसे ज़्यादा सवाल {crop} पर थे ({crop_n})।",
            "top_district": "सबसे ज़्यादा सवाल {district} से आए ({district_n})।"},
 }
@@ -90,13 +93,13 @@ def line(s: dict, lang: str, rephrase=None, check=meaning.kept) -> dict:
     """{text, by}: the fixed sentences for the last 7 days, reworded only if the rewording passes both checks."""
     t, w = T[lang], s["weekly"]
     vals = {"days": "7", "n": str(w[0]["n"]), "prev": str(w[1]["n"] if len(w) > 1 else 0)}
-    keys = ["none"] if not w[0]["n"] else ["week"]
+    keys = ["none"] if not w[0]["n"] else ["week_one"] if w[0]["n"] == 1 else ["week"]
     # "most" only for a clear leader: with a tie (or nothing known) the sentence is left out
     leader = lambda xs: (xs := [x for x in xs if x["key"]]) and (len(xs) == 1 or xs[0]["n"] > xs[1]["n"]) and xs[0]
-    if w[0]["n"] and (c := leader(s["crops"])):
+    if w[0]["n"] >= MIN_LEAD and (c := leader(s["crops"])):
         keys.append("top_crop")
         vals.update(crop=c[lang].lower() if lang == "en" else c[lang], crop_n=str(c["n"]))
-    if w[0]["n"] and (d := leader(s["districts"])):
+    if w[0]["n"] >= MIN_LEAD and (d := leader(s["districts"])):
         keys.append("top_district")
         vals.update(district=d["key"] if lang == "en" else d["hi"], district_n=str(d["n"]))
     raw = " ".join(t[k] for k in keys)
