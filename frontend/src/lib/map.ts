@@ -1,4 +1,4 @@
-// What both maps share: MapLibre's worker and stylesheet, the world's inks, the square marker.
+// What both maps share: MapLibre's worker and stylesheet, the night-road inks, and the marker shapes.
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -6,18 +6,20 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 export type RGBA = [number, number, number, number]
 
 // the world's inks (index.css tokens), as pixels for MapLibre's marker images
-export const INK: RGBA = [22, 20, 18, 255]
-export const RED: RGBA = [193, 18, 31, 255]
-export const GOLD: RGBA = [242, 169, 0, 255]
-export const PAPER = '#fbfaf6'
-export const WHITE: RGBA = [251, 250, 246, 255]   // PAPER, as pixels
+export const ASPHALT: RGBA = [16, 18, 20, 255]
+export const REFLECT: RGBA = [245, 244, 238, 255]
+export const YELLOW: RGBA = [255, 194, 14, 255]
+export const STOP: RGBA = [229, 56, 59, 255]
+export const BEACON: RGBA = [255, 154, 31, 255]
+export const GROUND = '#101214'
+export const STYLE = 'https://tiles.openfreemap.org/styles/dark'   // free, no key; OpenStreetMap data
 
 // a bundled app must point MapLibre at its worker file once (MapLibre 6 docs, Vite 8 / Rolldown snippet)
 maplibregl.setWorkerUrl(workerUrl)
 
 export type LoadState = 'loading' | 'ready' | 'failed'
 
-/** The base map's tiles can take 20 s on a slow phone connection, and until they arrive the box is blank grey: report
+/** The base map's tiles can take 20 s on a slow phone connection, and until they arrive the box is blank: report
  *  'ready' once they have, or 'failed' if a tile or the style failed first (MapLibre still fires 'load' after failed
  *  tiles, so a failure stays). Our own markers and lines go on at 'style.load', before the tiles. */
 export function watchLoad(map: maplibregl.Map, set: (s: LoadState) => void) {
@@ -26,14 +28,25 @@ export function watchLoad(map: maplibregl.Map, set: (s: LoadState) => void) {
   map.once('load', () => { loaded = true; if (!failed) set('ready') })
 }
 
-export const loadingChip = 'pointer-events-none absolute left-2 top-2 border border-rule bg-paper px-2 py-1 text-xs text-muted'
+/** the dark style, settled onto our asphalt so the map's ground matches the page */
+export function settle(map: maplibregl.Map) {
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', GROUND)
+}
 
-/** A square marker (the world's cell, never a round pin): optional fill, optional border, drawn at 2x for sharpness. */
-export function square(size: number, fill: RGBA | null, border: RGBA | null, borderWidth = 0) {
+export const loadingChip = 'pointer-events-none absolute left-2 top-2 rounded border border-edge bg-asphalt-2 px-2 py-1 text-xs text-muted'
+
+/** A marker image drawn at 2x: a square, or a diamond (the warning sign's shape), with an optional border. */
+export function marker(size: number, fill: RGBA | null, border: RGBA | null, borderWidth = 0, shape: 'square' | 'diamond' = 'square') {
   const data = new Uint8Array(size * size * 4)
+  const h = (size - 1) / 2
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const edge = x < borderWidth || y < borderWidth || x >= size - borderWidth || y >= size - borderWidth
+      let edge: boolean
+      if (shape === 'diamond') {
+        const d = Math.abs(x - h) + Math.abs(y - h)
+        if (d > h) continue
+        edge = d > h - borderWidth * 1.4
+      } else edge = x < borderWidth || y < borderWidth || x >= size - borderWidth || y >= size - borderWidth
       const c = edge && border ? border : fill
       if (c) data.set(c, (y * size + x) * 4)
     }

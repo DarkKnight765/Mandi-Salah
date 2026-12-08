@@ -1,54 +1,5 @@
-// What Mandi Salah keeps, why, and how to delete it; Google's sign-in screen links here.
-import { Link } from 'react-router'
-import { useUi } from '../lib/i18n'
-
-const copy = {
-  en: {
-    h1: 'Privacy',
-    lead: 'Mandi Salah is a demo built for the AI Kaushal Hackathon 2026 (InMobi and the Government of Uttar Pradesh), not yet a government service. This page says what it keeps, and why. Last updated 8 December 2026.',
-    parts: [
-      ['Your questions and answers', 'Each answer is logged with its question (crop, quantity, the place or location pin, and your words as text), so the advice can be checked later and measured against real prices. No name or phone number is logged with it. For the officials’ dashboard a separate count keeps only the day, crop, district, channel and language of each question.'],
-      ['WhatsApp, Telegram and SMS', 'Your number is not stored. A conversation is remembered for 30 minutes under a one-way code made from the number (or the Telegram chat), so you can answer in pieces.'],
-      ['Phone calls', 'The call-back and the SMS copy go to your number through Twilio and our SMS phone. Nothing about the call is kept except the logged answer, without the number.'],
-      ['Sale slip photos', 'Read once to fill in the figures, then thrown away. Names and phone numbers on a slip are not read.'],
-      ['Complaints', 'The reply comes from a fixed, sourced list of offices and helplines; we don’t forward complaints. Only a count is kept (the kind of problem, a purchase centre or a mandi, the district and the day), never your words.'],
-      ['My Mandi', 'Your crop, quantity, place and past answers are kept in this browser on your phone. If you sign in with Google, a copy is also kept in our database (Neon, Singapore) under a one-way code made from your Google account ID. We never store your name or email; your first name is shown from Google’s reply and kept on your phone only. “Delete my copy on the server” on the My Mandi page deletes it at once. Sign out on each phone to stop copying from there; “Remove saved details” clears that phone.'],
-      ['Services that see what you send', 'Groq (reads the words of a question and slip photos, and turns voice notes into text), Google (sign-in; Chrome’s speech typing sends your voice to Google), Meta (WhatsApp), Telegram, Twilio (calls), OpenStreetMap services (place names and road distances), OpenFreeMap (map tiles), Render (hosts the site) and Neon (the database).'],
-      ['As a state service', 'It would need a named grievance officer and a review under India’s Digital Personal Data Protection Act, 2023. This demo already collects the least it needs, for one purpose, and lets you delete what is kept.'],
-    ],
-    back: 'My Mandi',
-  },
-  hi: {
-    h1: 'निजता',
-    lead: 'मंडी सलाह AI कौशल हैकाथॉन 2026 (InMobi और उत्तर प्रदेश सरकार) के लिए बना डेमो है, अभी सरकारी सेवा नहीं। यह पन्ना बताता है कि क्या रखा जाता है और क्यों। आख़िरी बदलाव 8 दिसंबर 2026।',
-    parts: [
-      ['आपके सवाल और जवाब', 'हर जवाब उसके सवाल (फ़सल, मात्रा, जगह या लोकेशन पिन, और आपके शब्द लिखे रूप में) के साथ दर्ज होता है, ताकि सलाह बाद में जाँची जा सके और असली भाव से मापी जा सके। इसके साथ कोई नाम या फ़ोन नंबर दर्ज नहीं होता। अधिकारियों के डैशबोर्ड के लिए अलग से सिर्फ़ गिनती रखी जाती है: हर सवाल का दिन, फ़सल, ज़िला, माध्यम और भाषा।'],
-      ['WhatsApp, Telegram और SMS', 'आपका नंबर नहीं रखा जाता। बातचीत 30 मिनट तक नंबर (या Telegram चैट) से बने एकतरफ़ा कोड के नाम से याद रहती है, ताकि आप टुकड़ों में जवाब दे सकें।'],
-      ['फ़ोन कॉल', 'कॉल-बैक और SMS कॉपी Twilio और हमारे SMS फ़ोन से आपके नंबर पर जाती है। कॉल का कुछ नहीं रखा जाता, सिवाय दर्ज जवाब के, बिना नंबर के।'],
-      ['बिक्री पर्ची की फ़ोटो', 'आँकड़े भरने के लिए एक बार पढ़ी जाती है, फिर हटा दी जाती है। पर्ची पर लिखे नाम और फ़ोन नंबर नहीं पढ़े जाते।'],
-      ['शिकायतें', 'जवाब दफ़्तरों और हेल्पलाइनों की तय, स्रोत वाली सूची से आता है; हम शिकायत आगे नहीं भेजते। सिर्फ़ गिनती रखी जाती है (समस्या का प्रकार, क्रय केंद्र या मंडी, ज़िला और दिन), आपके शब्द कभी नहीं।'],
-      ['मेरी मंडी', 'आपकी फ़सल, मात्रा, जगह और पिछले जवाब आपके फ़ोन के इसी ब्राउज़र में रहते हैं। Google से साइन इन करने पर इनकी एक कॉपी हमारे डेटाबेस (Neon, सिंगापुर) में भी रहती है, आपके Google खाते की ID से बने एकतरफ़ा कोड के नाम से। आपका नाम या ईमेल कभी नहीं रखा जाता; आपका पहला नाम Google के जवाब से दिखाया जाता है और सिर्फ़ आपके फ़ोन पर रहता है। मेरी मंडी पन्ने पर “सर्वर से मेरी जानकारी हटाएँ” उसे तुरंत हटा देता है। किसी फ़ोन से कॉपी रोकनी हो तो वहाँ साइन आउट करें; “सहेजी जानकारी हटाएँ” उस फ़ोन से जानकारी हटाता है।'],
-      ['जो सेवाएँ आपका भेजा देखती हैं', 'Groq (सवाल के शब्द और पर्ची की फ़ोटो पढ़ता है, वॉइस नोट को लिखता है), Google (साइन इन; Chrome में बोलकर लिखने पर आवाज़ Google को जाती है), Meta (WhatsApp), Telegram, Twilio (कॉल), OpenStreetMap की सेवाएँ (जगह के नाम और सड़क की दूरी), OpenFreeMap (नक्शा), Render (साइट चलाता है) और Neon (डेटाबेस)।'],
-      ['सरकारी सेवा बनने पर', 'इसके लिए एक नामित शिकायत अधिकारी और भारत के डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 के तहत समीक्षा चाहिए। यह डेमो अभी भी सिर्फ़ ज़रूरी जानकारी, एक ही काम के लिए, लेता है और रखी गई जानकारी हटाने देता है।'],
-    ],
-    back: 'मेरी मंडी',
-  },
-}
+import { Page } from '../components/ui'
 
 export default function Privacy() {
-  const { lang } = useUi()
-  const c = copy[lang]
-  return (
-    <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
-      <h1 className="font-display text-[2.125rem] leading-[1.05]">{c.h1}</h1>
-      <p className="mt-2 max-w-[60ch] text-muted">{c.lead}</p>
-      {c.parts.map(([h, t]) => (
-        <section key={h} className="mt-5 border-t-2 border-ink pt-2">
-          <h2 className="text-[0.95rem] font-bold">{h}</h2>
-          <p className="mt-1 max-w-[65ch]">{t}</p>
-        </section>
-      ))}
-      <Link to="/my" className="mt-6 inline-block font-semibold underline underline-offset-4">← {c.back}</Link>
-    </main>
-  )
+  return <Page><h1 className="text-3xl font-extrabold">Privacy</h1></Page>
 }

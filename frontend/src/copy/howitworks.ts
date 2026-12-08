@@ -1,8 +1,4 @@
-import type { UiLang } from '../lib/i18n'
-
-// what keeps the advice honest, what is new about it, and what a state rollout changes: every line is true of the
-// code today (CLAUDE.md coding rules), nothing here is a plan dressed as a feature
-const copy = {
+export const copy = {
   en: {
     safe: 'How the advice is kept honest',
     safeguards: [
@@ -75,45 +71,4 @@ const copy = {
     rules: 'नियम: DPDP क़ानून 2023 (आज कोई फ़ोन नंबर नहीं सहेजा जाता; राज्य सेवा में सहमति और रखने की अवधि जुड़ेगी) और SMS के लिए TRAI का DLT। CEDA के पुराने भाव सिर्फ़ ग़ैर-व्यावसायिक उपयोग के लिए हैं, इसलिए राज्य सेवा पुराने भाव सरकारी स्रोतों से लेगी।',
     cost: 'चलाने का ख़र्च: AI हर सवाल पर दो छोटे काम करता है, लगभग 1,500 टोकन। Claude Haiku 5.5 पर यह 1,000 सवालों के लिए 1 अमेरिकी डॉलर से कम है। AI न मिले तो नियम वही अंकों वाला जवाब देते हैं।',
   },
-}
-
-const h2 = 'pb-2 text-[0.95rem] font-bold'
-
-export default function HowItWorks({ lang }: { lang: UiLang }) {
-  const c = copy[lang]
-  const th = 'pb-1.5 pr-3 text-left text-xs font-bold text-muted'
-  return (
-    <>
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <section className="border-t-2 border-ink pt-2 text-sm">
-          <h2 className={h2}>{c.safe}</h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5">{c.safeguards.map((x) => <li key={x}>{x}</li>)}</ul>
-        </section>
-        <section className="border-t-2 border-ink pt-2 text-sm">
-          <h2 className={h2}>{c.diff}</h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5">{c.different.map((x) => <li key={x}>{x}</li>)}</ul>
-        </section>
-      </div>
-      <section className="mt-8 border-t-2 border-ink pt-2 text-sm">
-        <h2 className={h2}>{c.prod}</h2>
-        <p className="max-w-[66ch] text-muted">{c.prodLead}</p>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[36rem] border-collapse">
-            <thead><tr className="border-b-2 border-ink">
-              <th scope="col" className={th}>{c.part}</th><th scope="col" className={th}>{c.today}</th><th scope="col" className={th}>{c.state}</th>
-            </tr></thead>
-            <tbody>{c.rows.map(([part, now, then]) => (
-              <tr key={part} className="border-b border-rule align-top">
-                <th scope="row" className="py-2 pr-3 text-left font-semibold">{part}</th>
-                <td className="py-2 pr-3 text-muted">{now}</td>
-                <td className="py-2">{then}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-        <p className="mt-3 max-w-[80ch] text-muted">{c.rules}</p>
-        <p className="mt-1.5 max-w-[80ch] text-muted">{c.cost}</p>
-      </section>
-    </>
-  )
 }

@@ -6,6 +6,20 @@ import { useNavigate } from 'react-router'
 import { answerHref, followup, type Advice, type FollowReply } from '../lib/api'
 import { useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
+import { Icon, Note } from './ui'
+
+export function MicButton({ mic, text, label, listening, className = '' }: {
+  mic: ReturnType<typeof useDictation>; text: string; label: string; listening: string; className?: string
+}) {
+  if (!mic.supported) return null
+  const on = mic.state === 'listening'
+  return (
+    <button type="button" onClick={() => mic.toggle(text.trim())} aria-pressed={on} aria-label={on ? listening : label}
+            className={`btn btn-line min-w-11 !px-3 ${on ? '!border-reflect !bg-reflect !text-asphalt' : ''} ${className}`}>
+      <Icon name="mic" className={`size-5 ${on ? 'motion-safe:animate-pulse' : ''}`} />
+    </button>
+  )
+}
 
 export default function FollowUp({ data }: { data: Advice }) {
   const { t } = useUi()
@@ -40,19 +54,17 @@ export default function FollowUp({ data }: { data: Advice }) {
   ]
 
   return (
-    <section aria-labelledby="fu-h" className="mt-4 border-t-2 border-ink pt-3">
-      <h2 id="fu-h" className="font-semibold">{t.fuTitle}</h2>
-      <p className="mt-0.5 max-w-[60ch] text-sm text-muted">{t.fuHint}</p>
+    <section aria-labelledby="fu-h">
+      <h2 id="fu-h" className="h-sec">{t.fuTitle}</h2>
+      <p className="cap mt-1 max-w-[62ch]">{t.fuHint}</p>
 
       {thread.map(({ asked, reply }, i) => (
         <div key={i} className="mt-3">
-          <p className="text-sm text-muted italic">“{asked}”</p>
-          <p lang={reply.lang === 'en' ? 'en' : 'hi'} className="mt-1 border-l-4 border-ink bg-paper-dim px-3 py-2 leading-snug">
+          <p className="text-sm italic text-muted">“{asked}”</p>
+          <p lang={reply.lang === 'en' ? 'en' : 'hi'} className="mt-1.5 rounded-lg border-[1.5px] border-edge bg-asphalt-2 px-3.5 py-2.5 leading-relaxed">
             {reply.text}
           </p>
-          <p className="mt-1 text-xs text-muted">
-            {reply.by === 'llm' ? t.fuPickedAi(reply.model.split('/').pop() ?? reply.model) : t.fuPickedRules}
-          </p>
+          <p className="cap mt-1">{reply.by === 'llm' ? t.fuPickedAi(reply.model.split('/').pop() ?? reply.model) : t.fuPickedRules}</p>
         </div>
       ))}
 
@@ -60,34 +72,21 @@ export default function FollowUp({ data }: { data: Advice }) {
         <label className="min-w-0 flex-1 basis-56">
           <span className="sr-only">{t.fuTitle}</span>
           <input value={text} onChange={(e) => setText(e.target.value)} lang="hi" maxLength={300} disabled={busy}
-                 placeholder={t.fuPlaceholder}
-                 className="min-h-11 w-full border-[1.5px] border-ink bg-paper px-3 placeholder:text-muted disabled:cursor-wait" />
+                 placeholder={t.fuPlaceholder} className="field" />
         </label>
-        {mic.supported && (
-          <button type="button" onClick={() => mic.toggle(text.trim())} aria-pressed={mic.state === 'listening'}
-                  aria-label={mic.state === 'listening' ? t.fuListening : t.fuSpeak}
-                  className={`flex min-h-11 min-w-11 items-center justify-center border-[1.5px] border-ink ${
-                    mic.state === 'listening' ? 'bg-ink text-white' : 'hover:bg-paper-dim'}`}>
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
-              <rect x="5.5" y="1.5" width="5" height="8" fill="none" stroke="currentColor" strokeWidth="1.75" />
-              <path d="M3 7.5v1a5 5 0 0 0 10 0v-1M8 13.5v1.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
-            </svg>
-          </button>
-        )}
-        <button type="submit" disabled={busy || !text.trim()} aria-busy={busy}
-                className="min-h-11 bg-ink px-4 font-semibold text-white disabled:opacity-60">
+        <MicButton mic={mic} text={text} label={t.fuSpeak} listening={t.fuListening} />
+        <button type="submit" disabled={busy || !text.trim()} aria-busy={busy} className="btn btn-white">
           {busy ? t.fuAsking : t.fuAsk}
         </button>
       </form>
-      {(mic.state === 'denied' || mic.state === 'failed') && <p role="alert" className="mt-1 text-sm text-panchang">{t.fuMicOff}</p>}
-      {error && <p role="alert" className="mt-1 text-sm text-panchang">{error}</p>}
+      {(mic.state === 'denied' || mic.state === 'failed') && <Note kind="stop" role="alert" className="mt-2">{t.fuMicOff}</Note>}
+      {error && <Note kind="stop" role="alert" className="mt-2">{error}</Note>}
 
       {examples.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t.fuTry}>
+        <ul className="mt-2.5 flex flex-wrap gap-2" aria-label={t.fuTry}>
           {examples.map((ex) => (
             <li key={ex}>
-              <button type="button" disabled={busy} onClick={() => send(ex)}
-                      className="min-h-10 border border-rule px-2.5 text-sm hover:border-ink disabled:cursor-wait">{ex}</button>
+              <button type="button" disabled={busy} onClick={() => send(ex)} className="btn btn-line btn-sm !font-semibold">{ex}</button>
             </li>
           ))}
         </ul>

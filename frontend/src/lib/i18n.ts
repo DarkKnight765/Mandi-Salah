@@ -11,6 +11,15 @@ const VEHICLES: Record<string, [string, string]> = {
 
 export const T = {
   en: {
+    gantry: 'Take-home at each mandi', gantrySub: (q: string) => `For your ${q} quintals, after transport and mandi charges, best first.`,
+    rank: 'Rank', destination: 'Mandi', keptHead: 'Kept a quintal', kept: 'a quintal kept', advised: 'advised',
+    legendRoad: 'road distance measured', legendEst: 'road distance estimated', legendStale: 'price more than 3 days old',
+    older: 'older price', charges: 'trip and charges', toward: (c: string) => `lies ${c}`,
+    outlook: (n: number, m: string) => `The next ${n} days at ${m}`, outlookSub: 'Likely price, ₹ a quintal; the band under each stone is the range expected that day.',
+    reported: 'Reported', windowDays: (a: string, b: string) => a === b ? `Sell window: ${a}` : `Sell window: ${a} to ${b}`,
+    inWindow: 'in the sell window', likelyRange: 'likely range',
+    oddsTitle: (n: number) => `If you wait ${n} days`, sources: 'Sources', madeBy: 'AI read the words; code did every sum',
+    youKeep: 'You keep',
     youAsked: 'You asked', realData: 'real prices',
     rebuilt: 'Worked out again with the latest prices: the saved answer was cleared when the server restarted.',
     dialectFallback: 'Some Awadhi or Bhojpuri words were heard, but not enough to be sure which, so the answer is in Hindi. Pick your dialect above.',
@@ -69,6 +78,15 @@ export const T = {
     varietyMissing: (v: string, crop: string, base: string) => `Mandis near you don't report a separate price for ${v} ${crop}, so this is worked out on the price of ${base} ${crop}. Ask your arhtiya how much more or less ${v} fetches.`,
   },
   hi: {
+    gantry: 'हर मंडी में हाथ में कितना', gantrySub: (q: string) => `आपके ${q} क्विंटल पर, भाड़ा और मंडी ख़र्च काटकर, सबसे अच्छी पहले।`,
+    rank: 'क्रम', destination: 'मंडी', keptHead: 'प्रति क्विंटल हाथ में', kept: 'प्रति क्विंटल हाथ में', advised: 'सलाह',
+    legendRoad: 'सड़क की दूरी नापी हुई', legendEst: 'सड़क की दूरी अनुमानित', legendStale: 'भाव 3 दिन से पुराना',
+    older: 'पुराना भाव', charges: 'भाड़ा और ख़र्च', toward: (c: string) => `${c} दिशा में`,
+    outlook: (n: number, m: string) => `${m} में अगले ${n} दिन`, outlookSub: 'संभावित भाव, ₹ प्रति क्विंटल; हर पत्थर के नीचे की पट्टी उस दिन का अनुमानित दायरा है।',
+    reported: 'आया भाव', windowDays: (a: string, b: string) => a === b ? `बेचने का दिन: ${a}` : `बेचने के दिन: ${a} से ${b}`,
+    inWindow: 'बेचने के दिनों में', likelyRange: 'संभावित दायरा',
+    oddsTitle: (n: number) => `${n} दिन रुकें तो`, sources: 'स्रोत', madeBy: 'AI ने शब्द पढ़े; हर हिसाब कोड ने किया',
+    youKeep: 'हाथ में',
     youAsked: 'आपका सवाल', realData: 'असल भाव',
     rebuilt: 'सर्वर दोबारा शुरू होने से सहेजा जवाब मिट गया था, इसलिए यह जवाब ताज़ा भाव से फिर निकाला गया है।',
     dialectFallback: 'कुछ अवधी या भोजपुरी शब्द सुने, पर बोली पक्की नहीं हुई, इसलिए जवाब हिंदी में है। ऊपर अपनी बोली चुनें।',

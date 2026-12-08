@@ -10,8 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/hind": "^5.3.0",
-    "@fontsource/rozha-one": "^5.3.0",
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource/anek-devanagari": "^5.3.1",
+    "gsap": "^3.15.1",
     "maplibre-gl": "^6.20.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
