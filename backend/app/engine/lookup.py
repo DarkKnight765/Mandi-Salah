@@ -25,6 +25,18 @@ def slip_test(has_msp: bool, up_prices: list[float]):
     return lambda price: not mid / SLIP <= price <= mid * SLIP
 
 
+def class_slips(has_msp: bool, prices: list[dict]):
+    """-> (class, price) -> True for a likely entry slip: slip_test per variety-and-grade class, against the latest
+    price of every mandi in UP that reports that class (`prices` as latest_prices gives them)."""
+    tests = {}
+
+    def slip(cls: str, price: float) -> bool:
+        if cls not in tests:
+            tests[cls] = slip_test(has_msp, [p["classes"][cls] for p in prices if cls in p["classes"]])
+        return tests[cls](price)
+    return slip
+
+
 def commodity_names(crop: str) -> list[str]:
     """The crop's commodity names as stored (data.gov.in spelling, and CEDA's for history): data/crops.yaml."""
     return crops.commodities(crop)

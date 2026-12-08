@@ -344,7 +344,8 @@ def test_dashboard_market_plan_preserves_origin_and_whole_load_costs(con, roads)
     facts = market_plan(con, None, load, TODAY)["facts"]
     assert facts["best_mandi"] == "Far APMC"
     assert facts["options"][0]["net_total"] == 52780
-    assert con.execute("SELECT COUNT(*) FROM advice_log").fetchone()[0] == 0
+    # a plan for a load is advice: logged like the mandi page's, with no question words
+    assert [tuple(r) for r in con.execute("SELECT channel, farmer_query FROM advice_log")] == [("market_plan", None)]
 
 
 def test_market_plan_refuses_an_unresolved_start(con):
@@ -354,3 +355,20 @@ def test_market_plan_refuses_an_unresolved_start(con):
     with pytest.raises(HTTPException) as error:
         market_plan(con, None, MarketRequest(crop="potato", district="Unknown place"), TODAY)
     assert error.value.status_code == 422
+
+
+def test_market_plan_without_a_load_flags_slips_as_the_engine_does(con, monkeypatch):
+    # mustard near Lucknow, Dec 2026: with no load the finder lists raw prices, so they carry the engine's flag
+    from app.market_plan import MarketRequest, market_plan
+
+    near = [("Far APMC", 18000), ("S1 APMC", 17900), ("S2 APMC", 15000), ("N3 APMC", 8100), ("Near APMC", 7500)]
+    far = [("Agra APMC", 8000), ("X1 APMC", 7800), ("X2 APMC", 8200), ("X3 APMC", 7900)]
+    con.executemany("INSERT INTO mandis (name, district, lat, lon, geocode_source) VALUES (?, ?, ?, ?, 'test')", [
+        ("S1 APMC", "Lucknow", 26.80, 81.10), ("S2 APMC", "Lucknow", 26.95, 80.80), ("N3 APMC", "Unnao", 26.70, 81.00),
+        ("X1 APMC", "Agra", 27.50, 78.50), ("X2 APMC", "Agra", 27.00, 78.20), ("X3 APMC", "Varanasi", 25.30, 83.00)])
+    db.upsert_prices(con, [price(m, "x", TODAY - timedelta(days=1), v, commodity="Mustard") for m, v in near + far])
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {
+        m["market"]: (geo.haversine_km(origin["lat"], origin["lon"], m["lat"], m["lon"]) * 1.3, "road") for m in mandis})
+    rows = market_plan(con, None, MarketRequest(crop="mustard", lat=NEAR["lat"], lon=NEAR["lon"]), TODAY)["nearby"]
+    assert {r["market"]: r["unusual"] for r in rows} == {
+        "Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}

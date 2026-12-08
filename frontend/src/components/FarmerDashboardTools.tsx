@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { cropName, day, rupees, useUi } from '../lib/i18n'
+import { cropName, day, mandiName, rupees, useUi } from '../lib/i18n'
 import { startFromSlots } from '../lib/marketPlan'
 import type { Mine } from '../lib/mine'
 import { updateLabels, watchScope } from '../lib/watch'
@@ -51,7 +51,8 @@ export default function FarmerDashboardTools({ mine, remaining }: { mine: Mine |
                 <b>{cropName(crop, lang)}</b>
                 {report && <b className="tabular-nums">{rupees(report.modal_price)} {hi ? 'प्रति क्विंटल' : '/ quintal'}</b>}
               </div>
-              {report ? <p className="cap">{report.market} · <time dateTime={report.date}>{day(report.date, lang, true)}</time></p>
+              {report ? <p className="cap">{mandiName(report.market, lang, report.name_hi ? { [report.market]: report.name_hi } : {})} · <time dateTime={report.date}>{day(report.date, lang, true)}</time>
+                  {report.unusual && <b className="text-caution"> · {hi ? 'भाव की पुष्टि करें' : 'check this price'}</b>}</p>
                 : <p className="cap">{state === 'failed' ? (hi ? 'भाव उपलब्ध नहीं' : 'Price unavailable')
                   : state === 'ready' ? (hi ? 'इन फ़िल्टर पर कोई भाव नहीं मिला' : 'No report for these filters')
                   : (hi ? 'भाव देख रहे हैं…' : 'Checking reports…')}</p>}

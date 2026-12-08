@@ -13,7 +13,7 @@ type MapRenderer = (points: MarketPoint[], name: (key: string) => string, open: 
 const filterKeys = ['q','sort','radius','budget','age','class','buyer']
 const sortKeys: MarketSort[] = ['recommended','distance','price','net','fare','name']
 const sortLabels = { en: ['Recommended for my load','Nearest first','Highest price per quintal','Highest take-home','Lowest transport bill','Mandi name'],
-  hi: ['मेरे माल के लिए सुझाव','सबसे पास','सबसे अधिक भाव प्रति क्विंटल','सबसे अधिक कुल बचत','सबसे कम भाड़ा','मंडी का नाम'] }
+  hi: ['मेरे माल के लिए सुझाव','सबसे पास','सबसे अधिक भाव प्रति क्विंटल','पूरे माल पर सबसे ज़्यादा हाथ में','सबसे कम भाड़ा','मंडी का नाम'] }
 
 // Older phones may have WebGL disabled. Keep the same filters available in the list.
 class MapFallback extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -191,7 +191,7 @@ export default function MarketExplorer({ data, renderMap }: { data: Dashboard; r
       <button className="btn btn-line" onClick={()=>{const q=new URLSearchParams(params);filterKeys.filter(k=>k!=='sort').forEach(k=>q.delete(k));setParams(q,{replace:true,state:{marketStart:start}})}}>{tr('Reset filters','फ़िल्टर हटाएँ')}</button></div>}
     {pending ? <div role="status">{failed ? <>{tr('Could not compare this starting place. Edit your details or retry.','यहाँ से तुलना नहीं हो सकी। जगह बदलें या फिर कोशिश करें।')} <button className="btn btn-line" onClick={()=>setAttempt(n=>n+1)}>{tr('Try again','फिर कोशिश करें')}</button></> : tr('Calculating nearby options…','पास के विकल्पों का हिसाब हो रहा है…')}</div> : <>
       {plan && <p className="cap my-3">{f ? tr(`${evaluated} comparable mandis evaluated for this load.`,`इस माल के लिए ${evaluated} तुलनीय मंडियों की जाँच हुई।`) :
-        tr('Recent prices at up to eight nearby mandis. Add your load to compare take-home.','पास की अधिकतम आठ मंडियों के हाल के भाव। बचत की तुलना के लिए मात्रा भरें।')}
+        tr('Recent prices at up to eight nearby mandis. Add your load to compare take-home.','पास की अधिकतम आठ मंडियों के हाल के भाव। हाथ में आने वाली रकम की तुलना के लिए मात्रा भरें।')}
         {f?.compared && ' '+f.compared[lang]}{f?.assumed && ' · '+tr('Estimated costs','अनुमानित ख़र्च')}
         {f?.variety_found===false && ' · '+tr('Requested variety unavailable nearby. Edit your variety to compare alternatives.','माँगी गई किस्म पास उपलब्ध नहीं है। दूसरे विकल्प देखने के लिए किस्म बदलें।')}</p>}
       {verdict&&<p className="my-3 font-bold">{verdict}</p>}
@@ -224,12 +224,14 @@ export default function MarketExplorer({ data, renderMap }: { data: Dashboard; r
           {r.distance!=null&&' · '+num(r.distance)+' '+tr('km','किमी')+' '+(r.estimated?tr('estimated','अनुमानित'):tr('by road','सड़क से'))}</small></div>
           <div className="max-w-[46%] shrink-0 text-right"><strong>{sort==='distance'&&r.distance!=null ? num(r.distance)+' '+tr('km','किमी') :
             sort==='fare'&&r.transport!=null ? rupees(r.transport) : ['net','recommended'].includes(sort)&&r.net!=null ? rupees(r.net) : rupees(r.price)}</strong>
-            <small className="block font-normal text-muted">{sort==='distance'?tr('from start','शुरुआती जगह से'):sort==='fare'?tr('transport for load','कुल भाड़ा'):['net','recommended'].includes(sort)?tr('take-home for load','कुल बचत'):tr('per quintal','प्रति क्विंटल')}</small></div></Link>
+            <small className="block font-normal text-muted">{sort==='distance'?tr('from start','शुरुआती जगह से'):sort==='fare'?tr('transport for load','कुल भाड़ा'):['net','recommended'].includes(sort)?tr('take-home for load','पूरे माल पर हाथ में'):tr('per quintal','प्रति क्विंटल')}</small></div></Link>
         {r.advised&&<p className="my-1"><Plate>{tr('Recommended for this load','इस माल के लिए सुझाव')}{f?.action==='move'&&f.gain_total!=null?' · '+tr(`${rupees(f.gain_total)} more than ${name(f.compare_mandi||'')}`,`${name(f.compare_mandi||'')} से ${rupees(f.gain_total)} अधिक`):f?.action==='sell_here'?' · '+tr('Nearest comparable mandi','निकटतम तुलनीय मंडी'):''}</Plate></p>}
         <p>{r.official?tr('Government MSP','सरकारी MSP'):tr('Reported price','दर्ज भाव')} {rupees(r.price)}/{tr('qtl','क्विंटल')} · {r.date?day(r.date,lang,true):tr('Confirm buying at the centre','केंद्र पर ख़रीद की पुष्टि करें')}</p>
-        {r.transport!=null&&<p>{tr('Transport','भाड़ा')} {rupees(r.transport)} · {tr('Take-home','बचत')} {rupees(r.net??0)}</p>}
+        {r.transport!=null&&<p>{tr('Transport','भाड़ा')} {rupees(r.transport)} · {tr('Take-home','हाथ में')} {rupees(r.net??0)}</p>}
         {r.unusual&&<p className="my-2 font-bold text-caution">{tr('Unusual price · confirm before travelling','असामान्य भाव · निकलने से पहले पुष्टि करें')}</p>}
       </li>)}</ul>}
+      <p className="mt-4 flex flex-wrap gap-1.5"><Plate>{tr('Prices: Agmarknet via data.gov.in','भाव: एगमार्कनेट, data.gov.in से')}</Plate>
+        {f?.assumed && <Plate assumed>{tr('Transport and mandi charges: assumed','भाड़ा और मंडी ख़र्च: अनुमानित')}</Plate>}</p>
     </>}
   </section>
 }

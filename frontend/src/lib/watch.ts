@@ -12,6 +12,10 @@ export interface Watch {
 export interface Report {
   date: string; market: string; district: string; commodity: string
   variety: string; grade: string; modal_price: number
+  /** the engine's entry-slip test (UP's latest prices for the same class) says check this price */
+  unusual?: boolean
+  /** the mandi's Hindi name, as the rest of the app writes it */
+  name_hi?: string
 }
 export interface Digest {
   crop: string; district: string; today: string; report: Report | null; market_count: number
@@ -56,7 +60,7 @@ export function changesSince(w: Watch, d: Digest, saved?: WatchSnapshot): Change
     changes.push('report')
     if (w.alert === 'price' && ageDays >= 0 && ageDays <= 1 && w.target && d.report.market === w.target.market &&
         d.report.variety === w.target.variety && d.report.grade === w.target.grade &&
-        d.report.modal_price >= w.target.minPrice) changes.push('price')
+        d.report.modal_price >= w.target.minPrice && !d.report.unusual) changes.push('price')
   }
   if (old.procurement.status !== 'open' && d.procurement.status === 'open') changes.push('buying')
   else if (['status','season','msp_rs_per_qtl','window','source_url'].some(k =>

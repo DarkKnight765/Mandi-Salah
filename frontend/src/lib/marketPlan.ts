@@ -1,10 +1,11 @@
 import type { Advice, Dashboard, Facts, Slots } from './api'
 
-export type MarketPoint = Dashboard['map'][number] & { classes?: Record<string, number> }
+// slip: the engine's entry-slip test against UP's latest prices for the same class (the backend sets it)
+export type MarketPoint = Dashboard['map'][number] & { classes?: Record<string, number>; slip?: boolean }
 export type Start = { district: string; village: string; lat?: number; lon?: number; quantity: string;
   unit: string; vehicle: string; variety: string; transport_x?: number | null }
 export type MarketPlan = { crop: string; today: string; origin: NonNullable<Facts['origin']>; facts: Facts | null;
-  nearby: (MarketPoint & { road_km: number; distance_how: string })[]; names_hi: Record<string, string> }
+  nearby: (MarketPoint & { road_km: number; distance_how: string; unusual: boolean })[]; names_hi: Record<string, string> }
 export type Choice = MarketPoint & { key: string; buyer: 'mandi' | 'centre'; distance?: number; estimated?: boolean;
   transport?: number; net?: number; trips?: number; comparable?: string; official?: boolean; advised?: boolean }
 export type MarketSort = 'name' | 'recommended' | 'distance' | 'price' | 'net' | 'fare'
@@ -32,9 +33,9 @@ export async function getMarketPlan(crop: string, start: Start, signal: AbortSig
 }
 
 export function menuRows(d: Dashboard, plan?: MarketPlan): Choice[] {
-  if (!plan) return d.map.map(p => ({ ...p, key: p.market, buyer: 'mandi' }))
+  if (!plan) return d.map.map(p => ({ ...p, key: p.market, buyer: 'mandi', unusual: p.unusual || !!p.slip }))
   if (!plan.facts) return plan.nearby.map(p => ({ ...p, key: p.market, buyer: 'mandi',
-    below_gap: null, low_gap: null, unusual: false, distance: p.road_km, estimated: p.distance_how === 'estimate' }))
+    below_gap: null, low_gap: null, unusual: !!p.unusual, distance: p.road_km, estimated: p.distance_how === 'estimate' }))
   const f = plan.facts
   const rows: Choice[] = (f.options ?? []).map(o => ({
     key: o.market, buyer: 'mandi', market: o.market, district: o.district, lat: o.lat, lon: o.lon, date: o.date,
@@ -59,6 +60,9 @@ export function sortedChoices(rows: Choice[], sort: MarketSort, lang: string): C
     if (sort === 'net' || sort === 'recommended') return -(r.net ?? -Infinity)
     return 0
   }
+  // a price that looks like an entry slip never leads a list ranked by money (the engine never advises one)
+  const money = sort === 'price' || sort === 'net' || sort === 'fare'
   return [...rows].sort((a,b) => (sort === 'recommended' ? Number(!!b.advised)-Number(!!a.advised)
-    || Number(a.unusual)-Number(b.unusual) : 0) || value(a)-value(b) || a.market.localeCompare(b.market,lang))
+    || Number(a.unusual)-Number(b.unusual) : money ? Number(a.unusual)-Number(b.unusual) : 0)
+    || value(a)-value(b) || a.market.localeCompare(b.market,lang))
 }

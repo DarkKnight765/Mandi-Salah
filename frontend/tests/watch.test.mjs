@@ -14,6 +14,10 @@ test('only a new, recent comparable report triggers a trader price alert', () =>
   assert.deepEqual(changesSince(watch,result('2026-12-02',1600),baseline), [])
   assert.deepEqual(changesSince({...watch,district:'Lucknow'},result('2026-12-08',2000),baseline), [])
 })
+test('a price the engine marks as a likely entry slip never sets off a price alert', () => {
+  const slip = result('2026-12-08',18000); slip.report.unusual = true
+  assert.deepEqual(changesSince(watch,slip,baseline), ['report'])
+})
 test('buying-open alert follows an observed change, with no initial or duplicate alert', () => {
   const d=result('2026-12-02',1400,'open')
   assert.deepEqual(changesSince(watch,d), [])

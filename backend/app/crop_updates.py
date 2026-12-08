@@ -6,9 +6,10 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from . import crops, db
-from .engine import msp
+from .engine import lookup, msp
 from .engine.decide import today_ist
 from .engine.places import same_district
+from .language import compose
 
 router = APIRouter()
 
@@ -55,6 +56,10 @@ def digest(con, watch: CropWatch, on: date) -> dict:
                 and key == tuple(latest[k] for k in ("market", "commodity", "variety", "grade"))):
             previous = {"date": row["date"], "price": row["modal_price"]}
     rule = msp.msp_status(watch.crop, on, watch.variety or None, watch.district or None)
+    if latest:   # the engine's slip test (UP's latest prices for the same class): a slip never reaches an alert
+        slip = lookup.class_slips(rule.get("has_msp", False), lookup.latest_prices(con, watch.crop, on))
+        latest["unusual"] = slip(lookup.price_class(latest["variety"], latest["grade"]), latest["modal_price"])
+        latest["name_hi"] = compose.mandi_name(latest["market"], "hi")
     return {"crop": watch.crop, "district": watch.district, "today": str(on), "report": latest,
             "market_count": len(markets), "previous": previous,
             "procurement": {k: rule.get(k) for k in

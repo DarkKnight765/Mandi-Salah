@@ -211,7 +211,7 @@ export interface Dashboard {
   unusual: Nearby[]
   reporting: { date: string; collected: boolean; mandis: number; rows: number; crops: Record<string, number> }[]
   map: { market: string; district: string; lat: number; lon: number; below_gap: number | null; low_gap: number | null;
-    unusual: boolean; price: number; date: string }[]
+    unusual: boolean; price: number; date: string; slip?: boolean }[]
   arrivals?: Record<string, {
     weeks: { week: number; rel: number }[]
     this_week: number

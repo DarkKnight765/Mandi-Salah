@@ -67,6 +67,9 @@ export default function SavedCrops() {
     if (delivery === 'browser' && draft.alert !== 'off') {
       try {
         if (!('Notification' in window) || await Notification.requestPermission() !== 'granted') delivery = 'digest'
+        // Android's Chrome (and the app) refuses page notifications without a service worker: a test one shows
+        // whether this phone can get them, so an alert set here is never one that silently never arrives
+        else new Notification(cropTitle(draft.crop), { body: hi ? 'इस फ़सल की सूचनाएँ चालू हैं।' : 'Alerts are on for this crop.', tag: 'mandi-' + draft.crop })
       } catch { delivery = 'digest' }
     }
     updateWatch({ ...draft, delivery, removed: false })
@@ -158,10 +161,11 @@ export default function SavedCrops() {
         {signals.length > 0 && <div className="flex flex-wrap items-center gap-2">{signals.map(k => <Plate key={k}>{updateLabels[k][hi ? 1 : 0]}</Plate>)}<button className="btn btn-line btn-sm" onClick={() => markRead(w.crop)}>{hi ? 'पढ़ लिया' : 'Mark as read'}</button></div>}
         {d && <p className="cap">{hi ? 'जाँच की तारीख़' : 'Checked'} <time dateTime={d.today}>{day(d.today,lang,true)}</time></p>}
         {r ? <div className="grid gap-1 border-y border-lane py-3"><strong className="text-2xl">{rupees(r.modal_price)} <small className="text-base">/ {hi ? 'क्विंटल' : 'quintal'}</small></strong>
-          <p>{mandiName(r.market,lang,{})} · {r.variety} {r.grade} · {day(r.date,lang,true)}</p>
+          <p>{mandiName(r.market,lang,r.name_hi ? {[r.market]: r.name_hi} : {})} · {r.variety} {r.grade} · {day(r.date,lang,true)}</p>
+          {r.unusual && <p className="font-bold text-caution">{hi ? 'यह भाव बाक़ी मंडियों से बहुत अलग है: शायद लिखने में गलती। मंडी से पूछ लें।' : 'This price is far out of line with the rest of UP, likely an entry slip. Check with the mandi.'}</p>}
           {d?.previous && <p>{hi ? 'इसी मंडी, किस्म और ग्रेड का पिछला भाव' : 'Previous price for the same mandi, variety and grade'} · {rupees(d.previous.price)} · {day(d.previous.date,lang,true)}</p>}
-          <Link className="link" to={'/mandi/'+encodeURIComponent(r.market)+'?'+new URLSearchParams({ crop:w.crop })}>{hi ? 'इस मंडी का भाव देखें' : 'Open this mandi'}</Link>{' · '}
-          <a className="link" href={source} rel="noreferrer" target="_blank">{hi ? 'स्रोत · एगमार्कनेट' : 'Source · Agmarknet'}</a>
+          <p className="flex flex-wrap gap-x-4 gap-y-1"><Link className="link" to={'/mandi/'+encodeURIComponent(r.market)+'?'+new URLSearchParams({ crop:w.crop })}>{hi ? 'इस मंडी का भाव देखें' : 'Open this mandi'}</Link>
+          <a className="link" href={source} rel="noreferrer" target="_blank">{hi ? 'स्रोत · एगमार्कनेट' : 'Source · Agmarknet'}</a></p>
         </div> : <p>{d ? (hi ? 'इन फ़िल्टरों के लिए हाल का भाव उपलब्ध नहीं है।' : 'No recent market report matches these preferences.') : (hi ? 'अभी कोई सहेजी रिपोर्ट नहीं है।' : 'No saved report yet.')}</p>}
         {rule?.has_msp && rule.status && <div className="grid gap-1"><strong>{statuses[rule.status]?.[hi ? 1 : 0] || rule.status}</strong>
           {rule.window?.start && rule.window.end && <p>{day(rule.window.start,lang,true)} – {day(rule.window.end,lang,true)}</p>}
