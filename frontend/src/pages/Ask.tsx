@@ -1,42 +1,169 @@
-import { Link } from 'react-router'
-import FarmerServices from '../components/FarmerServices'
-import AdviceForm from '../components/AdviceForm'
+// The question: one overhead sign, one box to type or speak into, and three exits to the other tools.
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { Icon, Note, Page, Plate, Sign } from '../components/ui'
+import { copy, DISTRICTS, EXAMPLES } from '../copy/ask'
+import { answerHref, ask, type NeedMore, type Slots } from '../lib/api'
 import { allCrops } from '../lib/crops'
 import { useUi } from '../lib/i18n'
-
-const copy = {
-  en: {
-    h1: 'Sell today, wait, or go to another mandi?',
-    lead: 'Ask in Hindi, Awadhi or Bhojpuri. Say the crop, how much you have, and where you are.',
-    data: 'Market prices come from Agmarknet via data.gov.in. Transport and mandi charges are estimates until field quotes arrive.',
-  },
-  hi: {
-    h1: 'आज बेचें, रुकें, या दूसरी मंडी?',
-    lead: 'हिंदी, अवधी या भोजपुरी में पूछें। फ़सल, कितना माल है और आप कहाँ हैं, बताएँ।',
-    data: 'मंडी भाव एगमार्कनेट (data.gov.in) से आते हैं। भाड़ा और मंडी ख़र्च अभी अनुमानित हैं।',
-  },
-}
+import { useDictation } from '../lib/speech'
 
 export default function Ask() {
   const { lang } = useUi()
   const c = copy[lang]
+  const navigate = useNavigate()
+  const [guided, setGuided] = useState(false)
+  const [text, setText] = useState('')
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const [locState, setLocState] = useState<'idle' | 'busy' | 'fail'>('idle')
+  const [need, setNeed] = useState<NeedMore | null>(null)
+  const [extra, setExtra] = useState<Partial<Slots>>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [spoken, setSpoken] = useState(false)
+  const mic = useDictation((t) => { setText(t); setSpoken(true); setNeed(null) })
+  const listening = mic.state === 'listening'
+
+  const locate = () => {
+    if (!navigator.geolocation) return setLocState('fail')
+    setLocState('busy')
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setCoords({ lat: p.coords.latitude, lon: p.coords.longitude }); setLocState('idle') },
+      () => setLocState('fail'), { timeout: 10000 })
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!guided && !text.trim() && !need) return
+    setBusy(true); setError('')
+    try {
+      const res = await ask({ text: guided ? undefined : text.trim() || undefined, slots: need || guided ? { ...extra } : undefined,
+        ...(guided ? { lang } : {}),
+        ...(coords ?? {}), channel: !guided && spoken ? 'web_voice' : 'web' })
+      if (res.status === 'need_more') {
+        setNeed(res)
+        setExtra((x) => ({ unit: 'qtl', ...x }))
+      } else navigate(answerHref(res), { state: res })
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const missing = new Set(guided ? ['crop', 'quantity', 'location'] : need?.missing ?? [])
+  const exits: [string, string, 'green' | 'blue', 'camera' | 'rupee' | 'phone'][] = [
+    ['/slip', c.slip, 'green', 'camera'], ['/schemes', c.schemes, 'blue', 'rupee'], ['/complaint', c.complaint, 'blue', 'phone'],
+  ]
   return (
-    <main className="ask-page mx-auto max-w-6xl px-4 pt-8 pb-12 sm:pt-14">
-      <div className="ask-intro">
-      <h1 className="text-3xl font-bold leading-tight text-balance sm:text-5xl">{c.h1}</h1>
-      <p className="mt-2 max-w-[56ch] text-lg text-muted">{c.lead}</p>
+    <Page>
+      <Sign arrive="ask" aria-labelledby="ask-h" className="!px-6 !py-6 sm:!px-8 sm:!py-7">
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 id="ask-h" className="text-[2rem] font-extrabold leading-[1.08] tracking-[-0.015em] sm:text-[2.75rem]">{c.h1}</h1>
+            <p className="mt-3 max-w-[48ch] text-[1.0625rem] leading-snug text-reflect">{c.lead}</p>
+          </div>
+          <Icon name="arrow" turn={45} className="mt-1 hidden size-14 text-reflect sm:block" />
+        </div>
+      </Sign>
 
-      <div className="crop-shortcuts">
-        <p>{lang === 'hi' ? 'फ़सल के मंडी भाव देखें' : 'Explore mandi prices by crop'}</p>
-        <div>{allCrops().slice(0, 5).map((crop) => (
-          <Link key={crop.key} to={'/dashboard?crop=' + encodeURIComponent(crop.key)}>{crop[lang]} <span aria-hidden="true">↗</span></Link>
-        ))}</div>
-      </div>
-      </div>
-      <AdviceForm />
+      <form onSubmit={submit} aria-busy={busy} className="mt-5 flex flex-col gap-4 panel p-4 sm:p-5">
+        {!guided && <label className="block">
+          <span className="label">{c.label}</span>
+          <textarea value={text} rows={3} lang="hi" placeholder={EXAMPLES[0]}
+                    onChange={(e) => { setText(e.target.value); if (!e.target.value) setSpoken(false) }}
+                    className="field text-[1.125rem]" />
+        </label>}
+        <button type="button" className="link self-start" aria-pressed={guided} disabled={busy}
+                onClick={() => { setGuided(!guided); setNeed(null); setError(''); setExtra({ unit: 'qtl' }) }}>
+          {guided ? (lang === 'hi' ? 'सवाल लिखें' : 'Type a question') : (lang === 'hi' ? 'फ़सल का विवरण भरें' : 'Enter crop details')}
+        </button>
+        <div className="flex flex-wrap gap-2.5">
+          {!guided && mic.supported && (
+            <button type="button" onClick={() => mic.toggle(text.trim())} aria-pressed={listening}
+                    className={`btn btn-line ${listening ? '!border-reflect !bg-reflect !text-asphalt' : ''}`}>
+              <Icon name="mic" className={`size-5 ${listening ? 'motion-safe:animate-pulse' : ''}`} />
+              {listening ? c.listening : c.speak}
+            </button>
+          )}
+          <button type="button" onClick={locate} disabled={locState === 'busy'} aria-live="polite" className="btn btn-line">
+            <Icon name={coords ? 'check' : 'pin'} className="size-5" />
+            {coords ? c.located : locState === 'busy' ? c.locating : c.locate}
+          </button>
+        </div>
+        {(mic.state === 'denied' || mic.state === 'failed') && (
+          <Note kind="caution" role="alert">{mic.state === 'denied' ? c.micDenied : c.micFailed}</Note>
+        )}
+        {locState === 'fail' && <Note kind="caution" role="alert">{c.locateFail}</Note>}
 
-      <FarmerServices />
-      <p className="mt-6 border-t border-rule pt-3 text-base text-muted">{c.data}</p>
-    </main>
+        {!guided && <div>
+          <p className="label">{c.try}</p>
+          <ul className="flex flex-col gap-1.5">
+            {EXAMPLES.map((ex) => (
+              <li key={ex}>
+                <button type="button" lang="hi" onClick={() => { setText(ex); setSpoken(false); setNeed(null) }}
+                        className="flex min-h-11 w-full items-start gap-2.5 rounded-[6px] border border-lane px-3 py-2 text-left text-[0.95rem] leading-snug transition-colors hover:border-edge hover:bg-asphalt-3">
+                  <Icon name="chevron" className="mt-[5px] size-3.5 text-muted" />{ex}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>}
+
+        {(guided || need) && (
+          <fieldset className="flex flex-col gap-3 rounded-[8px] border-2 border-caution bg-beacon/[0.07] p-3.5 pt-2">
+            <legend className="flex items-center gap-1.5 px-1 font-bold text-caution">{guided ? (lang === 'hi' ? 'आपकी फ़सल और जगह' : 'Your crop and starting place') : <><Icon name="warn" className="size-4" />{c.more}</>}</legend>
+            {missing.has('crop') && (
+              <label className="block"><span className="label">{c.crop}</span>
+                <select required className="field" value={extra.crop ?? ''} onChange={(e) => setExtra({ ...extra, crop: e.target.value })}>
+                  <option value="" disabled>{c.pick}</option>
+                  {allCrops().map((k) => <option key={k.key} value={k.key}>{k[lang]}</option>)}
+                </select></label>
+            )}
+            {missing.has('quantity') && (
+              <div className="grid grid-cols-[1fr_auto] gap-2.5">
+                <label className="block"><span className="label">{c.qty}</span>
+                  <input required type="number" inputMode="decimal" min="0.1" step="any" className="field font-bold"
+                         value={extra.quantity ?? ''} onChange={(e) => setExtra({ ...extra, quantity: Number(e.target.value) })} /></label>
+                <label className="block"><span className="label">{c.unit}</span>
+                  <select className="field" value={extra.unit ?? 'qtl'} onChange={(e) => setExtra({ ...extra, unit: e.target.value })}>
+                    {Object.entries(c.units).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select></label>
+              </div>
+            )}
+            {missing.has('location') && !coords && (
+              <label className="block"><span className="label">{c.where}</span>
+                {guided ? <input required className="field" list="ask-districts" value={extra.district ?? ''}
+                       onChange={e => setExtra({ ...extra, district: e.target.value })} /> : <select required className="field" value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
+                  <option value="" disabled>{c.pick}</option>
+                  {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>}
+                {guided && <datalist id="ask-districts">{DISTRICTS.map(d => <option key={d} value={d} />)}</datalist>}
+              </label>
+            )}
+          </fieldset>
+        )}
+
+        <button type="submit" disabled={busy} className="btn btn-primary min-h-13 text-[1.125rem] sm:self-start sm:px-8">
+          {busy ? c.working : c.submit}<Icon name="arrow" turn={90} className="size-5" />
+        </button>
+        {error && <Note kind="stop" role="alert">{error}</Note>}
+      </form>
+
+      <nav aria-label={lang === 'hi' ? 'और काम' : 'More tools'} className="mt-8 flex flex-col gap-2.5">
+        {exits.map(([to, label, tone, icon]) => (
+          <Link key={to} to={to}
+                className={`sign ${tone === 'blue' ? 'sign-blue' : ''} flex min-h-14 items-center gap-3.5 !py-3.5 no-underline transition-[filter,translate] duration-150 hover:-translate-y-0.5 hover:brightness-110 motion-reduce:hover:translate-y-0`}>
+            <Icon name={icon} className="size-6 text-reflect" />
+            <span className="min-w-0 flex-1 font-semibold leading-snug">{label}</span>
+            <Icon name="arrow" turn={45} className="size-6" />
+          </Link>
+        ))}
+      </nav>
+
+      <p className="mt-10 flex flex-wrap items-center gap-1.5 border-t border-lane pt-4 text-[0.8125rem] text-muted">
+        {c.data} <Plate assumed>{lang === 'hi' ? 'भाड़ा: अनुमानित' : 'transport: assumed'}</Plate>
+      </p>
+    </Page>
   )
 }

@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { WatchContext, type WatchState } from '../lib/watchContext'
-import { useLocation } from 'react-router'
-import { useUi } from '../lib/i18n'
+import { Outlet, useLocation } from 'react-router'
+import { cropName, useUi } from '../lib/i18n'
 import { watchedCrops } from '../lib/mine'
 import { changesSince, getDigests, readSnapshots, updateLabels, watchScope, writeSnapshots } from '../lib/watch'
 
-export default function WatchUpdates({ children }: { children: ReactNode }) {
+export default function WatchUpdates() {
   const { pathname } = useLocation()
-  const { lang, crops } = useUi()
-  const locale = useRef({ lang, crops })
-  useEffect(() => { locale.current = { lang, crops } }, [lang, crops])
+  const { lang } = useUi()
+  const locale = useRef(lang)
+  useEffect(() => { locale.current = lang }, [lang])
   const [list, setList] = useState(() => watchedCrops().filter(w => !w.removed))
   const [snapshots, setSnapshots] = useState(readSnapshots)
   const [state, setState] = useState<WatchState['state']>('idle')
@@ -75,8 +75,8 @@ export default function WatchUpdates({ children }: { children: ReactNode }) {
           next[w.crop] = { digest: d, changes, scope, seenAt: Date.now() }
           if (awake && w.alert !== 'off' && events.includes(w.alert) && w.delivery === 'browser' &&
               'Notification' in window && Notification.permission === 'granted') {
-            const { lang, crops } = locale.current
-            const name = crops.find(c => c.key === w.crop)?.[lang] || w.crop
+            const lang = locale.current
+            const name = cropName(w.crop, lang)
             try {
               new Notification(name, { body: updateLabels[w.alert][lang === 'hi' ? 1 : 0], tag: 'mandi-'+w.crop })
             } catch { /* some mobile browsers only support notifications through a service worker */ }
@@ -112,5 +112,5 @@ export default function WatchUpdates({ children }: { children: ReactNode }) {
     setSnapshots(next)
   }
 
-  return <WatchContext.Provider value={{ list, snapshots, checkedAt, state, refresh: () => setAttempt(n => n + 1), markRead }}>{children}</WatchContext.Provider>
+  return <WatchContext.Provider value={{ list, snapshots, checkedAt, state, refresh: () => setAttempt(n => n + 1), markRead }}><Outlet /></WatchContext.Provider>
 }

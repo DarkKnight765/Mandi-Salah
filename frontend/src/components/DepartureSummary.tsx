@@ -71,17 +71,17 @@ export default function DepartureSummary({ advice, dest, selected }: {
       }
     } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) setMessage(l('Download the summary to share the file.', 'सार डाउनलोड करके फ़ाइल साझा करें।')) }
   }
-  return <details className="surface sale-tools departure-summary">
-    <summary>{title} · {l('Trip summary', 'यात्रा सार')}</summary>
+  return <details className="departure-summary mt-3 border-t border-lane pt-2">
+    <summary className="min-h-11 cursor-pointer content-center font-bold">{title} · {l('Trip summary', 'यात्रा सार')}</summary>
     <p>{l('This copy records the selected costs and destination. Recheck prices before travelling.', 'इस प्रति में चुने गए ख़र्च और मंज़िल हैं। निकलने से पहले भाव फिर पूछें।')}</p>
-    <dl>{rows.map(([name,value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-    <ul>{checks.map(c => <li key={c}>{c}</li>)}</ul>
-    <div className="summary-actions">
-      <button type="button" className="action-filled" onClick={download}>{l('Download for offline use', 'ऑफ़लाइन पढ़ने के लिए डाउनलोड करें')}</button>
-      {(typeof navigator.share === 'function' || !!navigator.clipboard) && <button type="button" className="action-outline" onClick={share}>{typeof navigator.share === 'function' ? l('Share trip summary', 'यात्रा सार साझा करें') : l('Copy to share', 'साझा करने के लिए कॉपी करें')}</button>}
-      {speaker.available && <button type="button" className="action-outline" aria-pressed={speaker.speaking}
+    <dl className="mt-2 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-2 [&>div]:border-b [&>div]:border-lane [&>div]:py-2 [&_dd]:font-bold">{rows.map(([name,value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    <ul className="my-3 list-disc ps-5">{checks.map(c => <li key={c}>{c}</li>)}</ul>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" className="btn btn-primary" onClick={download}>{l('Download for offline use', 'ऑफ़लाइन पढ़ने के लिए डाउनलोड करें')}</button>
+      {(typeof navigator.share === 'function' || !!navigator.clipboard) && <button type="button" className="btn btn-line" onClick={share}>{typeof navigator.share === 'function' ? l('Share trip summary', 'यात्रा सार साझा करें') : l('Copy to share', 'साझा करने के लिए कॉपी करें')}</button>}
+      {speaker.available && <button type="button" className="btn btn-line" aria-pressed={speaker.speaking}
         onClick={() => speaker.toggle(body)}>{speaker.speaking ? l('Stop reading', 'पढ़ना रोकें') : l('Read aloud', 'सुनें')}</button>}
-      {dest && <a className="action-outline" href={dest.url} target="_blank" rel="noreferrer">{l('Directions', 'रास्ता देखें')}</a>}
+      {dest && <a className="btn btn-line" href={dest.url} target="_blank" rel="noreferrer">{l('Directions', 'रास्ता देखें')}</a>}
     </div>
     {message && <p role="status">{message}</p>}
   </details>

@@ -89,7 +89,10 @@ export function removeSale(id: string) {
 
 /** the saved load, what has been sold of it since it was saved (this crop), and what is left; null if the load is unknown */
 export function leftOf(m: Mine | null) {
-  const load = m?.qtl ?? (m && (!m.slots.unit || m.slots.unit === 'qtl') ? m.slots.quantity : undefined)
+  // Older profiles kept the entered quantity and unit, before saving the engine's qtl total.
+  const factors: Record<string, number> = { qtl: 1, kg: 0.01, tonne: 10, bag: 0.5 }
+  const factor = factors[m?.slots.unit || 'qtl']
+  const load = m?.qtl ?? (m?.slots.quantity && factor ? m.slots.quantity * factor : undefined)
   if (!m || !load) return null
   const sold = getSales().filter((s) => s.crop === m.slots.crop && s.saved >= (m.since ?? 0)).reduce((t, s) => t + s.qty, 0)
   return { load, sold, left: Math.max(0, Math.round((load - sold) * 100) / 100) }

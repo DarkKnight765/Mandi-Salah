@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import PageState from '../components/PageState'
-import MarketStats from '../components/MarketStats'
-import { Icon, Page, Plate, Sign, Title } from '../components/ui'
+import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy, signed, signedRs } from '../copy/evidence'
 import { copy as how } from '../copy/howitworks'
 import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally, type MlCompare } from '../lib/api'
@@ -73,7 +71,7 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
             <g key={b.from}>
               {b.n > 0 && <rect x={x} y={H - B - h} width={bw} height={h} fill={b.from >= 0 ? 'var(--color-reflect)' : 'var(--color-edge)'} />}
               <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0} aria-label={label}
-                    className="outline-none hover:fill-[rgb(245_244_238/0.06)] focus-visible:fill-[rgb(245_244_238/0.1)] focus-visible:stroke-[var(--color-reflect)] focus-visible:stroke-2">
+                    className="outline-none hover:fill-[var(--tint)] focus-visible:fill-[var(--tint)] focus-visible:stroke-[var(--color-reflect)] focus-visible:stroke-2">
                 <title>{label}</title>
               </rect>
             </g>
@@ -262,16 +260,10 @@ export default function Evidence() {
   const c = copy[lang], h = how[lang]
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let live = true
-    getEvidence().then((data) => { if (live) setD(data) }).catch(() => { if (live) setError(c.missing) })
-    return () => { live = false }
-  }, [attempt, c.missing])
+  useEffect(() => { getEvidence().then(setD).catch((e: Error) => setError(e.message)) }, [])
 
-  if (error) return <PageState kind="error" title={c.missing} retry={() => { setError(''); setAttempt(attempt + 1) }} />
-  if (!d) return <PageState kind="loading" title={c.loading} />
-  if (!d.summary) return <PageState kind="empty" title={c.missing} />
+  if (error) return <Page wide><Title>{c.h1}</Title><Note kind="stop" role="alert"><p>{c.missing}</p><p className="cap">{error}</p></Note></Page>
+  if (!d || !d.summary) return <Page wide busy><Title>{c.h1}</Title><Loading>{c.loading}</Loading></Page>
 
   const s = d.summary.overall
   const paid = (s.mean_gain_when_differed ?? 0) > 0 && (s.share_differed_and_won ?? 0) > 0.5
@@ -283,12 +275,6 @@ export default function Evidence() {
   return (
     <Page wide>
       <Title sub={c.lead}>{c.h1}</Title>
-      <MarketStats readings={[
-        { label: lang === 'hi' ? 'पुराने आँकड़ों पर जाँचे फ़ैसले' : 'Historical decisions tested', value: num(s.decisions), tone: "info" },
-        { label: lang === 'hi' ? 'नज़दीकी मंडी से अलग सलाह' : 'Decisions that changed the sale', value: num(s.advice_differed) },
-        { label: lang === 'hi' ? 'बदली हुई सलाह में फ़ायदा' : 'Changed decisions that paid more', tone: "primary", value: s.share_differed_and_won == null ? '—' : Math.round(s.share_differed_and_won * 100) + '%', note: lang === 'hi' ? 'पुराने भावों पर अनुमान' : 'Based on historical prices' },
-      ]} />
-
 
       <Sign tone={paid ? 'green' : 'quiet'} aria-labelledby="ev-h" className="max-w-[56rem]">
         <h2 id="ev-h" className="sr-only">{c.h1}</h2>

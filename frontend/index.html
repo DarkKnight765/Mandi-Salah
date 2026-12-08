@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background:#101214">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4f7f3" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#101214" />
+    <meta name="color-scheme" content="dark" />
     <meta name="description" content="Mandi Salah: sell today, wait, or go to another mandi? Net take-home per mandi for UP farmers, from real Agmarknet prices." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Mandi Salah · मंडी सलाह" />
@@ -15,6 +15,21 @@
     <meta property="og:image" content="https://mandi-salah.onrender.com/icon-512.png" />
     <meta name="twitter:card" content="summary" />
     <title>Mandi Salah</title>
+    <script>
+      // the look saved on this phone (lib/theme.ts), set before the first paint; "Match my crop" starts plain
+      (function () {
+        var g = { night: { plain: '#101214', paddy: '#0e1412', wheat: '#14120e', mustard: '#131410', potato: '#141110' },
+                  day: { plain: '#eeede6', paddy: '#e8eee5', wheat: '#f1ece0', mustard: '#f0efdc', potato: '#efe9e3' } }
+        try {
+          var m = localStorage.getItem('ui-mode') === 'day' ? 'day' : 'night'
+          var f = localStorage.getItem('ui-field'); if (!g[m][f]) f = 'plain'
+          var r = document.documentElement
+          r.dataset.mode = m; r.dataset.field = f; r.style.background = g[m][f]
+          document.querySelector('meta[name="theme-color"]').content = g[m][f]
+          document.querySelector('meta[name="color-scheme"]').content = m === 'day' ? 'light' : 'dark'
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

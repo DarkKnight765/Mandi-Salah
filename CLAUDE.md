@@ -910,6 +910,14 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - **Result, 687 decisions:** the advice differed 305 times, won 79%, mean +152/qtl when it differed. Mustard 93 of
     191, won 72%, +172 (median +173). Onion 97 of 203, won 84%, +239 (median +174). Wheat 115 of 293, won 82%, +62
     (median +50). About 10 minutes on the full database.
+- [x] (8 Dec) **Looks: night or day, and a crop's field** (user asked; `lib/theme.ts`, the sun/moon button in the
+  header). Night is the default (the shipped Highway look); Day is a light ground for phones in sunlight (type
+  15.8:1, muted 6.5:1; signs keep their night colours, so green, blue and yellow mean the same). The road's verges can
+  show paddy, wheat, mustard or potato fields, a plain road, or "Match my crop", which follows the crop of the answer,
+  mandi, My Mandi or dashboard page in view (pulses and cotton keep the plain road). Maps use OpenFreeMap's positron
+  style by day. Saved on the phone (`ui-mode`, `ui-field`) and set before the first paint by a script in
+  `index.html`. Below 400 px the wordmark shows one name, so the look and language buttons fit (checked 320-1440 px,
+  every route at 360 px by day). `DESIGN.md` doesn't describe the looks yet.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

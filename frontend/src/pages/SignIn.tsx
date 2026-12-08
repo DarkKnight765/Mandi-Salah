@@ -38,31 +38,23 @@ export default function SignIn() {
   }
 
   return (
-    <main className="welcome-page account-entry">
-      <section className="landing-hero" aria-labelledby="account-title">
-        <picture aria-hidden="true">
-          <source media="(max-width: 640px)" srcSet="/mandi-road-small.webp" />
-          <img src="/mandi-road.webp" alt="" fetchPriority="high" />
-        </picture>
-        <div className="landing-hero-content">
-          <div className="account-entry-card surface">
-            <h1 id="account-title">{c.accountTitle}</h1>
-            <p className="my-3 text-muted">{c.accountLead}</p>
-            {configError ? <>
-              <p role="alert">{messages.failed}</p>
-              <button type="button" className="btn btn-line mt-3" onClick={() => { setConfigError(false); setAttempt(attempt + 1) }}>
-                {c.retry}
-              </button>
-            </> : !cfg || auth === 'pending' ? (
-              <Loading>{auth === 'pending' ? c.signingIn : c.loading}</Loading>
-            ) : cfg.enabled ? <>
-              <GoogleButton clientId={cfg.client_id} lang={lang} onToken={onToken} failedText={messages.gsiFailed} />
-              {auth === 'failed' && <p role="alert" className="mt-2">{messages.signInFailed}</p>}
-            </> : <p role="status">{c.unavailable}</p>}
-            <Link to="/ask" className="btn btn-line mt-5">{c.guest}</Link>
-          </div>
-        </div>
-      </section>
-    </main>
+    <>
+      <h1 className="welcome-title">{c.accountTitle}</h1>
+      <p className="welcome-lead">{c.accountLead}</p>
+      <div className="mt-7 max-w-md">
+        {configError ? <>
+          <p role="alert">{messages.failed}</p>
+          <button type="button" className="btn btn-line mt-3" onClick={() => { setConfigError(false); setAttempt(attempt + 1) }}>
+            {c.retry}
+          </button>
+        </> : !cfg || auth === 'pending' ? (
+          <Loading>{auth === 'pending' ? c.signingIn : c.loading}</Loading>
+        ) : cfg.enabled ? <>
+          <GoogleButton clientId={cfg.client_id} lang={lang} onToken={onToken} failedText={messages.gsiFailed} />
+          {auth === 'failed' && <p role="alert" className="mt-2">{messages.signInFailed}</p>}
+        </> : <p role="status">{c.unavailable}</p>}
+        <Link to="/ask" className="btn btn-line mt-5 bg-asphalt/60">{c.guest}</Link>
+      </div>
+    </>
   )
 }

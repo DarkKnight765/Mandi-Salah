@@ -1,4 +1,3 @@
-import { Link, useLocation } from 'react-router'
 // The officials' map on the night road: a red square for a sale below MSP while buying is open (or well below nearby
 // mandis), sized by the shortfall; an amber diamond, the warning sign's shape, for a price to check; a small white-edged
 // square for any other mandi that reported. A mouse hovers for the card and clicks to open; a finger taps once for the
@@ -7,21 +6,20 @@ import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import type { Dashboard } from '../lib/api'
 import { ASPHALT, BEACON, REFLECT, STOP, STYLE, loadingChip, marker, settle, watchLoad, type LoadState } from '../lib/map'
+import { useTheme } from '../lib/theme'
 
 type Point = Dashboard['map'][number]
 const UP_BOUNDS: [[number, number], [number, number]] = [[77.05, 23.85], [84.65, 30.42]]
 
-export default function MandiMap({ points, name, label, onOpen, listHref, listLabel }: {
-  listHref: string
-  listLabel: string
+export default function MandiMap({ points, name, label, onOpen }: {
   points: Point[]
   name: (market: string) => string
   label: { below: (gap: number) => string; low: (gap: number) => string; check: string; reported: string; region: string
     price: (price: number, date: string) => string; open: string; tap: string; loading: string; failed: string }
   onOpen: (market: string) => void
 }) {
-  const location = useLocation()
   const ref = useRef<HTMLDivElement>(null)
+  const { mode } = useTheme()     // a new look builds the map again in its own style
   const [state, setState] = useState<LoadState>('loading')
   // labels change with the language toggle; read them at click time so the map is rebuilt only when data changes
   const text = useRef({ name, label, onOpen })
@@ -31,7 +29,7 @@ export default function MandiMap({ points, name, label, onOpen, listHref, listLa
     if (!ref.current) return
     const map = new maplibregl.Map({
       container: ref.current,
-      style: STYLE,
+      style: STYLE[mode],
       bounds: UP_BOUNDS,
       fitBoundsOptions: { padding: 12 },
       attributionControl: { compact: true },
@@ -41,7 +39,7 @@ export default function MandiMap({ points, name, label, onOpen, listHref, listLa
     watchLoad(map, setState)
 
     map.once('style.load', () => {
-      settle(map)
+      settle(map, mode)
       map.addImage('m-reported', marker(16, ASPHALT, REFLECT, 3), { pixelRatio: 2 })
       map.addImage('m-check', marker(30, BEACON, ASPHALT, 2.5, 'diamond'), { pixelRatio: 2 })
       map.addImage('m-below', marker(24, STOP, ASPHALT, 2), { pixelRatio: 2 })
@@ -124,19 +122,16 @@ export default function MandiMap({ points, name, label, onOpen, listHref, listLa
       })
     })
     return () => map.remove()
-  }, [points])
+  }, [points, mode])
 
   return (
     <>
-      <div className="relative" hidden={state === 'failed'}>
+      <div className="relative">
         <div ref={ref} role="region" aria-label={label.region}
              className="h-80 w-full overflow-hidden rounded-[10px] border-[1.5px] border-lane bg-asphalt-2 lg:h-[30rem]" />
         {state === 'loading' && <p role="status" className={loadingChip}>{label.loading}</p>}
       </div>
-      {state === 'failed' && <div className="surface p-4">
-        <p role="status" className="font-semibold">{label.failed}</p>
-        <Link className="action-outline mt-3" to={listHref} state={location.state}>{listLabel}</Link>
-      </div>}
+      {state === 'failed' && <p role="status" className="cap pt-1">{label.failed}</p>}
     </>
   )
 }

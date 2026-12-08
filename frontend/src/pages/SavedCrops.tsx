@@ -5,7 +5,8 @@ import { answerHref } from '../lib/api'
 import { day, mandiName, rupees, useUi } from '../lib/i18n'
 import { getAccount, getMine, pastAnswers, pull, updateWatch } from '../lib/mine'
 import { updateLabels, watchScope, type Watch } from '../lib/watch'
-import './saved-crops.css'
+import { Icon, Page, Plate, Title } from '../components/ui'
+import { allCrops } from '../lib/crops'
 
 const blank: Watch = { crop: '', variety: '', district: '', updated: 0, alert: 'off', delivery: 'digest' }
 const source = 'https://www.data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi'
@@ -13,7 +14,8 @@ type Offer = NonNullable<Watch['target']> & { crop: string; district: string }
 type District = { en: string; hi: string }
 
 export default function SavedCrops() {
-  const { crops, lang } = useUi()
+  const { lang } = useUi()
+  const crops = allCrops()
   const hi = lang === 'hi'
   const { list, snapshots, state, checkedAt, refresh, markRead } = useWatches()
   const location = useLocation()
@@ -78,66 +80,67 @@ export default function SavedCrops() {
     ['buying', hi ? 'सरकारी ख़रीद खुले' : 'Government buying opens'],
     ...(draft?.target ? [['price', hi ? 'मेरा तय भाव मिले' : 'My watched price is reached']] : []),
   ]
-  return <main className="saved-page">
-    <nav className="market-subnav" aria-label={hi ? 'मंडी भाव' : 'Mandi prices'}>
-      <Link to="/dashboard?view=markets">{hi ? 'मंडियाँ' : 'Markets'}</Link>
-      <Link to="/dashboard/saved" aria-current="page">{hi ? 'सहेजी फ़सलें' : 'Saved crops'}</Link>
-      <Link to="/dashboard?view=overview">{hi ? 'बाज़ार का हाल' : 'Market overview'}</Link>
-    </nav>
-    <header className="saved-heading"><div><h1>{hi ? 'मेरी सहेजी फ़सलें' : 'My saved crops'}</h1>
-      <p>{hi ? 'अपने ज़िले की रिपोर्ट और सरकारी ख़रीद के बदलाव देखें।' : 'Follow price reports and government buying for the crops you grow.'}</p></div>
-      {available.length > 0 && <button className="action-filled" onClick={add}>{hi ? 'फ़सल जोड़ें' : 'Follow a crop'}</button>}
-    </header>
-    {follow && !draft && !offer && <section className="saved-message">
-      <h2>{follow[lang]}</h2>
-      <button className="action-outline" onClick={() => edit(list.find(w => w.crop === follow.key) ?? {
+  return <Page>
+    <Title sub={hi ? 'अपने ज़िले की रिपोर्ट और सरकारी ख़रीद के बदलाव देखें।' : 'Follow price reports and government buying for the crops you grow.'}>
+      {hi ? 'मेरी सहेजी फ़सलें' : 'My saved crops'}
+    </Title>
+    <div className="mb-5 flex flex-wrap gap-2">
+      {available.length > 0 && <button className="btn btn-primary" onClick={add}>
+        <Icon name="sprout" className="size-4" />{hi ? 'फ़सल जोड़ें' : 'Follow a crop'}
+      </button>}
+      <Link className="btn btn-line" to="/my">{hi ? 'मेरी मंडी' : 'My Mandi'}</Link>
+      <Link className="btn btn-line" to="/dashboard">{hi ? 'मंडी भाव देखें' : 'Mandi watch'}</Link>
+    </div>
+    {follow && !draft && !offer && <section className="panel mb-4 grid justify-items-start gap-3 p-4 sm:p-5">
+      <h2 className="h-sec">{follow[lang]}</h2>
+      <button className="btn btn-line btn-sm" onClick={() => edit(list.find(w => w.crop === follow.key) ?? {
         ...blank, crop: follow.key, district: followParams.get('district') || '',
         variety: follow.varieties.some(v => v.key === followParams.get('variety')) ? followParams.get('variety') || '' : '',
       }, true)}>{isFollowing ? (hi ? 'पसंद बदलें' : 'Edit this followed crop') : (hi ? 'इस फ़सल को सहेजें' : 'Follow this crop')}</button>
     </section>}
-    {offer && !draft && <section className="saved-message">
-      <h2>{hi ? 'इस भाव की सूचना रखें' : 'Watch the price from your comparison'}</h2>
+    {offer && !draft && <section className="panel mb-4 grid justify-items-start gap-3 p-4 sm:p-5">
+      <h2 className="h-sec">{hi ? 'इस भाव की सूचना रखें' : 'Watch the price from your comparison'}</h2>
       <p>{offer.market} · {rupees(offer.minPrice)} {hi ? 'प्रति क्विंटल' : 'per quintal'}</p>
-      <button className="action-outline" onClick={useOffer}>{hi ? 'सूचना सेट करें' : 'Set up this alert'}</button>
+      <button className="btn btn-line btn-sm" onClick={useOffer}>{hi ? 'सूचना सेट करें' : 'Set up this alert'}</button>
     </section>}
-    {draft && <form className="saved-editor surface" onSubmit={save}>
-      <h2>{editing ? (hi ? 'पसंद बदलें' : 'Edit crop preferences') : (hi ? 'फ़सल चुनें' : 'Choose a crop to follow')}</h2>
-      <div className="saved-fields">
-        <label>{hi ? 'फ़सल' : 'Crop'}<select required value={draft.crop} disabled={editing}
+    {draft && <form className="panel my-4 grid gap-3 p-4 sm:p-5" onSubmit={save}>
+      <h2 className="h-sec">{editing ? (hi ? 'पसंद बदलें' : 'Edit crop preferences') : (hi ? 'फ़सल चुनें' : 'Choose a crop to follow')}</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block min-w-0 font-semibold">{hi ? 'फ़सल' : 'Crop'}<select className="field mt-1" required value={draft.crop} disabled={editing}
           onChange={e => setDraft({ ...draft, crop: e.target.value, variety: '', target: undefined })}>
           {(editing ? crops : available).map(c => <option key={c.key} value={c.key}>{c[lang]}</option>)}
         </select></label>
-        <label>{hi ? 'ज़िला' : 'District'}<select value={draft.district} onChange={e => setDraft({ ...draft, district: e.target.value, alert: draft.alert === 'price' || (draft.alert === 'buying' && !e.target.value) ? 'off' : draft.alert, target: undefined })}>
+        <label className="block min-w-0 font-semibold">{hi ? 'ज़िला' : 'District'}<select className="field mt-1" value={draft.district} onChange={e => setDraft({ ...draft, district: e.target.value, alert: draft.alert === 'price' || (draft.alert === 'buying' && !e.target.value) ? 'off' : draft.alert, target: undefined })}>
           <option value="">{hi ? 'पूरा उत्तर प्रदेश' : 'All Uttar Pradesh'}</option>
           {draft.district && !districts.some(d => d.en === draft.district) && <option>{draft.district}</option>}
           {districts.map(d => <option key={d.en} value={d.en}>{d[lang]}</option>)}
         </select></label>
-        <label>{hi ? 'किस्म' : 'Variety'}<select value={draft.variety} onChange={e => setDraft({ ...draft, variety: e.target.value, alert: draft.alert === 'price' ? 'off' : draft.alert, target: undefined })}>
+        <label className="block min-w-0 font-semibold">{hi ? 'किस्म' : 'Variety'}<select className="field mt-1" value={draft.variety} onChange={e => setDraft({ ...draft, variety: e.target.value, alert: draft.alert === 'price' ? 'off' : draft.alert, target: undefined })}>
           <option value="">{hi ? 'सभी किस्में' : 'All varieties'}</option>
           {currentCrop?.varieties.map(v => <option key={v.key} value={v.key}>{v[lang]}</option>)}
         </select></label>
-        <label>{hi ? 'कब सूचना चाहिए?' : 'Alert me when'}<select value={draft.alert} onChange={e => setDraft({ ...draft, alert: e.target.value as Watch['alert'] })}>
+        <label className="block min-w-0 font-semibold">{hi ? 'कब सूचना चाहिए?' : 'Alert me when'}<select className="field mt-1" value={draft.alert} onChange={e => setDraft({ ...draft, alert: e.target.value as Watch['alert'] })}>
           {modes.map(([key, label]) => <option disabled={key === 'buying' && !draft.district} key={key} value={key}>{label}</option>)}
         </select></label>
-        {draft.alert !== 'off' && <label>{hi ? 'सूचना कहाँ दिखे?' : 'Alert delivery'}<select value={draft.delivery} onChange={e => setDraft({ ...draft, delivery: e.target.value as Watch['delivery'] })}>
+        {draft.alert !== 'off' && <label className="block min-w-0 font-semibold">{hi ? 'सूचना कहाँ दिखे?' : 'Alert delivery'}<select className="field mt-1" value={draft.delivery} onChange={e => setDraft({ ...draft, delivery: e.target.value as Watch['delivery'] })}>
           <option value="digest">{hi ? 'इसी पन्ने पर' : 'On this page'}</option>
           <option value="browser">{hi ? 'ऐप खुला हो तो ब्राउज़र सूचना' : 'Browser notification while using the app'}</option>
         </select></label>}
       </div>
-      {districtError && <button type="button" className="action-outline" onClick={() => setAttempt(n => n+1)}>{hi ? 'ज़िलों की सूची फिर खोलें' : 'Retry district list'}</button>}
+      {districtError && <button type="button" className="btn btn-line btn-sm" onClick={() => setAttempt(n => n+1)}>{hi ? 'ज़िलों की सूची फिर खोलें' : 'Retry district list'}</button>}
       {draft.target && draft.alert === 'price' && <p>{hi ? 'आज या कल की रिपोर्ट' : 'Reports from today or yesterday'} · {draft.target.market} · {draft.target.variety} {draft.target.grade} · ≥ {rupees(draft.target.minPrice)} / {hi ? 'क्विंटल' : 'quintal'}</p>}
       <p>{hi ? 'ऐप खुला होने पर अपडेट जाँचे जाते हैं।' : 'Updates are checked while the app is open.'} {getAccount() ? (hi ? 'साइन इन होने पर पसंद आपके खाते में भी सहेजी जाती है।' : 'Your preferences also sync to your signed-in account.') : (hi ? 'पसंद इस डिवाइस पर सहेजी जाती है।' : 'Your preferences are saved on this device.')}</p>
-      <div className="saved-actions"><button className="action-filled" type="submit" disabled={!draft.crop || (draft.alert === 'buying' && !draft.district)}>{hi ? 'पसंद सहेजें' : 'Save preferences'}</button>
-        <button className="action-outline" type="button" onClick={() => setDraft(null)}>{hi ? 'रद्द करें' : 'Cancel'}</button></div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"><button className="btn btn-primary" type="submit" disabled={!draft.crop || (draft.alert === 'buying' && !draft.district)}>{hi ? 'पसंद सहेजें' : 'Save preferences'}</button>
+        <button className="btn btn-line btn-sm" type="button" onClick={() => setDraft(null)}>{hi ? 'रद्द करें' : 'Cancel'}</button></div>
     </form>}
     <div role="status">{note} {notifyError && (hi ? 'ब्राउज़र की अनुमति नहीं मिली। सूचना यहीं दिखेगी।' : 'Browser notifications are unavailable. Check alerts on this page.')}
-      {removed && <button className="action-outline" onClick={() => { updateWatch({ ...removed, removed:false }); setRemoved(null); setNote('') }}>{hi ? 'वापस लाएँ' : 'Undo removal'}</button>}</div>
-    {!list.length && !draft && <div className="saved-empty surface"><h2>{hi ? 'आप किन फ़सलों का भाव देखना चाहते हैं?' : 'Which crops do you want to keep an eye on?'}</h2>
+      {removed && <button className="btn btn-line btn-sm" onClick={() => { updateWatch({ ...removed, removed:false }); setRemoved(null); setNote('') }}>{hi ? 'वापस लाएँ' : 'Undo removal'}</button>}</div>
+    {!list.length && !draft && <div className="panel my-4 p-4 sm:p-5"><h2 className="h-sec">{hi ? 'आप किन फ़सलों का भाव देखना चाहते हैं?' : 'Which crops do you want to keep an eye on?'}</h2>
       <p>{hi ? 'एक फ़सल चुनें। अगली बार उसकी रिपोर्ट यहीं मिलेगी।' : 'Choose your first crop. Its reports will be here the next time you visit.'}</p></div>}
-    {list.length > 0 && <div className="saved-heading"><h2>{hi ? 'मेरी फ़सलों के अपडेट' : 'Updates for my crops'}</h2>
-      <button className="action-outline" onClick={refresh} disabled={state === 'loading'}>{state === 'loading' ? (hi ? 'जाँच जारी…' : 'Checking…') : (hi ? 'फिर जाँचें' : 'Check for updates')}</button></div>}
-    {state === 'failed' && list.length > 0 && <p role="status" className="form-message">{hi ? 'नए अपडेट नहीं खुल पाए। पहले सहेजे अपडेट नीचे हैं।' : 'Could not refresh. Previously saved updates are shown where available.'}</p>}
-    <div className="saved-list">{list.map(w => {
+    {list.length > 0 && <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="h-sec">{hi ? 'मेरी फ़सलों के अपडेट' : 'Updates for my crops'}</h2>
+      <button className="btn btn-line btn-sm" onClick={refresh} disabled={state === 'loading'}>{state === 'loading' ? (hi ? 'जाँच जारी…' : 'Checking…') : (hi ? 'फिर जाँचें' : 'Check for updates')}</button></div>}
+    {state === 'failed' && list.length > 0 && <p role="status" className="note note-caution my-3">{hi ? 'नए अपडेट नहीं खुल पाए। पहले सहेजे अपडेट नीचे हैं।' : 'Could not refresh. Previously saved updates are shown where available.'}</p>}
+    <div className="grid gap-4">{list.map(w => {
       const snap = snapshots[w.crop]?.scope === watchScope(w) ? snapshots[w.crop] : undefined
       const d = snap?.digest
       const r = d?.report
@@ -147,34 +150,34 @@ export default function SavedCrops() {
       const changed = recent.length > 1 && (recent[0].action !== recent[1].action || recent[0].best !== recent[1].best)
       const statuses: Record<string, string[]> = { open:['Buying open', 'ख़रीद खुली है'], upcoming:['Buying opens later','ख़रीद बाद में खुलेगी'], over:['Buying window closed','ख़रीद अवधि समाप्त'], no_dates:['Dates unconfirmed','तारीख़ें तय नहीं'], by_district:['Choose a district for buying dates','ख़रीद की तारीख़ों के लिए ज़िला चुनें'], not_here:['No published window for this district','इस ज़िले की ख़रीद अवधि उपलब्ध नहीं'] }
       const signals = snap?.changes ?? []
-      return <article className="watch-card surface" key={w.crop}><header><div><h3>{cropTitle(w.crop)}</h3>
+      return <article className="panel grid gap-3 p-4 sm:p-5" key={w.crop}><header className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="h-sec">{cropTitle(w.crop)}</h3>
         <p>{districtTitle(w.district) || (hi ? 'पूरा उत्तर प्रदेश' : 'All Uttar Pradesh')}{w.variety && ' · '+(crops.find(c => c.key === w.crop)?.varieties.find(v => v.key === w.variety)?.[lang] || w.variety)}</p></div>
-        <button className="action-outline" onClick={() => edit(w,true)}>{hi ? 'पसंद बदलें' : 'Edit preferences'}</button></header>
+        <button className="btn btn-line btn-sm" onClick={() => edit(w,true)}>{hi ? 'पसंद बदलें' : 'Edit preferences'}</button></header>
         {w.alert !== 'off' && (w.snoozeUntil ?? 0) <= today && signals.includes(w.alert) &&
-          <p role="status" className="form-message"><strong>{hi ? 'आपकी सूचना' : 'Your alert'} · </strong>{updateLabels[w.alert][hi ? 1 : 0]}</p>}
-        {signals.length > 0 && <div className="watch-signals">{signals.map(k => <strong key={k}>{updateLabels[k][hi ? 1 : 0]}</strong>)}<button onClick={() => markRead(w.crop)}>{hi ? 'पढ़ लिया' : 'Mark as read'}</button></div>}
-        {d && <p className="watch-asof">{hi ? 'जाँच की तारीख़' : 'Checked'} <time dateTime={d.today}>{day(d.today,lang,true)}</time></p>}
-        {r ? <div className="watch-quote"><strong>{rupees(r.modal_price)} <small>/ {hi ? 'क्विंटल' : 'quintal'}</small></strong>
+          <p role="status" className="note note-caution my-3"><strong>{hi ? 'आपकी सूचना' : 'Your alert'} · </strong>{updateLabels[w.alert][hi ? 1 : 0]}</p>}
+        {signals.length > 0 && <div className="flex flex-wrap items-center gap-2">{signals.map(k => <Plate key={k}>{updateLabels[k][hi ? 1 : 0]}</Plate>)}<button className="btn btn-line btn-sm" onClick={() => markRead(w.crop)}>{hi ? 'पढ़ लिया' : 'Mark as read'}</button></div>}
+        {d && <p className="cap">{hi ? 'जाँच की तारीख़' : 'Checked'} <time dateTime={d.today}>{day(d.today,lang,true)}</time></p>}
+        {r ? <div className="grid gap-1 border-y border-lane py-3"><strong className="text-2xl">{rupees(r.modal_price)} <small className="text-base">/ {hi ? 'क्विंटल' : 'quintal'}</small></strong>
           <p>{mandiName(r.market,lang,{})} · {r.variety} {r.grade} · {day(r.date,lang,true)}</p>
           {d?.previous && <p>{hi ? 'इसी मंडी, किस्म और ग्रेड का पिछला भाव' : 'Previous price for the same mandi, variety and grade'} · {rupees(d.previous.price)} · {day(d.previous.date,lang,true)}</p>}
-          <Link to={'/mandi/'+encodeURIComponent(r.market)+'?'+new URLSearchParams({ crop:w.crop })}>{hi ? 'इस मंडी का भाव देखें' : 'Open this mandi'}</Link>{' · '}
-          <a href={source} rel="noreferrer" target="_blank">{hi ? 'स्रोत · एगमार्कनेट' : 'Source · Agmarknet'}</a>
+          <Link className="link" to={'/mandi/'+encodeURIComponent(r.market)+'?'+new URLSearchParams({ crop:w.crop })}>{hi ? 'इस मंडी का भाव देखें' : 'Open this mandi'}</Link>{' · '}
+          <a className="link" href={source} rel="noreferrer" target="_blank">{hi ? 'स्रोत · एगमार्कनेट' : 'Source · Agmarknet'}</a>
         </div> : <p>{d ? (hi ? 'इन फ़िल्टरों के लिए हाल का भाव उपलब्ध नहीं है।' : 'No recent market report matches these preferences.') : (hi ? 'अभी कोई सहेजी रिपोर्ट नहीं है।' : 'No saved report yet.')}</p>}
-        {rule?.has_msp && rule.status && <div className="watch-rule"><strong>{statuses[rule.status]?.[hi ? 1 : 0] || rule.status}</strong>
+        {rule?.has_msp && rule.status && <div className="grid gap-1"><strong>{statuses[rule.status]?.[hi ? 1 : 0] || rule.status}</strong>
           {rule.window?.start && rule.window.end && <p>{day(rule.window.start,lang,true)} – {day(rule.window.end,lang,true)}</p>}
-          {rule.season && <p>{rule.season} · MSP {rupees(rule.msp_rs_per_qtl ?? 0)} / {hi ? 'क्विंटल' : 'quintal'}</p>}
-          {(rule.window?.source_url || rule.source_url) && <a target="_blank" rel="noreferrer" href={rule.window?.source_url || rule.source_url}>{hi ? 'सरकारी स्रोत' : 'Official source'}</a>}
+          {rule.season && <p>{rule.season}{rule.msp_rs_per_qtl != null && <> · MSP {rupees(rule.msp_rs_per_qtl)} / {hi ? 'क्विंटल' : 'quintal'}</>}</p>}
+          {(rule.window?.source_url || rule.source_url) && <a className="link" target="_blank" rel="noreferrer" href={rule.window?.source_url || rule.source_url}>{hi ? 'सरकारी स्रोत' : 'Official source'}</a>}
         </div>}
         {changed && <p>{recent[0].q === recent[1].q ? (hi ? 'इसी सवाल की सहेजी सलाह बदली। नए भाव और नियम देखें।' : 'Your saved decision changed for the same question. Review the price dates and rules.') : (hi ? 'आपके पिछले दो सवाल या बिक्री की जानकारी अलग थी।' : 'Your last two selling decisions used different question details.')}</p>}
-        <div className="saved-actions"><Link to={'/dashboard?'+qp} state={w.district ? { marketStart:{ district:w.district, village:'', quantity:'', unit:'qtl', vehicle:'', variety:w.variety } } : undefined}>{hi ? 'मंडी भाव देखें' : 'See mandi prices'}</Link>
-          <Link to={'/schemes?'+new URLSearchParams({crop:w.crop,district:w.district})}>{hi ? 'योजना जाँचें' : 'Check schemes'}</Link>
-          {recent[0] && <Link to={answerHref(recent[0])}>{hi ? 'पिछली सलाह' : 'Last advice'}</Link>}</div>
-        <footer className="saved-actions">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"><Link className="link" to={'/dashboard?'+qp} state={w.district ? { marketStart:{ district:w.district, village:'', quantity:'', unit:'qtl', vehicle:'', variety:w.variety } } : undefined}>{hi ? 'मंडी भाव देखें' : 'See mandi prices'}</Link>
+          <Link className="link" to={'/schemes?'+new URLSearchParams({crop:w.crop,district:w.district})}>{hi ? 'योजना जाँचें' : 'Check schemes'}</Link>
+          {recent[0] && <Link className="link" to={answerHref(recent[0])}>{hi ? 'पिछली सलाह' : 'Last advice'}</Link>}</div>
+        <footer className="border-t border-lane pt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {w.alert !== 'off' && <><span>{(w.snoozeUntil ?? 0) > today ? (hi ? 'सूचनाएँ रुकी हैं' : 'Alerts snoozed') : (hi ? 'सूचना चालू' : 'Alerts on')} · {updateLabels[w.alert][hi ? 1 : 0]}</span>
-          <button onClick={() => updateWatch({ ...w, snoozeUntil:(w.snoozeUntil ?? 0) > today ? 0 : Date.now()+86400000 })}>{(w.snoozeUntil ?? 0) > today ? (hi ? 'फिर चालू करें' : 'Resume') : (hi ? '24 घंटे रोकें' : 'Snooze 24h')}</button>
-          <button onClick={() => updateWatch({ ...w, alert:'off' })}>{hi ? 'सूचना बंद' : 'Turn off alerts'}</button></>}
-          <button onClick={() => { updateWatch({ ...blank, crop:w.crop, removed:true }); setRemoved(w); setDraft(null); setNote(hi ? 'फ़सल हटाई गई।' : 'Crop removed.') }}>{hi ? 'फ़सल हटाएँ' : 'Unfollow crop'}</button>
+          <button className="btn btn-line btn-sm" onClick={() => updateWatch({ ...w, snoozeUntil:(w.snoozeUntil ?? 0) > today ? 0 : Date.now()+86400000 })}>{(w.snoozeUntil ?? 0) > today ? (hi ? 'फिर चालू करें' : 'Resume') : (hi ? '24 घंटे रोकें' : 'Snooze 24h')}</button>
+          <button className="btn btn-line btn-sm" onClick={() => updateWatch({ ...w, alert:'off' })}>{hi ? 'सूचना बंद' : 'Turn off alerts'}</button></>}
+          <button className="btn btn-line btn-sm" onClick={() => { updateWatch({ ...blank, crop:w.crop, removed:true }); setRemoved(w); setDraft(null); setNote(hi ? 'फ़सल हटाई गई।' : 'Crop removed.') }}>{hi ? 'फ़सल हटाएँ' : 'Unfollow crop'}</button>
         </footer></article>
     })}</div>
-  </main>
+  </Page>
 }

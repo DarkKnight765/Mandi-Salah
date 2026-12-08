@@ -1,6 +1,6 @@
 // Interface strings (English first, Hindi toggle). The farmer's answer itself comes from the backend templates.
 import { createContext, useContext } from 'react'
-import { findCrop, type Crop } from './crops'
+import { findCrop } from './crops'
 
 export type UiLang = 'en' | 'hi'
 
@@ -42,7 +42,7 @@ export const T = {
     directions: 'Directions in Google Maps',
     straightNote: 'Straight line: the road route could not be loaded.',
     mapLoading: 'Loading the map…',
-    mapFailed: 'The route map could not open. Use the Google Maps link in your recommendation for directions.',
+    mapFailed: 'The map could not load on this connection. The Google Maps button below still works.',
     approxNote: 'This mandi is marked at its district centre; Google Maps looks it up by name.',
     saveMine: 'Save as My Mandi', savedMine: 'Saved: open My Mandi →',
     askAgain: 'Ask another question', loading: 'Working it out…', notFound: 'We could not find this answer.',
@@ -109,7 +109,7 @@ export const T = {
     directions: 'Google Maps में रास्ता देखें',
     straightNote: 'सीधी रेखा: सड़क का रास्ता नहीं मिल पाया।',
     mapLoading: 'नक्शा आ रहा है…',
-    mapFailed: 'रास्ते का नक्शा नहीं खुल पाया। रास्ता देखने के लिए अपनी सलाह में Google Maps का लिंक खोलें।',
+    mapFailed: 'इस नेटवर्क पर नक्शा नहीं खुल पाया। नीचे Google Maps का बटन काम करता है।',
     approxNote: 'नक्शे पर यह मंडी ज़िले के बीच में दिखी है; Google Maps इसे नाम से ढूँढेगा।',
     saveMine: 'मेरी मंडी में सहेजें', savedMine: 'सहेजा गया: मेरी मंडी खोलें →',
     askAgain: 'नया सवाल पूछें', loading: 'हिसाब लग रहा है…', notFound: 'यह जवाब नहीं मिला।',
@@ -148,12 +148,12 @@ export const T = {
 
 export type Strings = (typeof T)['en'] | (typeof T)['hi']
 
-export const UiLangContext = createContext<{ lang: UiLang; setLang: (l: UiLang) => void; crops: Crop[] }>({
-  lang: 'en', setLang: () => {}, crops: [],
+export const UiLangContext = createContext<{ lang: UiLang; setLang: (l: UiLang) => void }>({
+  lang: 'en', setLang: () => {},
 })
 export const useUi = () => {
-  const { lang, setLang, crops } = useContext(UiLangContext)
-  return { lang, setLang, crops, t: T[lang] as Strings }
+  const { lang, setLang } = useContext(UiLangContext)
+  return { lang, setLang, t: T[lang] as Strings }
 }
 
 const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
