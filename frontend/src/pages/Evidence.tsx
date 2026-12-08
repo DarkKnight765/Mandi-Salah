@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import DetailSection from '../components/DetailSection'
 import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy, signed, signedRs } from '../copy/evidence'
 import { copy as how } from '../copy/howitworks'
@@ -46,8 +47,7 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
     i === 0 && below ? `≤ ${signed(b.to)}` : i === bins.length - 1 && above ? `≥ ${signed(b.from)}` : `${signed(b.from)} … ${signed(b.to)}`
 
   return (
-    <figure className="m-0">
-      <figcaption className="h-sec">{c.chart}</figcaption>
+    <figure aria-labelledby="chart-h" className="m-0">
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
         <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-3.5 bg-reflect" />
           {c.gained}: <b className="tabular-nums">{num(gains.length - lostN)}</b> {c.decisions}</li>
@@ -104,18 +104,6 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(100 * x)}%`)
 const outOf = (t: LangTally | undefined) => (t ? `${t.all} / ${t.n}` : '—')
-const panel = 'panel p-4 sm:p-5'
-
-/** a titled block of the page; tables and lists sit on the dark panel so the road never runs under small type */
-function Block({ id, title, lead, children, className = '' }: { id: string; title: ReactNode; lead?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section aria-labelledby={id} className={`${panel} ${className}`}>
-      <h2 id={id} className="h-sec">{title}</h2>
-      {lead && <p className="cap mt-1.5 max-w-[70ch] text-[0.875rem]">{lead}</p>}
-      <div className="mt-3">{children}</div>
-    </section>
-  )
-}
 
 function Stats({ first, rows, c }: { first: string; rows: [string, BacktestStats][]; c: typeof copy['en'] }) {
   return (
@@ -166,7 +154,7 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
   const oursWon = waiting.find((row) => row.method === 'ours')?.share_waits_won
 
   return (
-    <Block id="ml-h" title={c.title} className="lg:col-span-2">
+    <DetailSection id="ml-h" title={c.title}>
       {winners && <p className="max-w-[70ch] text-[1.0625rem] font-bold">{c.best(verdict.horizon, winners)}</p>}
       <div className="mt-2 flex max-w-[70ch] flex-col gap-1.5 text-[0.9375rem] leading-relaxed">
         {report.horizons.map((horizon) => {
@@ -251,7 +239,7 @@ function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
           c.limits,
         ]} />
       </details>
-    </Block>
+    </DetailSection>
   )
 }
 
@@ -273,10 +261,10 @@ export default function Evidence() {
   const ts = d.transport_stress, le = d.language_eval, fe = d.followup_eval
 
   return (
-    <Page wide>
+    <Page wide className="max-w-[60rem]!">
       <Title sub={c.lead}>{c.h1}</Title>
 
-      <Sign tone={paid ? 'green' : 'quiet'} aria-labelledby="ev-h" className="max-w-[56rem]">
+      <Sign tone={paid ? 'green' : 'quiet'} aria-labelledby="ev-h">
         <h2 id="ev-h" className="sr-only">{c.h1}</h2>
         {paid && (
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -293,45 +281,42 @@ export default function Evidence() {
         </p>
       </Sign>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {d.all_gains_when_differed?.length
-          ? <section aria-label={c.chart} className={`${panel} self-start`}><Histogram gains={d.all_gains_when_differed} lang={lang} /></section>
-          : null}
-        <div className="flex flex-col gap-6">
-          {d.summary.by_era && <Block id="era-h" title={c.byEra}><Stats c={c} first={c.period} rows={Object.entries(d.summary.by_era)} /></Block>}
-          <Block id="act-h" title={c.byAction}>
-            <Stats c={c} first={c.kind} rows={Object.entries(d.summary.by_action).filter(([a]) => a !== 'sell_here').map(([a, v]) => [c.action[a] ?? a, v])} />
-          </Block>
-        </div>
-      </div>
+      <div className="panel mt-6 divide-y divide-lane">
+        {!!d.all_gains_when_differed?.length && (
+          <DetailSection id="chart-h" title={c.chart} defer>
+            <Histogram gains={d.all_gains_when_differed} lang={lang} />
+          </DetailSection>
+        )}
+        {d.summary.by_era && <DetailSection id="era-h" title={c.byEra}><Stats c={c} first={c.period} rows={Object.entries(d.summary.by_era)} /></DetailSection>}
+        <DetailSection id="act-h" title={c.byAction}>
+          <Stats c={c} first={c.kind} rows={Object.entries(d.summary.by_action).filter(([a]) => a !== 'sell_here').map(([a, v]) => [c.action[a] ?? a, v])} />
+        </DetailSection>
+        <DetailSection id="place-h" title={c.byPlace}>
+          <Stats c={c} first={c.place} rows={[
+            ...Object.entries(d.summary.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
+            ...Object.entries(d.summary.by_district),
+          ]} />
+        </DetailSection>
 
-      <Block id="place-h" title={c.byPlace} className="mt-6">
-        <Stats c={c} first={c.place} rows={[
-          ...Object.entries(d.summary.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
-          ...Object.entries(d.summary.by_district),
-        ]} />
-      </Block>
+        {d.more_crops?.summary && (() => {
+          const m = d.more_crops
+          const names = m.crops.map((k) => cropName(k, lang)).join(', ')
+          return (
+            <DetailSection id="more-h" title={c.more(names, day(m.period[0], lang, true), day(m.period[1], lang, true))} lead={c.moreLead}>
+              <Stats c={c} first={lang === 'hi' ? 'फ़सल' : 'Crop'} rows={[
+                ...Object.entries(m.summary!.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
+                [c.all, m.summary!.overall],
+              ]} />
+              {m.skipped_typos > 0 && <p className="cap mt-3 max-w-[70ch]">{c.moreTypos(m.skipped_typos)}</p>}
+            </DetailSection>
+          )
+        })()}
 
-      {d.more_crops?.summary && (() => {
-        const m = d.more_crops
-        const names = m.crops.map((k) => cropName(k, lang)).join(', ')
-        return (
-          <Block id="more-h" title={c.more(names, day(m.period[0], lang, true), day(m.period[1], lang, true))} lead={c.moreLead} className="mt-6">
-            <Stats c={c} first={lang === 'hi' ? 'फ़सल' : 'Crop'} rows={[
-              ...Object.entries(m.summary!.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
-              [c.all, m.summary!.overall],
-            ]} />
-            {m.skipped_typos > 0 && <p className="cap mt-3 max-w-[70ch]">{c.moreTypos(m.skipped_typos)}</p>}
-          </Block>
-        )
-      })()}
-
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {ts && (() => {
           const worst = ts.results[ts.results.length - 1]
           const rows: [string, BacktestStats][] = [[c.assumedCost, s], ...ts.results.map((r) => [c.times(r.transport_cost_x), r] as [string, BacktestStats])]
           return (
-            <Block id="stress-h" title={c.stress} lead={c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)} className="lg:col-span-2">
+            <DetailSection id="stress-h" title={c.stress} lead={c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)}>
               <div className="overflow-x-auto">
                 <table className="tbl">
                   <thead><tr>
@@ -349,7 +334,7 @@ export default function Evidence() {
                 </table>
               </div>
               <p className="mt-3 max-w-[70ch] font-semibold">{c.stressSays(worst.transport_cost_x, Math.round(100 * (worst.share_differed_and_won ?? 0)), worst.median_gain_when_differed ?? 0)}</p>
-            </Block>
+            </DetailSection>
           )
         })()}
 
@@ -360,7 +345,7 @@ export default function Evidence() {
           const first = le.first_run?.by_language
           const fellBack = langs.reduce((n, l) => n + (le.by_language[l].llm_fell_back ?? 0), 0)
           return (
-            <Block id="lang-h" title={c.understood} lead={c.understoodLead(le.by_language[langs[0]]?.rules.n ?? 0)}>
+            <DetailSection id="lang-h" title={c.understood} lead={c.understoodLead(le.by_language[langs[0]]?.rules.n ?? 0)}>
               <table className="tbl">
                 <thead><tr><th scope="col">{c.language}</th><th scope="col" className="num">{c.withAi}</th><th scope="col" className="num">{c.rulesOnly}</th></tr></thead>
                 <tbody>{langs.map((l) => (
@@ -376,7 +361,7 @@ export default function Evidence() {
                 fellBack > 0 && c.fellBack(fellBack),
                 c.notSpeech,
               ].filter(Boolean)} /></div>
-            </Block>
+            </DetailSection>
           )
         })()}
 
@@ -386,7 +371,7 @@ export default function Evidence() {
           const fellBack = langs.reduce((n, l) => n + (fe.by_language[l].llm_fell_back ?? 0), 0)
           const of = (k: number | undefined, n: number) => (k == null ? '—' : `${k} / ${n}`)
           return (
-            <Block id="fu-h" title={c.followups} lead={c.followupsLead(fe.by_language[langs[0]]?.n ?? 0)}>
+            <DetailSection id="fu-h" title={c.followups} lead={c.followupsLead(fe.by_language[langs[0]]?.n ?? 0)}>
               <table className="tbl">
                 <thead><tr><th scope="col">{c.language}</th><th scope="col" className="num">{c.withAi}</th><th scope="col" className="num">{c.rulesOnly}</th></tr></thead>
                 <tbody>{langs.map((l) => (
@@ -402,33 +387,30 @@ export default function Evidence() {
                 fellBack > 0 && c.fellBack(fellBack),
                 c.notSpeech,
               ].filter(Boolean)} /></div>
-            </Block>
+            </DetailSection>
           )
         })()}
-      </div>
+        <DetailSection id="recent-h" title={c.recent}>
+          <div className="overflow-x-auto">
+            <table className="tbl min-w-[38rem]">
+              <thead><tr>
+                {[c.date, c.kind, c.sold, c.nearest].map((x) => <th key={x} scope="col">{x}</th>)}
+                <th scope="col" className="num">{c.gain}</th>
+              </tr></thead>
+              <tbody>{d.decisions.slice(-15).reverse().map((r) => (
+                <tr key={`${r.date}-${r.district}-${r.crop}`}>
+                  <td>{day(r.date, lang, true)} <span className="block text-[0.8125rem] text-muted">{cropName(r.crop, lang)} · {r.district}</span></td>
+                  <td>{r.action === 'sell_here' ? (lang === 'hi' ? 'पास की मंडी' : 'Nearest') : c.action[r.action] ?? r.action}</td>
+                  <td>{mandiName(r.sold_at, 'en', {})} <span className="block text-[0.8125rem] text-muted">{day(r.sold_on, lang)}</span></td>
+                  <td className="text-muted">{mandiName(r.nearest, 'en', {})}</td>
+                  <td className={`num font-bold ${r.gain_per_qtl < 0 ? 'text-muted' : ''}`}>{signed(r.gain_per_qtl)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </DetailSection>
 
-      <Block id="recent-h" title={c.recent} className="mt-6">
-        <div className="overflow-x-auto">
-          <table className="tbl min-w-[38rem]">
-            <thead><tr>
-              {[c.date, c.kind, c.sold, c.nearest].map((x) => <th key={x} scope="col">{x}</th>)}
-              <th scope="col" className="num">{c.gain}</th>
-            </tr></thead>
-            <tbody>{d.decisions.slice(-15).reverse().map((r) => (
-              <tr key={`${r.date}-${r.district}-${r.crop}`}>
-                <td>{day(r.date, lang, true)} <span className="block text-[0.8125rem] text-muted">{cropName(r.crop, lang)} · {r.district}</span></td>
-                <td>{r.action === 'sell_here' ? (lang === 'hi' ? 'पास की मंडी' : 'Nearest') : c.action[r.action] ?? r.action}</td>
-                <td>{mandiName(r.sold_at, 'en', {})} <span className="block text-[0.8125rem] text-muted">{day(r.sold_on, lang)}</span></td>
-                <td className="text-muted">{mandiName(r.nearest, 'en', {})}</td>
-                <td className={`num font-bold ${r.gain_per_qtl < 0 ? 'text-muted' : ''}`}>{signed(r.gain_per_qtl)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      </Block>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Block id="method-h" title={c.method}>
+        <DetailSection id="method-h" title={c.method}>
           <Bullets muted items={[
             `${lang === 'hi' ? 'तुलना' : 'Baseline'}: ${d.baseline}.`,
             `${d.data}.`,
@@ -436,23 +418,23 @@ export default function Evidence() {
             lang === 'hi' ? `हर ${d.step_days} दिन पर एक फ़ैसला, ${d.load.qty_qtl} क्विंटल, ट्रैक्टर-ट्रॉली।`
               : `One decision every ${d.step_days} days per crop and district, ${d.load.qty_qtl} quintals by tractor-trolley.`,
           ]} />
-        </Block>
-        <Block id="cav-h" title={c.caveats}><Bullets muted items={d.caveats} /></Block>
-        <Block id="safe-h" title={h.safe}><Bullets items={h.safeguards} /></Block>
-        <Block id="diff-h" title={h.diff}><Bullets items={h.different} /></Block>
-      </div>
+        </DetailSection>
+        <DetailSection id="cav-h" title={c.caveats}><Bullets muted items={d.caveats} /></DetailSection>
+        <DetailSection id="safe-h" title={h.safe}><Bullets items={h.safeguards} /></DetailSection>
+        <DetailSection id="diff-h" title={h.diff}><Bullets items={h.different} /></DetailSection>
 
-      <Block id="prod-h" title={h.prod} lead={h.prodLead} className="mt-6">
-        <div className="overflow-x-auto">
-          <table className="tbl min-w-[40rem]">
-            <thead><tr><th scope="col">{h.part}</th><th scope="col">{h.today}</th><th scope="col">{h.state}</th></tr></thead>
-            <tbody>{h.rows.map(([part, today, state]) => (
-              <tr key={part}><th scope="row">{part}</th><td className="text-muted">{today}</td><td>{state}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        <div className="mt-4"><Bullets muted items={[h.rules, h.cost]} /></div>
-      </Block>
+        <DetailSection id="prod-h" title={h.prod} lead={h.prodLead}>
+          <div className="overflow-x-auto">
+            <table className="tbl min-w-[40rem]">
+              <thead><tr><th scope="col">{h.part}</th><th scope="col">{h.today}</th><th scope="col">{h.state}</th></tr></thead>
+              <tbody>{h.rows.map(([part, today, state]) => (
+                <tr key={part}><th scope="row">{part}</th><td className="text-muted">{today}</td><td>{state}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="mt-4"><Bullets muted items={[h.rules, h.cost]} /></div>
+        </DetailSection>
+      </div>
 
       <footer className="mt-12 flex flex-wrap gap-1.5 border-t border-lane pt-4">
         <Plate>Data: CEDA Agri Market Data, Ashoka University</Plate>

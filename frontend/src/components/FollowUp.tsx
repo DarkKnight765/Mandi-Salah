@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router'
 import { answerHref, followup, type Advice, type FollowReply } from '../lib/api'
 import { useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
+import DetailSection from './DetailSection'
 import { Icon, Note } from './ui'
 
 export function MicButton({ mic, text, label, listening, className = '' }: {
@@ -54,8 +55,7 @@ export default function FollowUp({ data }: { data: Advice }) {
   ]
 
   return (
-    <section aria-labelledby="fu-h">
-      <h2 id="fu-h" className="h-sec">{t.fuTitle}</h2>
+    <DetailSection id="fu-h" title={t.fuTitle}>
       <p className="cap mt-1 max-w-[62ch]">{t.fuHint}</p>
 
       {thread.map(({ asked, reply }, i) => (
@@ -91,6 +91,6 @@ export default function FollowUp({ data }: { data: Advice }) {
           ))}
         </ul>
       )}
-    </section>
+    </DetailSection>
   )
 }

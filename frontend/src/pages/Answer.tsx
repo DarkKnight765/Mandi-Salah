@@ -2,6 +2,7 @@
 // the road there, the next 14 days as kilometre stones, the odds of waiting, and MSP on a facility-blue sign.
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import DetailSection from '../components/DetailSection'
 import FollowUp from '../components/FollowUp'
 import Gantry from '../components/Gantry'
 import MspSign from '../components/MspSign'
@@ -242,7 +243,7 @@ export default function Answer() {
   const nearest = f.options?.find((o) => o.market === f.compare_mandi)
 
   const verdict = (
-    <div className="order-[10] flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         {t.youAsked}: <b className="font-bold text-reflect">{asked.join(' · ')}</b> · {t.realData}
         {data.query && <span lang="hi" className="mt-0.5 hidden truncate italic sm:block">“{data.query}”</span>}
@@ -285,12 +286,6 @@ export default function Answer() {
           </p>
         )}
       </Sign>
-      <section aria-labelledby="made-h" className="text-[0.8125rem] text-muted">
-        <h2 id="made-h" className="font-bold text-reflect">{t.madeTitle}</h2>
-        <ul className="mt-1 flex flex-col gap-0.5">
-          {madeBy(data, t).map((x) => <li key={x} className="flex items-start gap-1.5"><Icon name="check" className="mt-[3px] size-3.5 text-reflect" />{x}</li>)}
-        </ul>
-      </section>
       {data.rebuilt && <Note>{t.rebuilt}</Note>}
       {data.answer.dialect_fallback && data.answer.lang === 'hi' && <Note>{t.dialectFallback}</Note>}
       {f.variety_found === false && variety && f.compared_variety && (
@@ -303,11 +298,8 @@ export default function Answer() {
   )
 
   const route = f.origin && dest && (
-    <section aria-labelledby="route-h" className="order-[20]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
-        <h2 id="route-h" className="h-sec">{t.routeTo(dest.name)}</h2>
-        <p className="text-sm font-semibold text-muted">{t.byRoad(num(dest.km), dest.est)}</p>
-      </div>
+    <DetailSection id="route-h" title={t.routeTo(dest.name)} defer>
+      <p className="pb-2 text-sm font-semibold text-muted">{t.byRoad(num(dest.km), dest.est)}</p>
       <Suspense fallback={<div className="h-64 w-full rounded-[10px] border-[1.5px] border-lane bg-asphalt-2 lg:h-72" />}>
         <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote}
                   loading={t.mapLoading} failed={t.mapFailed} />
@@ -320,83 +312,83 @@ export default function Answer() {
       <a href={dest.url} target="_blank" rel="noreferrer" className="btn btn-line mt-3 w-full">
         <Icon name="pin" className="size-5" />{t.directions}<Icon name="out" className="size-4 text-muted" />
       </a>
-    </section>
+    </DetailSection>
   )
 
   const gantry = f.options?.length ? (
-    <div className="order-[30] flex flex-col gap-3">
-      {f.compared && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <p className="text-sm">{t.comparedOn}: <b className="font-bold">{f.compared[lang]}</b></p>
-          {varieties.length > 0 && (
-            <label className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="shrink-0 font-semibold text-muted">{t.yourVariety}</span>
-              <select value={f.variety ?? ''} disabled={reasking} aria-busy={reasking} onChange={(e) => reask({ variety: e.target.value || null })}
-                      className="field min-w-0 !w-auto max-w-[14rem] font-semibold">
-                <option value="">{t.anyVariety}</option>
-                {varieties.map((v) => <option key={v.key} value={v.key}>{v[lang]}{v.in_feed ? '' : t.notInFeed}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
-      {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
-                                          busy={reasking} onApply={(qty, vehicle) => reask({ quantity: qty, unit: 'qtl', vehicle: vehicle || null })} /> : null}
-      <Gantry options={f.options} pick={f.action === 'sell_msp' ? '' : f.best_mandi ?? ''} origin={f.origin} namesHi={data.names_hi} today={f.today} qty={f.qty_qtl}
-              footer={<p className="flex flex-wrap gap-1.5 pb-1"><Plate>{t.source}: {sourceName(f)}</Plate><Plate assumed>{t.costs}: {t.assumed}</Plate></p>} />
-      {nearest && nearest.transport > 0 && (
-        <TripCost key={`trip-${data.id}`} near={nearest} x={f.transport_x ?? null} name={m(nearest.market)} busy={reasking}
-                  onApply={(x) => reask({ transport_x: x })} />
-      )}
-    </div>
+    <DetailSection id="compare-h" title={t.compareCosts}>
+      <div className="flex flex-col gap-3">
+        {f.compared && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="text-sm">{t.comparedOn}: <b className="font-bold">{f.compared[lang]}</b></p>
+            {varieties.length > 0 && (
+              <label className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="shrink-0 font-semibold text-muted">{t.yourVariety}</span>
+                <select value={f.variety ?? ''} disabled={reasking} aria-busy={reasking} onChange={(e) => reask({ variety: e.target.value || null })}
+                        className="field min-w-0 !w-auto max-w-[14rem] font-semibold">
+                  <option value="">{t.anyVariety}</option>
+                  {varieties.map((v) => <option key={v.key} value={v.key}>{v[lang]}{v.in_feed ? '' : t.notInFeed}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
+                                            busy={reasking} onApply={(qty, vehicle) => reask({ quantity: qty, unit: 'qtl', vehicle: vehicle || null })} /> : null}
+        <Gantry options={f.options} pick={f.action === 'sell_msp' ? '' : f.best_mandi ?? ''} origin={f.origin} namesHi={data.names_hi} today={f.today} qty={f.qty_qtl}
+                footer={<p className="flex flex-wrap gap-1.5 pb-1"><Plate>{t.source}: {sourceName(f)}</Plate><Plate assumed>{t.costs}: {t.assumed}</Plate></p>} />
+        {nearest && nearest.transport > 0 && (
+          <TripCost key={`trip-${data.id}`} near={nearest} x={f.transport_x ?? null} name={m(nearest.market)} busy={reasking}
+                    onApply={(x) => reask({ transport_x: x })} />
+        )}
+      </div>
+    </DetailSection>
   ) : null
 
   return (
-    <Page wide busy={stale || reasking}>
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:items-start lg:gap-x-10">
-        <div className="contents lg:flex lg:flex-col lg:gap-8">
-          {verdict}
-          {gantry}
-          <div className="order-[70] flex flex-col gap-6">
-            {data.answer.part_texts?.length ? (
-              <details className="group panel">
-                <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3.5 font-bold">
-                  <Icon name="chevron" className="size-4 transition-transform duration-200 group-open:rotate-90" />{t.fullAnswer}
-                </summary>
-                <p lang={answerLang} className="px-3.5 pb-3.5 text-[1.0625rem] leading-relaxed">{data.answer.text}</p>
-              </details>
-            ) : null}
-            <FollowUp key={data.id} data={data} />
-          </div>
-        </div>
-        <div className="contents lg:flex lg:flex-col lg:gap-8">
-          {f.action === 'sell_msp' && <div className="order-[15]"><MspSign f={f} lang={lang} namesHi={data.names_hi} lead /></div>}
-          {route}
-          {f.calendar
-            ? <div className="order-[40]"><Outlook cal={f.calendar} mandi={m(f.calendar.market)} /></div>
-            : f.options?.length ? <p className="order-[40] cap">{t.noOutlook}</p> : null}
-          <div className="order-[50] empty:hidden"><Odds f={f} /></div>
-          {f.action !== 'sell_msp' && <div className="order-[60] empty:hidden"><MspSign f={f} lang={lang} namesHi={data.names_hi} /></div>}
-        </div>
+    <Page wide className="max-w-[60rem]!" busy={stale || reasking}>
+      {verdict}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {f.qty_qtl && f.action !== 'msp_only' ? (saved
+          ? <Link to="/my" className="btn btn-line">{t.savedMine}</Link>
+          : <button type="button" onClick={() => { saveMine(data); setSaved(true) }} className="btn btn-line">{t.saveMine}</button>) : null}
+        <Link to="/ask" className="btn btn-line">{t.askAgain}</Link>
       </div>
 
-      <footer className="mt-12 flex flex-col gap-4 border-t border-lane pt-5">
-        <h2 className="sr-only">{t.sources}</h2>
-        <p className="flex flex-wrap gap-1.5">
-          {f.msp.has_msp
-            ? <Plate>{t.msp} {rupees(f.msp.msp_rs_per_qtl ?? 0)} {t.perQtl}{f.msp.source_url && <> · <a href={f.msp.source_url} target="_blank" rel="noreferrer">{lang === 'hi' ? 'स्रोत' : 'source'}</a></>}</Plate>
-            : f.msp.known ? <Plate>{t.noMsp(crop)}</Plate> : null}
-          {f.price_date && <Plate>{t.source}: {sourceName(f)}, {day(f.price_date, lang, true)}</Plate>}
-          {f.assumed && <Plate assumed>{t.costs}: {t.assumed}</Plate>}
-          {f.calendar && <Plate>{t.history}: CEDA Agri Market Data, Ashoka University</Plate>}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          {f.qty_qtl && f.action !== 'msp_only' ? (saved
-            ? <Link to="/my" className="btn btn-line">{t.savedMine}</Link>
-            : <button type="button" onClick={() => { saveMine(data); setSaved(true) }} className="btn btn-line">{t.saveMine}</button>) : null}
-          <Link to="/ask" className="link text-sm">{t.askAgain}</Link>
-        </div>
-      </footer>
+      <div className="panel mt-6 divide-y divide-lane">
+        {f.action === 'sell_msp' && <MspSign f={f} lang={lang} namesHi={data.names_hi} />}
+        {gantry}
+        {route}
+        {(f.calendar || !!f.options?.length || (f.hold_wins !== undefined && !!f.hold_days)) && (
+          <DetailSection id="forecast-h" title={t.priceOutlook}>
+            <div className="flex flex-col gap-4">
+              {f.calendar ? <Outlook cal={f.calendar} mandi={m(f.calendar.market)} /> : f.options?.length ? <p className="cap">{t.noOutlook}</p> : null}
+              <Odds f={f} />
+            </div>
+          </DetailSection>
+        )}
+        {f.action !== 'sell_msp' && <MspSign f={f} lang={lang} namesHi={data.names_hi} />}
+        <FollowUp key={data.id} data={data} />
+        {!!data.answer.part_texts?.length && (
+          <DetailSection id="full-h" title={t.fullAnswer}>
+            <p lang={answerLang} className="text-[1.0625rem] leading-relaxed">{data.answer.text}</p>
+          </DetailSection>
+        )}
+        <DetailSection id="made-h" title={t.madeTitle}>
+          <ul className="flex flex-col gap-1 text-sm">
+            {madeBy(data, t).map((x) => <li key={x} className="flex items-start gap-1.5"><Icon name="check" className="mt-[3px] size-3.5" />{x}</li>)}
+          </ul>
+          <h3 className="mt-4 font-bold">{t.sources}</h3>
+          <p className="mt-1 flex flex-wrap gap-1.5">
+            {f.msp.has_msp
+              ? <Plate>{t.msp} {rupees(f.msp.msp_rs_per_qtl ?? 0)} {t.perQtl}{f.msp.source_url && <> · <a href={f.msp.source_url} target="_blank" rel="noreferrer">{lang === 'hi' ? 'स्रोत' : 'source'}</a></>}</Plate>
+              : f.msp.known ? <Plate>{t.noMsp(crop)}</Plate> : null}
+            {f.price_date && <Plate>{t.source}: {sourceName(f)}, {day(f.price_date, lang, true)}</Plate>}
+            {f.assumed && <Plate assumed>{t.costs}: {t.assumed}</Plate>}
+            {f.calendar && <Plate>{t.history}: CEDA Agri Market Data, Ashoka University</Plate>}
+          </p>
+        </DetailSection>
+      </div>
     </Page>
   )
 }

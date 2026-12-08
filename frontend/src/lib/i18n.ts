@@ -11,6 +11,7 @@ const VEHICLES: Record<string, [string, string]> = {
 
 export const T = {
   en: {
+    compareCosts: 'Compare mandis and transport costs', priceOutlook: 'Price outlook and odds of waiting',
     gantry: 'Take-home at each mandi', gantrySub: (q: string) => `For your ${q} quintals, after transport and mandi charges, best first.`,
     rank: 'Rank', destination: 'Mandi', keptHead: 'Kept a quintal', kept: 'a quintal kept', advised: 'advised',
     legendRoad: 'road distance measured', legendEst: 'road distance estimated', legendStale: 'price more than 3 days old',
@@ -78,6 +79,7 @@ export const T = {
     varietyMissing: (v: string, crop: string, base: string) => `Mandis near you don't report a separate price for ${v} ${crop}, so this is worked out on the price of ${base} ${crop}. Ask your arhtiya how much more or less ${v} fetches.`,
   },
   hi: {
+    compareCosts: 'मंडियों और भाड़े की तुलना', priceOutlook: 'आगे के भाव और रुकने पर फ़ायदे की संभावना',
     gantry: 'हर मंडी में हाथ में कितना', gantrySub: (q: string) => `आपके ${q} क्विंटल पर, भाड़ा और मंडी ख़र्च काटकर, सबसे अच्छी पहले।`,
     rank: 'क्रम', destination: 'मंडी', keptHead: 'प्रति क्विंटल हाथ में', kept: 'प्रति क्विंटल हाथ में', advised: 'सलाह',
     legendRoad: 'सड़क की दूरी नापी हुई', legendEst: 'सड़क की दूरी अनुमानित', legendStale: 'भाव 3 दिन से पुराना',
