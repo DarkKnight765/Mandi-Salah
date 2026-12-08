@@ -1,5 +1,5 @@
 // The question: one overhead sign, one box to type or speak into, and three exits to the other tools.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon, Note, Page, Plate, Sign } from '../components/ui'
 import { copy, EXAMPLES } from '../copy/ask'
@@ -29,8 +29,17 @@ export default function Ask() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [spoken, setSpoken] = useState(false)
-  const mic = useDictation((t) => { setText(t); setSpoken(true); setNeed(null) })
+  const districtSelect = useRef<HTMLSelectElement>(null)
+  const updateQuestion = (value: string, voice: boolean) => {
+    setText(value)
+    setSpoken(voice)
+    setNeed(null)
+  }
+  const mic = useDictation((t) => updateQuestion(t, true))
   const listening = mic.state === 'listening'
+  useEffect(() => {
+    if (need?.missing.length === 1 && need.missing[0] === 'location') districtSelect.current?.focus()
+  }, [need])
 
   const locate = () => {
     if (!navigator.geolocation) return setLocState('fail')
@@ -50,7 +59,7 @@ export default function Ask() {
         ...(coords ?? {}), channel: !guided && spoken ? 'web_voice' : 'web' })
       if (res.status === 'need_more') {
         setNeed(res)
-        setExtra((x) => ({ unit: 'qtl', ...x }))
+        setExtra({ ...res.slots, unit: res.slots.unit ?? 'qtl' })
       } else navigate(answerHref(res), { state: res })
     } catch (err) {
       setError((err as Error).message)
@@ -79,7 +88,7 @@ export default function Ask() {
         {!guided && <label className="block">
           <span className="label">{c.label}</span>
           <textarea value={text} rows={3} lang="hi" placeholder={EXAMPLES[0]}
-                    onChange={(e) => { setText(e.target.value); if (!e.target.value) setSpoken(false) }}
+                    readOnly={busy} onChange={(e) => updateQuestion(e.target.value, false)}
                     className="field text-[1.125rem]" />
         </label>}
         <button type="button" className="link self-start" aria-pressed={guided} disabled={busy}
@@ -109,7 +118,7 @@ export default function Ask() {
           <ul className="flex flex-col gap-1.5">
             {EXAMPLES.map((ex) => (
               <li key={ex}>
-                <button type="button" lang="hi" onClick={() => { setText(ex); setSpoken(false); setNeed(null) }}
+                <button type="button" lang="hi" disabled={busy} onClick={() => updateQuestion(ex, false)}
                         className="flex min-h-11 w-full items-start gap-2.5 rounded-[6px] border border-lane px-3 py-2 text-left text-[0.95rem] leading-snug transition-colors hover:border-edge hover:bg-asphalt-3">
                   <Icon name="chevron" className="mt-[5px] size-3.5 text-muted" />{ex}
                 </button>
@@ -118,7 +127,7 @@ export default function Ask() {
           </ul>
         </div>}
 
-        {(guided || need) && (
+        {(guided || need?.missing.some((field) => field !== 'location' || !coords)) && (
           <fieldset className="flex flex-col gap-3 rounded-[8px] border-2 border-caution bg-beacon/[0.07] p-3.5 pt-2">
             <legend className="flex items-center gap-1.5 px-1 font-bold text-caution">{guided ? (lang === 'hi' ? 'आपकी फ़सल और जगह' : 'Your crop and starting place') : <><Icon name="warn" className="size-4" />{c.more}</>}</legend>
             {missing.has('crop') && (
@@ -140,13 +149,17 @@ export default function Ask() {
               </div>
             )}
             {missing.has('location') && !coords && (
-              <label className="block"><span className="label">{c.where}</span>
-                <select required className="field" value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
+              <div>
+                {need && <p id="district-prompt" role="alert" className="mb-2">{need.slots.district ? c.districtUnavailable : c.chooseDistrict}</p>}
+                <label htmlFor="ask-district" className="label">{c.where}</label>
+                <select id="ask-district" ref={districtSelect} required aria-describedby={need ? 'district-prompt' : undefined} className="field"
+                        value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
                   <option value="" disabled>{c.pick}</option>
                   {[...(need?.districts ?? districts)].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map((d) => (
                     <option key={d.en} value={d.en}>{d[lang]}</option>
                   ))}
-                </select></label>
+                </select>
+              </div>
             )}
           </fieldset>
         )}
