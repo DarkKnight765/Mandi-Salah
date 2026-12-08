@@ -159,7 +159,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}))
-    throw new Error(typeof detail?.detail === 'string' ? detail.detail : `Server answered ${res.status}`)
+    throw Object.assign(new Error(typeof detail?.detail === 'string' ? detail.detail : `Server answered ${res.status}`), { status: res.status })
   }
   return res.json() as Promise<T>
 }
@@ -256,6 +256,16 @@ export interface SchemeSource { id: string; title: { en: string; hi: string }; p
 export interface SchemeAnswer { passage: (SchemeSource & { lang: string; quote: string }) | null; by: string; helpline: string }
 export const askScheme = (text: string) => call<SchemeAnswer>('/api/schemes', { method: 'POST', body: JSON.stringify({ text }) })
 export const listSchemes = () => call<SchemeSource[]>('/api/schemes')
+
+/** My Mandi on every phone: Google sign-in, then the copy kept on the server under our own token (lib/mine.ts) */
+export const accountConfig = () => call<{ client_id: string; enabled: boolean }>('/api/me/config')
+export const signInGoogle = (credential: string) =>
+  call<{ token: string; name: string; data: unknown }>('/api/me', { method: 'POST', body: JSON.stringify({ credential }) })
+const bearer = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` })
+export const loadMy = (token: string) => call<{ data: unknown }>('/api/me', { headers: bearer(token) })
+export const saveMy = (token: string, data: unknown) =>
+  call<{ ok: boolean }>('/api/me', { method: 'PUT', headers: bearer(token), body: JSON.stringify({ data }) })
+export const eraseMy = (token: string) => call<{ ok: boolean }>('/api/me', { method: 'DELETE', headers: bearer(token) })
 
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }

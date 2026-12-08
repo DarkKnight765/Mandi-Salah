@@ -52,6 +52,10 @@ class Settings(BaseSettings):
 
     telegram_bot_token: str = ""       # from @BotFather; the webhook secret is derived from it
 
+    # My Mandi on every phone: Google sign-in (the client ID is public) and a Postgres database (Neon's free plan)
+    google_client_id: str = "344556132072-uc5kgste6p0u3sv7r08doatj34nuvv8g.apps.googleusercontent.com"
+    database_url: str = ""             # secret: it holds the database password
+
     public_base_url: str = ""
     # where answer links point; on Render it defaults to the service's own address, which serves the web app too
     frontend_url: str = Field("", validation_alias=AliasChoices("FRONTEND_URL", "RENDER_EXTERNAL_URL"))

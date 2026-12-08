@@ -12,6 +12,7 @@ import Evidence from './pages/Evidence'
 import Mandi from './pages/Mandi'
 import My from './pages/My'
 import Notice from './pages/Notice'
+import Privacy from './pages/Privacy'
 import Schemes from './pages/Schemes'
 import Slip from './pages/Slip'
 
@@ -44,6 +45,7 @@ function App() {
           <Route path="notice" element={<Notice />} />
           <Route path="my" element={<My />} />
           <Route path="schemes" element={<Schemes />} />
+          <Route path="privacy" element={<Privacy />} />
         </Routes>
       </BrowserRouter>
     </UiLangContext.Provider>

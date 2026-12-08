@@ -1,11 +1,11 @@
 // "My Mandi": the farmer's saved crop, load and place, worked out again with today's prices each visit (the same
 // engine and answer as Ask), the last 14 days at the advised mandi, the MSP window, and their past answers.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { allCrops } from '../lib/crops'
-import { answerHref, ask, getMandi, type Advice, type MandiView } from '../lib/api'
-import { cropName, day, mandiName, num, rupees, useUi } from '../lib/i18n'
-import { forgetMine, getMine, pastAnswers, remember, saveMine, type Mine } from '../lib/mine'
+import { accountConfig, answerHref, ask, getMandi, type Advice, type MandiView } from '../lib/api'
+import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+import { eraseAccount, forgetMine, getAccount, getMine, pastAnswers, pull, remember, saveMine, signIn, signOut, type Mine } from '../lib/mine'
 
 const copy = {
   en: {
@@ -21,6 +21,13 @@ const copy = {
     acts: { move: 'go to another mandi', sell_here: 'sell at the nearest mandi', hold: 'wait', store: 'store',
             sell_msp: 'sell at a purchase centre', no_price: 'no price', no_location: 'place needed', msp_only: 'MSP' } as Record<string, string>,
     needMore: 'Please give the crop, the quantity and a village or district.', qtl: 'qtl',
+    sync: 'On every phone', privacy: 'Privacy',
+    syncLead: 'Sign in with Google to see these details on any phone where you sign in. We keep only a coded form of your Google account and these details, not your name or email.',
+    signedIn: (n: string) => `Signed in${n ? ` as ${n}` : ''}. These details are kept on every phone where you sign in.`,
+    signOut: 'Sign out', erase: 'Delete my copy on the server', onAccount: 'Saved on this phone and with your Google sign-in.',
+    erased: 'Deleted from the server. This phone keeps its own copy until you remove it here.',
+    signInFailed: 'Could not sign in. Please try again.', failed: 'Could not reach the server. Please try again.',
+    gsiFailed: 'Google sign-in could not load. Check the internet connection.',
   },
   hi: {
     h1: 'मेरी मंडी', lead: 'आपकी फ़सल, मात्रा और जगह: हर बार यह पन्ना खोलने पर आज के भाव से दोबारा हिसाब।',
@@ -35,7 +42,42 @@ const copy = {
     acts: { move: 'दूसरी मंडी जाएँ', sell_here: 'नज़दीकी मंडी में बेचें', hold: 'रुकें', store: 'भंडारण करें',
             sell_msp: 'क्रय केंद्र पर बेचें', no_price: 'भाव नहीं', no_location: 'जगह चाहिए', msp_only: 'MSP' } as Record<string, string>,
     needMore: 'फ़सल, मात्रा और गाँव या ज़िला बताएँ।', qtl: 'क्विंटल',
+    sync: 'हर फ़ोन पर', privacy: 'निजता',
+    syncLead: 'Google से साइन इन करें: जिस भी फ़ोन पर साइन इन करेंगे, ये जानकारी वहाँ दिखेगी। हम सिर्फ़ आपके Google खाते का एक कोड और यही जानकारी रखते हैं, आपका नाम या ईमेल नहीं।',
+    signedIn: (n: string) => `${n ? `${n} के नाम से ` : ''}साइन इन है। ये जानकारी हर उस फ़ोन पर रहेगी जहाँ आप साइन इन करेंगे।`,
+    signOut: 'साइन आउट', erase: 'सर्वर से मेरी जानकारी हटाएँ', onAccount: 'इस फ़ोन पर और आपके Google साइन इन के साथ सहेजा गया।',
+    erased: 'सर्वर से हटा दी गई। इस फ़ोन की अपनी कॉपी तब तक रहेगी जब तक आप इसे यहाँ न हटाएँ।',
+    signInFailed: 'साइन इन नहीं हो पाया। फिर कोशिश करें।', failed: 'सर्वर तक नहीं पहुँच पाए। फिर कोशिश करें।',
+    gsiFailed: 'Google साइन इन नहीं खुल पाया। इंटरनेट देखें।',
   },
+}
+
+// Google's own sign-in button (its script loads only on this page); it hands back an ID token that our server checks
+type Gsi = { accounts: { id: { initialize(o: object): void; renderButton(el: HTMLElement, o: object): void } } }
+let gsi: Promise<Gsi> | null = null
+const loadGsi = () => gsi ??= new Promise<Gsi>((ok, fail) => {
+  const s = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true })
+  s.onload = () => ok((window as unknown as { google: Gsi }).google)
+  s.onerror = () => { gsi = null; s.remove(); fail(new Error('gsi')) }
+  document.head.append(s)
+})
+
+function GoogleButton({ clientId, lang, onToken, failedText }: { clientId: string; lang: UiLang; onToken: (credential: string) => void; failedText: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const cb = useRef(onToken)
+  useEffect(() => { cb.current = onToken })
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    loadGsi().then((g) => {
+      if (!live || !box.current) return
+      g.accounts.id.initialize({ client_id: clientId, callback: (r: { credential: string }) => cb.current(r.credential) })
+      box.current.replaceChildren()
+      g.accounts.id.renderButton(box.current, { theme: 'outline', size: 'large', text: 'signin_with', locale: lang, width: 260 })
+    }).catch(() => live && setFailed(true))
+    return () => { live = false }
+  }, [clientId, lang])
+  return failed ? <p className="mt-3 text-sm text-panchang">{failedText}</p> : <div ref={box} className="mt-3 min-h-11" />
 }
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
@@ -77,6 +119,9 @@ export default function My() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(!getMine())
+  const [cfg, setCfg] = useState<{ client_id: string; enabled: boolean } | null>(null)
+  const [acc, setAcc] = useState(getAccount)
+  const [note, setNote] = useState('')
   const past = pastAnswers()
   const first = past[0]
   const [form, setForm] = useState({ crop: mine?.slots.crop ?? first?.crop ?? 'paddy', qty: String(mine?.slots.quantity ?? first?.qty ?? ''),
@@ -99,6 +144,30 @@ export default function My() {
       .catch((e: Error) => live && setError(e.message))
     return () => { live = false }
   }, [mine, editing, c.needMore])
+
+  // what this phone shows after a sign-in or another phone's save: the saved question again, worked out afresh
+  const reload = () => {
+    const m = getMine()
+    setMine(m)
+    setA(null)
+    setTrend(null)
+    setEditing(!m)
+  }
+  // signed in: take what other phones saved first
+  useEffect(() => {
+    accountConfig().then(setCfg).catch(() => {})
+    pull().then((changed) => {
+      setAcc(getAccount())
+      if (!changed) return
+      const m = getMine()
+      setMine(m)
+      setEditing(!m)
+    })
+  }, [])
+  const onToken = (credential: string) => {
+    setNote('')
+    signIn(credential).then(() => { setAcc(getAccount()); reload() }).catch(() => setNote(c.signInFailed))
+  }
 
   // the first time: the farmer's own words go through the usual parser, and the answer's question is what gets saved
   const submit = (e: FormEvent) => {
@@ -148,7 +217,7 @@ export default function My() {
           <button type="submit" disabled={busy} className="min-h-12 bg-panchang px-5 font-bold text-white hover:bg-panchang-deep disabled:cursor-wait disabled:opacity-60">
             {busy ? c.saving : c.save}
           </button>
-          <p className="text-xs text-muted">{c.onPhone}</p>
+          <p className="text-xs text-muted">{acc ? c.onAccount : c.onPhone}</p>
         </form>
       ) : mine && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink pt-3">
@@ -204,6 +273,27 @@ export default function My() {
           )}
           {mine && <button type="button" onClick={() => { forgetMine(); setMine(null); setA(null); setEditing(true) }}
                            className="mt-4 text-sm text-muted underline underline-offset-4">{lang === 'hi' ? 'सहेजी जानकारी हटाएँ' : 'Remove saved details'}</button>}
+        </section>
+      )}
+
+      {cfg?.enabled && (
+        <section aria-labelledby="sync-h" className="mt-8 border-t-2 border-ink pt-2">
+          <h2 id="sync-h" className="text-[0.95rem] font-bold">{c.sync}</h2>
+          {acc ? <>
+            <p className="mt-1">{c.signedIn(acc.name)}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { signOut(); setAcc(null); setNote('') }}
+                      className="min-h-10 border-[1.5px] border-ink px-3 text-sm font-semibold hover:bg-paper-dim">{c.signOut}</button>
+              <button type="button" onClick={() => eraseAccount().then(() => { setAcc(null); setNote(c.erased) }).catch(() => setNote(c.failed))}
+                      className="min-h-10 border-[1.5px] border-ink px-3 text-sm font-semibold hover:bg-paper-dim">{c.erase}</button>
+            </div>
+          </> : <>
+            <p className="mt-1 max-w-[60ch] text-sm text-muted">
+              {c.syncLead} <Link to="/privacy" className="font-semibold text-ink underline underline-offset-4">{c.privacy}</Link>
+            </p>
+            <GoogleButton clientId={cfg.client_id} lang={lang} onToken={onToken} failedText={c.gsiFailed} />
+          </>}
+          {note && <p role="status" className="mt-2 text-sm">{note}</p>}
         </section>
       )}
     </main>
