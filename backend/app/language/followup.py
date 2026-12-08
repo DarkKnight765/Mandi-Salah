@@ -103,7 +103,7 @@ def parts_for(facts: dict, topic: str) -> list[str]:
     how-to-sell facts) parts whose every value the facts hold. Empty: nothing verified fits."""
     plan = compose.plan_parts(facts)
     have = compose.values_for(facts, "en")
-    usable = [k for k in ("msp_centre_near", "msp_quality", "msp_allowance", "msp_centre_how")
+    usable = [k for k in ("msp_centre_near", "msp_quality", "msp_allowance", "msp_centre_how", "msp_centre_needs")
               if set(compose._PH.findall(compose.templates()["en"][k])) <= set(have)]
     if topic == "why_this_mandi":
         return [k for k in plan if k.startswith("action_") or k in ("variety_used", "variety_missing")]
@@ -114,7 +114,7 @@ def parts_for(facts: dict, topic: str) -> list[str]:
     if topic == "schemes":
         return [k for k in plan if k in SCHEMES or k.startswith("scheme_")] or parts_for(facts, "msp_and_dates")
     if topic == "how_to_sell_at_centre":
-        return [k for k in usable if k == "msp_centre_how"]
+        return [k for k in usable if k in ("msp_centre_how", "msp_centre_needs")]
     if topic == "quality_rules":
         return [k for k in usable if k in ("msp_quality", "msp_allowance")]
     if topic == "nearest_centre":

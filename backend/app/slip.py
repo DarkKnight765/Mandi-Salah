@@ -168,3 +168,32 @@ def check(con, f: dict) -> list[dict]:
             out.append({"key": "msp", "ok": False, "msp": st["msp_rs_per_qtl"], "rate": round(rate),
                         "helpline": rules.load("msp")["up_centres"]["helpline"]})
     return out
+
+
+def complaint(con, f: dict, checks: list[dict]) -> dict | None:
+    """The complaint a failed check supports, picked by code: a charge above the usual rate, or less paid than the
+    slip's own sums give, is an extra deduction (mandi_fee); a total below weight x rate is "other". A low rate or one
+    under MSP is not a complaint (selling below MSP at a mandi breaks no rule): those checks already say what to do.
+    None when nothing went against the farmer. Where: the mandi on the slip, with its district."""
+    failed = {c["key"]: c for c in checks if c["ok"] is False}
+    because = [k for k in ("commission", "labour", "weighing") if k in failed]
+    because += ["net"] if failed.get("net", {}).get("diff", 0) < 0 else []
+    problem = "mandi_fee" if because else None
+    if failed.get("gross", {}).get("diff", 0) < 0:
+        because.append("gross")
+        problem = problem or "other"
+    if not problem:
+        return None
+    m = find_mandi(con, f.get("mandi_text"))
+    return {"problem": problem, "place": "mandi", "district": m["district"] if m else None, "because": because}
+
+
+def sale(con, f: dict) -> dict | None:
+    """The sale as My Mandi records it, read off the checked slip by code: the crop (our catalogue's key), the mandi
+    (our name for it), the date, quantity, rate and the amount paid. None without weight and rate."""
+    if not (f.get("weight_qtl") and f.get("rate_rs_per_qtl")):
+        return None
+    m, on = find_mandi(con, f.get("mandi_text")), sale_date(f.get("date_text"))
+    return {"crop": crops.find_crop((f.get("crop_text") or "").lower()), "mandi": m["name"] if m else f.get("mandi_text"),
+            "date": on.isoformat() if on else None, "qty": f["weight_qtl"], "rate": f["rate_rs_per_qtl"],
+            "paid": f.get("net_rs")}

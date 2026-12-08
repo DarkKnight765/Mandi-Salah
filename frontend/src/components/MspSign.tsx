@@ -1,37 +1,43 @@
+// MSP and government buying for the farmer's district today, on a facility-sign blue panel: the MSP, whether and how the
+// government buys the crop, the purchase centre against the mandi after transport (while buying is open), and how to
+// sell there. Government information always wears this blue.
+import type { ReactNode } from 'react'
 import type { Facts } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, type UiLang } from '../lib/i18n'
+import { Icon, Plate, Sign, directionsUrl } from './ui'
 
-/** MSP and government buying, for the farmer's district today: the MSP, whether and how the government buys the crop,
- *  the purchase centre against the mandi after transport (while buying is open), and how to sell there. */
-export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang; namesHi: Record<string, string> }) {
+const b = (x: ReactNode) => <b className="font-bold">{x}</b>
+const link = (url: string, label: string) => <a href={url} target="_blank" rel="noreferrer" className="link">{label}</a>
+const est = (hi: boolean) => <Plate assumed>{hi ? 'अनुमानित' : 'estimated'}</Plate>
+
+export default function MspSign({ f, lang, namesHi, lead }: { f: Facts; lang: UiLang; namesHi: Record<string, string>; lead?: boolean }) {
   const s = f.msp
   const hi = lang === 'hi'
   const crop = cropName(f.crop, lang)
   const schemes = Object.values(s?.scheme_info ?? {})
+
   if (s?.known && !s.has_msp && schemes.length) {
     return (
-      <section aria-labelledby="msp-h" className="border-t-2 border-ink pt-2 text-[0.92rem] leading-snug">
-        <h2 id="msp-h" className="pb-1 text-[0.95rem] font-bold">{hi ? 'MSP और सरकारी मदद' : 'MSP and government help'}</h2>
-        <p>{hi ? `${crop} पर MSP नहीं है।` : `${crop} has no MSP.`}</p>
+      <Sign tone="blue" aria-labelledby="msp-h">
+        <h2 id="msp-h" className="h-sec flex items-center gap-2"><Icon name="info" className="size-5" />{hi ? 'MSP और सरकारी मदद' : 'MSP and government help'}</h2>
+        <p className="mt-1.5">{hi ? `${crop} पर MSP नहीं है।` : `${crop} has no MSP.`}</p>
         {schemes.map((x) => (
-          <div key={x.name.en} className="mt-2">
-            <h3 className="text-sm font-bold">{hi ? x.name.hi : x.name.en}</h3>
-            <p className="mt-0.5">{hi ? x.reported.hi : x.reported.en}</p>
-            <p className="mt-0.5">{hi ? <>पात्रता और आवेदन: {x.office.hi}।</> : <>Who qualifies and how to apply: {x.office.en}.</>}</p>
-            <p className="mt-1 text-xs text-muted">
-              {hi ? 'स्रोत' : 'Source'}: <a href={x.source_url} target="_blank" rel="noreferrer" className="font-semibold">{x.source}</a>
-              {x.verify && <> · <span className="font-semibold text-assumed">{hi ? 'ख़बरों से; सरकारी आदेश अभी नहीं देखा' : 'from news reports; the government order not yet seen'}</span></>}
+          <div key={x.name.en} className="mt-3 border-t border-reflect/25 pt-2.5">
+            <h3 className="font-extrabold">{hi ? x.name.hi : x.name.en}</h3>
+            <p className="mt-1 text-[0.9375rem] leading-relaxed">{hi ? x.reported.hi : x.reported.en}</p>
+            <p className="mt-1 text-[0.9375rem]">{hi ? <>पात्रता और आवेदन: {x.office.hi}।</> : <>Who qualifies and how to apply: {x.office.en}.</>}</p>
+            <p className="mt-2 flex flex-wrap gap-1.5">
+              <Plate>{hi ? 'स्रोत' : 'Source'}: <a href={x.source_url} target="_blank" rel="noreferrer">{x.source}</a></Plate>
+              {x.verify && <Plate assumed>{hi ? 'ख़बरों से; सरकारी आदेश अभी नहीं देखा' : 'from news reports; the government order not yet seen'}</Plate>}
             </p>
           </div>
         ))}
-      </section>
+      </Sign>
     )
   }
   if (!s?.known || !s.has_msp || !s.msp_rs_per_qtl) return null
   const c = f.msp_centre
   const m = (x: string) => mandiName(x, lang, namesHi)
-  const b = (x: string) => <b className="font-semibold">{x}</b>
-  const link = (url: string, label: string) => <a href={url} target="_blank" rel="noreferrer" className="font-semibold">{label}</a>
   const w = s.window
 
   const status = (() => {
@@ -60,41 +66,42 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
   })()
 
   return (
-    <section aria-labelledby="msp-h" className="border-t-2 border-ink pt-2 text-[0.92rem] leading-snug">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-1">
-        <h2 id="msp-h" className="text-[0.95rem] font-bold">{hi ? 'MSP और सरकारी ख़रीद' : 'MSP and government buying'}</h2>
-        <p className="text-sm text-muted">{s.season}</p>
+    <Sign tone="blue" aria-labelledby="msp-h" arrive={lead ? f.today : undefined}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id="msp-h" className="h-sec flex items-center gap-2"><Icon name="rupee" className="size-5" />{hi ? 'MSP और सरकारी ख़रीद' : 'MSP and government buying'}</h2>
+        {s.season && <span className="text-sm font-semibold text-facility-ink">{s.season}</span>}
       </div>
-      <p>{hi ? <>{crop} का MSP {b(`${rupees(s.msp_rs_per_qtl)} प्रति क्विंटल`)}।</> : <>The MSP for {crop.toLowerCase()} is {b(`${rupees(s.msp_rs_per_qtl)} a quintal`)}.</>}{' '}{status}</p>
+      <p className="mt-2 text-[2rem] font-extrabold leading-none tracking-[-0.01em]">{rupees(s.msp_rs_per_qtl)} <span className="text-base font-bold text-facility-ink">{hi ? 'प्रति क्विंटल' : 'a quintal'}</span></p>
+      <p className="mt-2 leading-relaxed">{hi ? <>{crop} का MSP।</> : <>The MSP for {crop.toLowerCase()}.</>}{' '}{status}</p>
 
       {c && (
-        <table className="mt-2 w-full border-y border-rule text-sm tabular-nums">
+        <table className="mt-3 w-full border-collapse text-[0.9375rem]">
           <caption className="sr-only">{hi ? 'सरकारी केंद्र बनाम मंडी, प्रति क्विंटल' : 'Government centre against the mandi, per quintal'}</caption>
+          <thead className="sr-only"><tr><th scope="col">{hi ? 'कहाँ' : 'Where'}</th><th scope="col">{hi ? 'हाथ में, प्रति क्विंटल' : 'Kept a quintal'}</th></tr></thead>
           <tbody>
-            <tr className="border-b border-rule">
-              <th scope="row" className="py-1.5 pr-2 text-left font-normal">
-                {c.centre ? <>{hi ? 'नज़दीकी क्रय केंद्र: ' : 'Nearest purchase centre: '}<span lang="hi">{c.centre.name}</span></> : (hi ? 'सरकारी क्रय केंद्र' : 'Government purchase centre')}
-                {c.centre && <span className="block text-xs text-muted" lang="hi">{[c.centre.place, c.centre.block, c.centre.agency].filter(Boolean).join(' · ')}</span>}
-                <span className="block text-xs text-muted">
+            <tr className="border-y border-reflect/25">
+              <th scope="row" className="py-2 pr-2 text-left font-normal">
+                <span className="font-bold">{c.centre ? <>{hi ? 'नज़दीकी क्रय केंद्र: ' : 'Nearest purchase centre: '}<span lang="hi">{c.centre.name}</span></> : (hi ? 'सरकारी क्रय केंद्र' : 'Government purchase centre')}</span>
+                {c.centre && <span className="block text-[0.8125rem] text-facility-ink" lang="hi">{[c.centre.place, c.centre.block, c.centre.agency].filter(Boolean).join(' · ')}</span>}
+                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem] text-facility-ink">
                   MSP {rupees(c.msp)}{c.allowance ? ` + ${rupees(c.allowance)}` : ''} − {hi ? 'भाड़ा' : 'transport'} {rupees(c.transport_per_qtl)}
-                  {' '}(~{num(c.km)} km{c.centre ? (hi ? ', सीधी दूरी से ' : ', from the straight line, ') : (hi ? ' नज़दीकी मंडी तक, ' : ' to the nearest mandi, ')}
-                  <span className="font-semibold text-assumed">{hi ? 'अनुमानित' : 'estimated'}</span>)
+                  {' '}(~{num(c.km)} km{c.centre ? (hi ? ', सीधी दूरी से' : ', from the straight line') : (hi ? ' नज़दीकी मंडी तक' : ' to the nearest mandi')}) {est(hi)}
                 </span>
               </th>
-              <td className="py-1.5 text-right font-semibold">{rupees(c.net_per_qtl)}</td>
+              <td className="py-2 text-right text-[1.25rem] font-extrabold">{rupees(c.net_per_qtl)}</td>
             </tr>
-            <tr>
-              <th scope="row" className="py-1.5 pr-2 text-left font-normal">
-                {hi ? `${m(c.mandi)} मंडी` : `${m(c.mandi)} mandi`}
-                <span className="block text-xs text-muted">{hi ? 'भाव' : 'price'} {rupees(c.mandi_price)}, {hi ? 'भाड़ा और मंडी ख़र्च काटकर' : 'after transport and charges'}</span>
+            <tr className="border-b border-reflect/25">
+              <th scope="row" className="py-2 pr-2 text-left font-normal">
+                <span className="font-bold">{hi ? `${m(c.mandi)} मंडी` : `${m(c.mandi)} mandi`}</span>
+                <span className="block text-[0.8125rem] text-facility-ink">{hi ? 'भाव' : 'price'} {rupees(c.mandi_price)}, {hi ? 'भाड़ा और मंडी ख़र्च काटकर' : 'after transport and charges'}</span>
               </th>
-              <td className="py-1.5 text-right font-semibold">{rupees(c.mandi_net_per_qtl)}</td>
+              <td className="py-2 text-right text-[1.25rem] font-extrabold">{rupees(c.mandi_net_per_qtl)}</td>
             </tr>
           </tbody>
         </table>
       )}
       {c && (
-        <p className="mt-1.5">
+        <p className="mt-2">
           {c.gain_per_qtl > 0
             ? (hi ? <>केंद्र पर {b(`${rupees(c.gain_per_qtl)} प्रति क्विंटल ज़्यादा`)}: आपके {num(f.qty_qtl ?? 0)} क्विंटल पर लगभग {b(rupees(c.gain_total))}।</>
               : <>The centre pays {b(`${rupees(c.gain_per_qtl)} more a quintal`)}: about {b(rupees(c.gain_total))} on your {num(f.qty_qtl ?? 0)} quintals.</>)
@@ -103,24 +110,21 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
         </p>
       )}
       {!c && f.centre_near && f.origin && (
-        <p className="mt-1.5">
-          {hi ? 'नज़दीकी क्रय केंद्र: ' : 'Nearest purchase centre: '}<b className="font-semibold" lang="hi">{f.centre_near.name}</b>
-          <span lang="hi">, {f.centre_near.place || f.centre_near.block}</span>, ~{num(f.centre_near.km)} km
-          {' '}(<span className="font-semibold text-assumed">{hi ? 'अनुमानित' : 'estimated'}</span>) ·{' '}
-          {link('https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', travelmode: 'driving',
-            origin: `${f.origin.lat},${f.origin.lon}`, destination: `${f.centre_near.lat},${f.centre_near.lon}` }),
-            hi ? 'रास्ता देखें' : 'directions')}
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          {hi ? 'नज़दीकी क्रय केंद्र: ' : 'Nearest purchase centre: '}<b className="font-bold" lang="hi">{f.centre_near.name}</b>
+          <span lang="hi">, {f.centre_near.place || f.centre_near.block}</span>, ~{num(f.centre_near.km)} km {est(hi)}
+          {' · '}{link(directionsUrl(f.origin, f.centre_near), hi ? 'रास्ता देखें' : 'directions')}
         </p>
       )}
       {!c && f.msp_gap ? (
-        <p className="mt-1.5">{hi ? <>आस-पास मंडी का भाव MSP से {b(`${rupees(f.msp_gap)} प्रति क्विंटल कम`)} है।</>
+        <p className="mt-2">{hi ? <>आस-पास मंडी का भाव MSP से {b(`${rupees(f.msp_gap)} प्रति क्विंटल कम`)} है।</>
           : <>The mandi price near you is {b(`${rupees(f.msp_gap)} a quintal below MSP`)}.</>}</p>
       ) : null}
 
       {s.buying === 'centres' && s.centres && (s.status === 'open' || f.action === 'sell_msp') && (
-        <>
-          <h3 className="mt-3 text-sm font-bold">{hi ? 'सरकारी केंद्र पर कैसे बेचें' : 'How to sell at a government centre'}</h3>
-          <ol className="mt-1 list-decimal space-y-1 pl-5">
+        <div className="mt-3 border-t border-reflect/25 pt-2.5">
+          <h3 className="font-extrabold">{hi ? 'सरकारी केंद्र पर कैसे बेचें' : 'How to sell at a government centre'}</h3>
+          <ol className="mt-1.5 flex list-decimal flex-col gap-1.5 pl-5 text-[0.9375rem] leading-relaxed marker:font-bold">
             {s.centres.farmer_id && <li>{hi ? `${s.centres.farmer_id.hi}।` : `${s.centres.farmer_id.en}.`}</li>}
             <li>{hi ? <>फ़ार्मर आईडी नहीं है तो {link(s.centres.register_url ?? s.centres.portal_url, s.centres.portal)} पर पंजीकरण कराएँ{s.centres.needs && <>: {s.centres.needs.hi}</>}।</>
               : <>No Farmer ID? Register on {link(s.centres.register_url ?? s.centres.portal_url, s.centres.portal)}{s.centres.needs && <>: {s.centres.needs.en}</>}.</>}</li>
@@ -130,21 +134,24 @@ export default function MspPanel({ f, lang, namesHi }: { f: Facts; lang: UiLang;
             )}
             <li>{hi ? <>भुगतान {b(`${s.centres.payment_hours} घंटे में`)} आधार से जुड़े बैंक खाते में{s.allowance_rs_per_qtl ? <>; उतराई-सफ़ाई के {b(`${rupees(s.allowance_rs_per_qtl)} प्रति क्विंटल`)} अलग से</> : null}।</>
               : <>Payment {b(`within ${s.centres.payment_hours} hours`)} to your Aadhaar-linked bank account{s.allowance_rs_per_qtl ? <>, plus {b(`${rupees(s.allowance_rs_per_qtl)} a quintal`)} for unloading and cleaning</> : null}.</>}</li>
-            <li>{hi ? <>{c?.centre || f.centre_near ? 'और केंद्र और मदद' : 'नज़दीकी क्रय केंद्र'}: टोल-फ़्री {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> या {link(s.centres.finder_url, 'केंद्रों की सूची')}</>}।</>
-              : <>{c?.centre || f.centre_near ? 'Other centres and help' : 'Nearest purchase centre'}: toll-free {link(`tel:${s.centres.helpline.replace(/\D/g, '')}`, s.centres.helpline)}{s.centres.finder_url && <> or {link(s.centres.finder_url, 'the list of centres')}</>}.</>}</li>
+            {s.centres.finder_url && <li>{hi ? <>{c?.centre || f.centre_near ? 'और केंद्र' : 'नज़दीकी क्रय केंद्र'}: {link(s.centres.finder_url, 'केंद्रों की सूची')}।</>
+              : <>{c?.centre || f.centre_near ? 'Other centres' : 'Nearest purchase centre'}: {link(s.centres.finder_url, 'the list of centres')}.</>}</li>}
           </ol>
-        </>
+          <a href={`tel:${s.centres.helpline.replace(/\D/g, '')}`} className="btn btn-white mt-3">
+            <Icon name="phone" className="size-[18px]" />{hi ? 'टोल-फ़्री हेल्पलाइन' : 'Toll-free helpline'} {s.centres.helpline}
+          </a>
+        </div>
       )}
       {s.pulses_full && s.pss && (
-        <p className="mt-2">{hi ? <>अरहर, उड़द और मसूर: पंजीकृत किसानों से NAFED और NCCF पूरी उपज MSP पर ख़रीदते हैं। पंजीकरण: {link(s.pss.portal_url, s.pss.portal)}।</>
+        <p className="mt-3 text-[0.9375rem]">{hi ? <>अरहर, उड़द और मसूर: पंजीकृत किसानों से NAFED और NCCF पूरी उपज MSP पर ख़रीदते हैं। पंजीकरण: {link(s.pss.portal_url, s.pss.portal)}।</>
           : <>Tur, urad and masur: NAFED and NCCF buy all of a registered farmer's crop at MSP. Register on {link(s.pss.portal_url, s.pss.portal)}.</>}</p>
       )}
-      <p className="mt-2 text-xs text-muted">
-        {hi ? 'स्रोत' : 'Sources'}: {link(s.source_url ?? '#', 'MSP')}
-        {w?.source_url && <> · {link(w.source_url, hi ? 'ख़रीद की तारीख़ें' : 'purchase dates')}</>}
-        {s.centres?.source_url && s.buying === 'centres' && <> · {link(s.centres.source_url, hi ? 'पंजीकरण और भुगतान' : 'registration and payment')}</>}
-        {s.verify && <> · {hi ? 'एक और आधिकारिक स्रोत से जाँच बाकी' : 'awaiting a second official source'}</>}
+      <p className="mt-3 flex flex-wrap gap-1.5">
+        <Plate>{hi ? 'स्रोत' : 'Source'}: <a href={s.source_url ?? '#'} target="_blank" rel="noreferrer">MSP</a></Plate>
+        {w?.source_url && <Plate><a href={w.source_url} target="_blank" rel="noreferrer">{hi ? 'ख़रीद की तारीख़ें' : 'purchase dates'}</a></Plate>}
+        {s.centres?.source_url && s.buying === 'centres' && <Plate><a href={s.centres.source_url} target="_blank" rel="noreferrer">{hi ? 'पंजीकरण और भुगतान' : 'registration and payment'}</a></Plate>}
+        {s.verify && <Plate assumed>{hi ? 'एक और आधिकारिक स्रोत से जाँच बाकी' : 'awaiting a second official source'}</Plate>}
       </p>
-    </section>
+    </Sign>
   )
 }

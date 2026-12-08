@@ -4,11 +4,14 @@ import PageState from './components/PageState'
 import RouteBoundary from './components/RouteBoundary'
 import WatchUpdates from './components/WatchUpdates'
 import Masthead from './components/Masthead'
-import { UiLangContext, useUi, type UiLang } from './lib/i18n'
+import { UiLangContext, type UiLang } from './lib/i18n'
 import Home from './pages/Home'
 import { loadCrops, type Crop } from './lib/crops'
+import { usePreloadMotion } from './lib/motion'
 import { rememberStarted } from './lib/welcome'
 
+const NotFound = lazy(() => import('./pages/NotFound'))
+const SignIn = lazy(() => import('./pages/SignIn'))
 const Answer = lazy(() => import('./pages/Answer'))
 const Complaint = lazy(() => import('./pages/Complaint'))
 const Ask = lazy(() => import('./pages/Ask'))
@@ -23,6 +26,7 @@ const Schemes = lazy(() => import('./pages/Schemes'))
 const Slip = lazy(() => import('./pages/Slip'))
 
 function readLang(): UiLang {
+  if (new URLSearchParams(location.search).get('ui') === 'hi') return 'hi'
   try {
     return localStorage.getItem('ui-lang') === 'hi' ? 'hi' : 'en'
   } catch {
@@ -71,14 +75,8 @@ export default function App() {
   )
 }
 
-function MissingPage() {
-  const { lang } = useUi()
-  const hi = lang === 'hi'
-  return <PageState kind="empty" title={hi ? 'यह पेज नहीं मिला' : 'Page not found'}
-    detail={hi ? 'लिंक बदल गया हो सकता है।' : 'This link may have moved.'} />
-}
-
 const pageTitles: Record<string, [string, string]> = {
+  signin: ['Sign in to My Mandi', 'मेरी मंडी में साइन इन करें'],
   ask: ['Ask for advice', 'सलाह पूछें'], answer: ['Selling advice', 'बेचने की सलाह'],
   dashboard: ['Mandi prices', 'मंडी भाव'], evidence: ['Evidence', 'नतीजे'],
   mandi: ['Mandi details', 'मंडी की जानकारी'], my: ['My Mandi', 'मेरी मंडी'],
@@ -90,6 +88,7 @@ const pageTitles: Record<string, [string, string]> = {
 function AppRoutes({ lang, cropStatus, retryCrops }: {
   lang: UiLang; cropStatus: 'loading' | 'ready' | 'error'; retryCrops: () => void
 }) {
+  usePreloadMotion()
   const { pathname, search } = useLocation()
   const marketPage = pathname === '/dashboard' || pathname.startsWith('/mandi/')
   // Validate a shared crop link before requesting prices. Otherwise it briefly shows paddy for every crop.
@@ -142,6 +141,7 @@ function AppRoutes({ lang, cropStatus, retryCrops }: {
           <Suspense fallback={<PageState kind="loading" />}>
             <Routes>
               <Route index element={<Home />} />
+              <Route path="signin" element={<SignIn />} />
               <Route path="ask" element={<Ask />} />
               <Route path="answer/:id" element={<Answer />} />
               <Route path="dashboard" element={cropGate ?? <Dashboard />} />
@@ -154,7 +154,7 @@ function AppRoutes({ lang, cropStatus, retryCrops }: {
               <Route path="schemes" element={<Schemes />} />
               <Route path="complaint" element={<Complaint />} />
               <Route path="privacy" element={<Privacy />} />
-              <Route path="*" element={<MissingPage />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
         </RouteBoundary>

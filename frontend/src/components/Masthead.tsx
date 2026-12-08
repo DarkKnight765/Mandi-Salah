@@ -25,12 +25,13 @@ const destinations = [
   { to: '/', icon: 'home', en: 'Home', hi: 'होम', detail: ['Start here', 'यहाँ से शुरू करें'] },
   { to: '/ask', icon: 'ask', en: 'Ask', hi: 'पूछें', detail: ['Get advice on where and when to sell', 'जानें कहाँ और कब बेचें'] },
   { to: '/dashboard', icon: 'market', en: 'Mandi prices', hi: 'मंडी भाव', detail: ['Browse crop prices and nearby markets', 'फ़सल के भाव और पास की मंडियाँ देखें'] },
-  { to: '/evidence', icon: 'evidence', en: 'Evidence', hi: 'नतीजे', detail: ['See how the advice was tested', 'देखें सलाह की जाँच कैसे हुई'] },
+  { to: '/my', icon: 'person', en: 'My Mandi', hi: 'मेरी मंडी', detail: ['See your crop, sales and selling advice', 'अपनी फ़सल, बिक्री और सलाह देखें'] },
 ] as const
 const farmerTools = [
-  { to: '/my', icon: 'person', en: 'My Mandi', hi: 'मेरी मंडी', detail: ['Find your saved crop and advice', 'सहेजी फ़सल और सलाह देखें'] },
+  { to: '/evidence', icon: 'evidence', en: 'Evidence', hi: 'नतीजे', detail: ['See how the advice was tested', 'देखें सलाह की जाँच कैसे हुई'] },
   { to: '/slip', icon: 'evidence', en: 'Check a sale slip', hi: 'बिक्री पर्ची जाँचें', detail: ['Check the amount on a mandi receipt', 'मंडी की पर्ची में रकम जाँचें'] },
   { to: '/complaint', icon: 'ask', en: 'Find complaint help', hi: 'शिकायत में मदद', detail: ['Find the office or helpline for a problem', 'समस्या के लिए दफ़्तर या हेल्पलाइन खोजें'] },
+  { to: '/privacy', icon: 'person', en: 'Privacy', hi: 'निजता', detail: ['See how your details are handled', 'जानें आपकी जानकारी कैसे रखी जाती है'] },
   { to: '/schemes', icon: 'market', en: 'Government schemes', hi: 'सरकारी योजनाएँ', detail: ['Find answers about MSP and support', 'MSP और सरकारी मदद के जवाब पाएँ'] },
 ] as const
 

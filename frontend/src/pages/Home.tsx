@@ -3,8 +3,9 @@ import { Link } from 'react-router'
 import AdviceForm from '../components/AdviceForm'
 import { answerHref, health } from '../lib/api'
 import { cropName, day, useUi } from '../lib/i18n'
-import { getMine, pastAnswers } from '../lib/mine'
+import { getAccount, getMine, pastAnswers } from '../lib/mine'
 import { useWatches } from '../lib/watchContext'
+import { copy as welcomeCopy } from '../copy/home'
 import FarmerServices from '../components/FarmerServices'
 import { hasStarted, rememberStarted } from '../lib/welcome'
 
@@ -47,7 +48,7 @@ function MarketFinder() {
 export default function Home() {
   const { lang } = useUi()
   const hi = lang === 'hi'
-  const [started, setStarted] = useState(hasStarted)
+  const [started, setStarted] = useState(() => hasStarted() || Boolean(getAccount()))
 
   const previous = started ? pastAnswers()[0] : undefined
 
@@ -73,7 +74,8 @@ export default function Home() {
           <h1 id="welcome-title">{hi ? 'फ़सल कहाँ बेचें, कितना बचेगा?' : 'Where to sell. What you could keep.'}</h1>
           <p>{hi ? 'मंडी भाव और भाड़े की तुलना करें। अपनी फ़सल बेचने की सलाह हिंदी, अवधी या भोजपुरी में लें।' : 'Compare mandi prices and travel costs. Get selling advice in Hindi, Awadhi or Bhojpuri.'}</p>
           <div className="landing-actions welcome-actions">
-            <button type="button" onClick={start}>{hi ? 'शुरू करें' : 'Get started'} <span aria-hidden="true">→</span></button>
+            <button type="button" onClick={start}>{welcomeCopy[lang].guest} <span aria-hidden="true">→</span></button>
+            <Link to="/signin">{welcomeCopy[lang].signIn}</Link>
             <Link to="/dashboard" onClick={beginBrowsing}>{hi ? 'मंडी भाव देखें' : 'Browse mandi prices'}</Link>
           </div>
         </div>

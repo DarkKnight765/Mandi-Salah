@@ -1,80 +1,26 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import PageState from '../components/PageState'
 import MarketStats from '../components/MarketStats'
-import { useEffect, useState } from 'react'
-import HowItWorks from '../components/HowItWorks'
-import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally } from '../lib/api'
+import { Icon, Page, Plate, Sign, Title } from '../components/ui'
+import { copy, signed, signedRs } from '../copy/evidence'
+import { copy as how } from '../copy/howitworks'
+import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally, type MlCompare } from '../lib/api'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 
-// gains print in panchang red (the story), losses in muted ink (context): design tokens, square bars (Square Cell Rule)
-const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0')
-
-const copy = {
-  en: {
-    h1: 'Does the advice pay?',
-    lead: 'We replay the engine on past dates using only the prices known the day before, then compare what the farmer actually takes home with selling at the nearest mandi that same day.',
-    won: (s: BacktestStats) => <>When the advice differed from the nearest mandi (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) the farmer took home <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> more in the typical case (median; average {signed(s.mean_gain_when_differed ?? 0)}) and came out ahead <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time.</>,
-    notYet: (s: BacktestStats) => <>On this history the advice did <b>not</b> reliably beat the nearest mandi. When it differed (<b>{num(s.advice_differed)} of {num(s.decisions)}</b> decisions) it averaged <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ a quintal</b> and came out ahead only <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> of the time. We show this as it is.</>,
-    chart: 'Gain per quintal versus the nearest mandi, each time the advice differed',
-    gained: 'took home more', lost: 'took home less', decisions: 'decisions', table: 'Show the counts as a table',
-    range: 'Gain, ₹ a quintal', count: 'Decisions',
-    byAction: 'By kind of advice', action: { move: 'Go to another mandi', hold: 'Wait at home', store: 'Cold-store' } as Record<string, string>,
-    kind: 'Advice', period: 'Period', n: 'Times given', winRate: 'Came out ahead', avg: 'Average gain',
-    byPlace: 'By crop and district', byEra: 'By data period', place: 'Crop · district', all: 'All decisions', differed: 'Differed',
-    recent: 'Latest decisions replayed', date: 'Decided', sold: 'Sold at', nearest: 'Nearest', gain: '₹/qtl',
-    method: 'How this was measured', caveats: 'What this does not show', loading: 'Loading the backtest…',
-    missing: 'The backtest has not been run yet.',
-    stress: 'If transport costs more than we assumed',
-    stressLead: (base: number, km: number) => `Transport is our biggest assumption (tractor-trolley: ₹${num(base)} a trip + ₹${num(km)} a km). The same decisions, valued as if every trip cost more, including the trip to the nearest mandi:`,
-    cost: 'Transport cost', assumedCost: 'As assumed', times: (k: number) => `${k}×`,
-    typical: 'Typical gain', overall: 'Average, all decisions',
-    stressSays: (k: number, won: number, med: number) => `Even at ${k}× the cost, the advice came out ahead ${won}% of the time it differed, by ${signed(med)} ₹ a quintal in the typical case.`,
-    understood: 'Is the farmer understood?',
-    understoodLead: (n: number) => `${n} questions per language, written for this check in Roman and Devanagari script, from districts across UP. “Fully right” means the crop, the quantity, the place and the language were all read correctly. The numbers in the answer never come from the AI.`,
-    language: 'Language', withAi: 'With the AI (live)', rulesOnly: 'Rules only (backup)',
-    langNames: { hi: 'Hindi', awadhi: 'Awadhi', bhojpuri: 'Bhojpuri', en: 'English' } as Record<string, string>,
-    firstRun: (ai: string, rules: string) => `First run, before any fixes: with the AI ${ai}; rules only ${rules} (of 12 each). The misses (Roman number words like “pachis”, spellings like “aalu”, districts the AI misheard) were then fixed, so the figures above are no longer held out.`,
-    notSpeech: 'These are typed questions, not recorded speech, and the test sentences were written by us, not by native speakers. Speech accuracy will be measured on the team’s recordings.',
-    fellBack: (n: number) => `${n} questions were answered by the rules because the free AI limit was reached.`,
-    followups: 'Are follow-up questions understood?',
-    followupsLead: (n: number) => `${n} follow-ups per language after one paddy answer, written for this check. A question about the answer must pick the checked part that answers it, or none when no part does (the reply then says so and gives the helpline). A change of one thing (load, crop, place, vehicle) must come out as that change, so the advice is worked out again. The AI only picks; every reply is the answer’s own checked text.`,
-    fuFirstRun: (ai: string, rules: string) => `First run, on questions written before it: with the AI ${ai}; rules only ${rules} (of 20 each). Later runs follow fixes and are no longer held out.`,
-    fuHeldOut: 'First run: nothing was changed after seeing these questions.',
-  },
-  hi: {
-    h1: 'क्या सलाह से फ़ायदा होता है?',
-    lead: 'हम पुरानी तारीख़ों पर सलाह फिर से चलाते हैं, सिर्फ़ एक दिन पहले तक के भाव से, और फिर किसान के असल हाथ में आए पैसे की तुलना उसी दिन सबसे पास की मंडी में बेचने से करते हैं।',
-    won: (s: BacktestStats) => <>जब सलाह सबसे पास की मंडी से अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), आम तौर पर <b>{signed(s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> ज़्यादा मिला (मध्य; औसत {signed(s.mean_gain_when_differed ?? 0)}) और <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ।</>,
-    notYet: (s: BacktestStats) => <>इन पुराने भावों पर सलाह सबसे पास की मंडी से भरोसे लायक बेहतर <b>नहीं</b> रही। जब अलग थी (<b>{num(s.decisions)} में से {num(s.advice_differed)}</b> बार), औसत <b>{signed(s.mean_gain_when_differed ?? 0)} ₹ प्रति क्विंटल</b> रहा और सिर्फ़ <b>{Math.round(100 * (s.share_differed_and_won ?? 0))}%</b> बार फ़ायदा हुआ। हम इसे जैसा है वैसा दिखाते हैं।</>,
-    chart: 'सलाह अलग होने पर, सबसे पास की मंडी के मुक़ाबले प्रति क्विंटल फ़र्क',
-    gained: 'ज़्यादा मिला', lost: 'कम मिला', decisions: 'फ़ैसले', table: 'गिनती तालिका में देखें',
-    range: 'फ़र्क, ₹ प्रति क्विंटल', count: 'फ़ैसले',
-    byAction: 'सलाह के हिसाब से', action: { move: 'दूसरी मंडी', hold: 'घर पर रुकें', store: 'कोल्ड स्टोर' } as Record<string, string>,
-    kind: 'सलाह', period: 'अवधि', n: 'कितनी बार', winRate: 'फ़ायदा हुआ', avg: 'औसत फ़र्क',
-    byPlace: 'फ़सल और ज़िले के हिसाब से', byEra: 'आँकड़ों की अवधि के हिसाब से', place: 'फ़सल · ज़िला', all: 'सभी फ़ैसले', differed: 'अलग सलाह',
-    recent: 'हाल के दोहराए गए फ़ैसले', date: 'फ़ैसला', sold: 'कहाँ बेचा', nearest: 'सबसे पास', gain: '₹/क्विं.',
-    method: 'कैसे मापा', caveats: 'यह क्या नहीं दिखाता', loading: 'बैकटेस्ट आ रहा है…',
-    missing: 'बैकटेस्ट अभी नहीं चला।',
-    stress: 'अगर ढुलाई हमारे अनुमान से महँगी हो',
-    stressLead: (base: number, km: number) => `ढुलाई का ख़र्च हमारा सबसे बड़ा अनुमान है (ट्रैक्टर-ट्रॉली: ₹${num(base)} प्रति फेरा + ₹${num(km)} प्रति किमी)। वही फ़ैसले, अगर हर फेरा महँगा होता, पास की मंडी का फेरा भी:`,
-    cost: 'ढुलाई ख़र्च', assumedCost: 'अनुमान जितना', times: (k: number) => `${k} गुना`,
-    typical: 'आम फ़ायदा', overall: 'औसत, सभी फ़ैसले',
-    stressSays: (k: number, won: number, med: number) => `${k} गुना ख़र्च पर भी, अलग सलाह ${won}% बार फ़ायदेमंद रही, आम तौर पर ${signed(med)} ₹ प्रति क्विंटल।`,
-    understood: 'क्या किसान की बात समझ आती है?',
-    understoodLead: (n: number) => `हर भाषा में ${n} सवाल, इसी जाँच के लिए रोमन और देवनागरी में लिखे, उत्तर प्रदेश के अलग-अलग ज़िलों से। "पूरा सही" का मतलब फ़सल, मात्रा, जगह और भाषा, चारों सही पढ़े गए। जवाब के अंक कभी AI से नहीं आते।`,
-    language: 'भाषा', withAi: 'AI के साथ (लाइव)', rulesOnly: 'सिर्फ़ नियम (बैकअप)',
-    langNames: { hi: 'हिंदी', awadhi: 'अवधी', bhojpuri: 'भोजपुरी', en: 'अंग्रेज़ी' } as Record<string, string>,
-    firstRun: (ai: string, rules: string) => `पहली बार, सुधार से पहले: AI के साथ ${ai}; सिर्फ़ नियम ${rules} (12-12 में से)। छूटी बातें (रोमन में गिनती जैसे "pachis", "aalu" जैसी वर्तनी, AI के ग़लत सुने ज़िले) फिर ठीक की गईं, इसलिए ऊपर के अंक अब अनदेखे सवालों पर नहीं हैं।`,
-    notSpeech: 'ये लिखे हुए सवाल हैं, रिकॉर्ड की गई आवाज़ नहीं, और जाँच के वाक्य हमने लिखे हैं, मूल बोलने वालों ने नहीं। आवाज़ की सटीकता टीम की रिकॉर्डिंग पर मापी जाएगी।',
-    fellBack: (n: number) => `${n} सवालों का जवाब नियमों ने दिया, क्योंकि AI की मुफ़्त सीमा पूरी हो गई थी।`,
-    followups: 'क्या आगे के सवाल समझ आते हैं?',
-    followupsLead: (n: number) => `धान के एक जवाब के बाद हर भाषा में ${n} सवाल, इसी जाँच के लिए लिखे। जवाब के बारे में सवाल पर वही जाँचा हुआ हिस्सा चुनना है जो उसका जवाब दे, या कोई नहीं जब कोई हिस्सा जवाब न दे (तब जवाब यही कहता है और हेल्पलाइन देता है)। एक चीज़ बदलने (माल, फ़सल, जगह, गाड़ी) पर वही बदलाव पकड़ना है, ताकि सलाह दोबारा निकले। AI सिर्फ़ चुनता है; हर जवाब इसी जवाब का जाँचा हुआ हिस्सा है।`,
-    fuFirstRun: (ai: string, rules: string) => `पहली बार, पहले से लिखे सवालों पर: AI के साथ ${ai}; सिर्फ़ नियम ${rules} (20-20 में से)। बाद के अंक सुधार के बाद के हैं।`,
-    fuHeldOut: 'पहली बार: इन सवालों को देखने के बाद कुछ नहीं बदला गया।',
-  },
-}
-
+// gains are drawn in reflective white, losses in the road-edge grey; the zero line and the legend's counts carry the
+// same split, so the colour is never the only signal
 function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
   const c = copy[lang]
+  // drawn at the box's own width, so its labels stay a readable 12 px on a phone
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(640)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   // the axis spans the 2nd to 98th percentile; the rare extremes beyond it are counted in the two end bins
   const sorted = [...gains].sort((a, b) => a - b)
   const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
@@ -91,69 +37,66 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
   const yMax = [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= top) ?? top
   const ticks = [0, yMax / 2, yMax]
 
-  const W = 640, H = 240, L = 40, R = 8, T = 12, B = 34
+  const narrow = W < 480, H = narrow ? 220 : 260, L = 38, R = 4, T = 12, B = 38
   const slot = (W - L - R) / bins.length
   const bw = Math.min(24, slot - 2)
   const y = (n: number) => T + (H - T - B) * (1 - n / yMax)
   const xOf = (v: number) => L + ((v - start) / step) * slot
-  const labelEvery = Math.ceil(bins.length / 8)
+  const labelEvery = Math.ceil(bins.length / (narrow ? 5 : 8))
   const lostN = gains.filter((g) => g < 0).length
+  const range = (b: typeof bins[number], i: number) =>
+    i === 0 && below ? `≤ ${signed(b.to)}` : i === bins.length - 1 && above ? `≥ ${signed(b.from)}` : `${signed(b.from)} … ${signed(b.to)}`
 
   return (
     <figure className="m-0">
-      <figcaption className="pb-2 text-[0.95rem] font-bold">{c.chart}</figcaption>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-2 text-sm">
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />
-          {c.gained}: <b>{num(gains.length - lostN)}</b> {c.decisions}</li>
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-muted" />
-          {c.lost}: <b>{num(lostN)}</b> {c.decisions}</li>
+      <figcaption className="h-sec">{c.chart}</figcaption>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
+        <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-3.5 bg-reflect" />
+          {c.gained}: <b className="tabular-nums">{num(gains.length - lostN)}</b> {c.decisions}</li>
+        <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-3.5 bg-edge" />
+          {c.lost}: <b className="tabular-nums">{num(lostN)}</b> {c.decisions}</li>
       </ul>
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img"
+      <div ref={box} className="mt-3">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img"
            aria-label={`${c.chart}: ${gains.length - lostN} ${c.gained}, ${lostN} ${c.lost}`}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="stroke-rule" strokeWidth={1} />
-            <text x={L - 6} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} className="fill-muted">{num(t)}</text>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--color-lane)" strokeWidth={1} />
+            <text x={L - 6} y={y(t)} dy="0.32em" textAnchor="end" fontSize={12} fill="var(--color-muted)">{num(t)}</text>
           </g>
         ))}
         {bins.map((b, i) => {
           const h = (H - T - B) * (b.n / yMax)
           const x = L + i * slot + (slot - bw) / 2
-          const edge = i === 0 && below ? `${signed(b.to)} ₹ or less` : i === bins.length - 1 && above ? `${signed(b.from)} ₹ or more` : null
-          const label = `${edge ?? `${signed(b.from)} to ${signed(b.to)} ₹`}: ${b.n} ${c.decisions}`
+          const label = `${range(b, i)} ₹: ${b.n} ${c.decisions}`
           return (
             <g key={b.from}>
-              {b.n > 0 && (
-                <rect x={x} y={H - B - h} width={bw} height={h} className={b.from >= 0 ? 'fill-panchang' : 'fill-muted'} />
-              )}
-              <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0}
-                    aria-label={label} className="outline-none focus-visible:fill-ink/10 focus-visible:stroke-ink focus-visible:stroke-2 hover:fill-ink/5">
+              {b.n > 0 && <rect x={x} y={H - B - h} width={bw} height={h} fill={b.from >= 0 ? 'var(--color-reflect)' : 'var(--color-edge)'} />}
+              <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0} aria-label={label}
+                    className="outline-none hover:fill-[rgb(245_244_238/0.06)] focus-visible:fill-[rgb(245_244_238/0.1)] focus-visible:stroke-[var(--color-reflect)] focus-visible:stroke-2">
                 <title>{label}</title>
               </rect>
             </g>
           )
         })}
-        <line x1={L} x2={W - R} y1={H - B} y2={H - B} className="stroke-ink" strokeWidth={1} />
-        <line x1={xOf(0)} x2={xOf(0)} y1={T - 4} y2={H - B + 4} className="stroke-ink" strokeWidth={1.5} />
+        <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--color-edge)" strokeWidth={1.5} />
+        <line x1={xOf(0)} x2={xOf(0)} y1={T - 4} y2={H - B + 4} stroke="var(--color-reflect)" strokeWidth={2} />
         {bins.map((b, i) => (i % labelEvery === 0 || b.from === 0) && (
-          <text key={b.from} x={L + i * slot} y={H - B + 16} textAnchor="middle" fontSize={11}
-                fontWeight={b.from === 0 ? 700 : 400} className={b.from === 0 ? 'fill-ink' : 'fill-muted'}>{signed(b.from)}</text>
+          <text key={b.from} x={L + i * slot} y={H - B + 17} textAnchor="middle" fontSize={12}
+                fontWeight={b.from === 0 ? 800 : 400} fill={b.from === 0 ? 'var(--color-reflect)' : 'var(--color-muted)'}>{signed(b.from)}</text>
         ))}
-        <text x={W - R} y={H - 4} textAnchor="end" fontSize={11} className="fill-muted">{c.range}</text>
+        <text x={W - R} y={H - 3} textAnchor="end" fontSize={12} fill="var(--color-muted)">{c.range}</text>
       </svg>
-      <details className="group mt-2 text-sm">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
-          <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0 transition-transform group-open:rotate-90">
-            <path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
-          </svg>
+      </div>
+      <details className="group mt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+          <Icon name="chevron" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
           {c.table}
         </summary>
-        <table className="mt-2 border-collapse">
-          <thead><tr className="border-b-2 border-ink text-xs text-muted"><th className="pr-6 text-left">{c.range}</th><th className="text-right">{c.count}</th></tr></thead>
+        <table className="tbl mt-1 max-w-sm">
+          <thead><tr><th scope="col">{c.range}</th><th scope="col" className="num">{c.count}</th></tr></thead>
           <tbody>{bins.map((b, i) => b.n > 0 && (
-            <tr key={b.from} className="border-b border-rule"><td className="py-1 pr-6">
-              {i === 0 && below ? `≤ ${signed(b.to)}` : i === bins.length - 1 && above ? `≥ ${signed(b.from)}` : `${signed(b.from)} … ${signed(b.to)}`}
-            </td><td className="py-1 text-right">{num(b.n)}</td></tr>
+            <tr key={b.from}><td className="tabular-nums">{range(b, i)}</td><td className="num">{num(b.n)}</td></tr>
           ))}</tbody>
         </table>
       </details>
@@ -163,21 +106,160 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(100 * x)}%`)
 const outOf = (t: LangTally | undefined) => (t ? `${t.all} / ${t.n}` : '—')
+const panel = 'panel p-4 sm:p-5'
 
-function StatRow({ label, s }: { label: string; s: BacktestStats }) {
+/** a titled block of the page; tables and lists sit on the dark panel so the road never runs under small type */
+function Block({ id, title, lead, children, className = '' }: { id: string; title: ReactNode; lead?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <tr className="border-b border-rule">
-      <th scope="row" className="py-2 pr-3 text-left font-semibold">{label}</th>
-      <td className="py-2 text-right">{num(s.advice_differed)} <span className="text-xs text-muted">/ {num(s.decisions)}</span></td>
-      <td className="py-2 text-right">{s.share_differed_and_won === null ? '—' : `${Math.round(100 * s.share_differed_and_won)}%`}</td>
-      <td className="py-2 text-right font-semibold">{s.mean_gain_when_differed === null ? '—' : signed(s.mean_gain_when_differed)}</td>
-    </tr>
+    <section aria-labelledby={id} className={`${panel} ${className}`}>
+      <h2 id={id} className="h-sec">{title}</h2>
+      {lead && <p className="cap mt-1.5 max-w-[70ch] text-[0.875rem]">{lead}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  )
+}
+
+function Stats({ first, rows, c }: { first: string; rows: [string, BacktestStats][]; c: typeof copy['en'] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="tbl">
+        <thead><tr>
+          <th scope="col">{first}</th>
+          <th scope="col" className="num">{c.differed}</th>
+          <th scope="col" className="num">{c.winRate}</th>
+          <th scope="col" className="num">{c.avg}</th>
+        </tr></thead>
+        <tbody>{rows.map(([label, s]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td className="num">{num(s.advice_differed)} <span className="text-[0.8125rem] text-muted">/ {num(s.decisions)}</span></td>
+            <td className="num">{pct(s.share_differed_and_won)}</td>
+            <td className="num font-bold">{s.mean_gain_when_differed == null ? '—' : signed(s.mean_gain_when_differed)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  )
+}
+
+const Bullets = ({ items, muted }: { items: ReactNode[]; muted?: boolean }) => (
+  <ul className={`flex flex-col gap-2 text-[0.9375rem] leading-relaxed ${muted ? 'text-muted' : ''}`}>
+    {items.map((x, i) => (
+      <li key={i} className="flex gap-2.5"><span aria-hidden="true" className="mt-[0.7em] h-[3px] w-3 shrink-0 bg-edge" /><span>{x}</span></li>
+    ))}
+  </ul>
+)
+
+/** the offline machine-learning comparison: the same weekly cases, scored by quantile loss and band coverage */
+function MlOutlook({ report, lang }: { report: MlCompare; lang: UiLang }) {
+  const c = copy[lang].ml
+  const { verdict } = report
+  const interval = report.intervals.find((row) => row.horizon === verdict.horizon && row.crop === 'all')?.interval
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
+  const loss = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
+  const money = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+  const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+  const metric = (value: number | null, f: Intl.NumberFormat) => (value == null ? '—' : f.format(value))
+  const bound = (value: number) => (value !== 0 && Math.abs(value) < 0.001 ? value.toExponential(1) : loss.format(value))
+  const winners = verdict.lowest_pinball.map((method) => c.names[method]).join(' / ')
+  const overall = report.scores.filter((row) => row.crop === 'all')
+  const waiting = report.waiting.filter((row) => row.crop === 'all')
+  const mlWon = waiting.find((row) => row.method === 'ml')?.share_waits_won
+  const oursWon = waiting.find((row) => row.method === 'ours')?.share_waits_won
+
+  return (
+    <Block id="ml-h" title={c.title} className="lg:col-span-2">
+      {winners && <p className="max-w-[70ch] text-[1.0625rem] font-bold">{c.best(verdict.horizon, winners)}</p>}
+      <div className="mt-2 flex max-w-[70ch] flex-col gap-1.5 text-[0.9375rem] leading-relaxed">
+        {report.horizons.map((horizon) => {
+          const rows = overall.filter((row) => row.horizon === horizon)
+          const ml = rows.find((row) => row.method === 'ml')?.coverage
+          const ours = rows.find((row) => row.method === 'ours')?.coverage
+          if (ml == null || ours == null) return null
+          return <p key={horizon}>{c.coverage(horizon, share.format(ml), share.format(report.coverage_target), share.format(ours), ml < report.coverage_target - 0.03)}</p>
+        })}
+        <p>{c.keepSeasonal}</p>
+        <p className="text-muted">{c.scope}</p>
+      </div>
+      <p className="mt-3 flex flex-wrap gap-1.5">
+        <Plate>{report.crops.map((crop) => cropName(crop, lang)).join(', ')} · {day(report.period[0], lang, true)} – {day(report.period[1], lang, true)}</Plate>
+      </p>
+      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {report.horizons.map((horizon) => (
+          <div key={horizon} className="overflow-x-auto">
+            <table className="tbl min-w-[30rem]">
+              <caption className="pb-1.5 text-left font-bold">{c.horizon(horizon)}</caption>
+              <thead><tr>
+                {c.headers.map((header, i) => (
+                  <th key={header} scope="col" className={i ? 'num' : ''}>
+                    {header}{i === 2 && <span className="block font-normal">{c.target(pct(report.coverage_target))}</span>}
+                  </th>
+                ))}
+              </tr></thead>
+              <tbody>{overall.filter((row) => row.horizon === horizon).map((row) => (
+                <tr key={row.method}>
+                  <th scope="row">{c.names[row.method]}</th>
+                  <td className="num">{num(row.n)}</td>
+                  <td className="num">{metric(row.coverage, share)}</td>
+                  <td className={`num ${verdict.lowest_pinball.includes(row.method) && horizon === verdict.horizon ? 'font-bold' : ''}`}>{metric(row.pinball, loss)}</td>
+                  <td className="num">{metric(row.p50_error_pct == null ? null : row.p50_error_pct / 100, share)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+      <p className="cap mt-2">{c.lossUnits}</p>
+      <p className="mt-1.5 max-w-[70ch] text-[0.9375rem]">
+        {interval
+          ? <>{verdict.ml_beats_ours ? c.mlWins : verdict.ours_beats_ml ? c.oursWins : c.inconclusive} {c.interval(pct(report.interval_level), bound(interval[0]), bound(interval[1]))}</>
+          : c.noInterval}
+      </p>
+
+      <h3 id="ml-waiting" className="mt-6 font-bold">{c.waiting(report.hold_horizon_days)}</h3>
+      <p className="cap mt-1 max-w-[70ch] text-[0.875rem]">
+        {c.waitingLead(share.format(report.min_hold_win_share))}
+        {mlWon != null && oursWon != null && <>
+          {' '}{c.waitsPaid(share.format(mlWon), share.format(oursWon))}
+          {mlWon < report.min_hold_win_share && oursWon < report.min_hold_win_share && <> {c.overconfident}</>}
+        </>}
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table aria-labelledby="ml-waiting" className="tbl min-w-[36rem]">
+          <thead><tr>
+            {c.waitHeaders.map((header, i) => <th key={header} scope="col" className={i ? 'num' : ''}>{header}</th>)}
+          </tr></thead>
+          <tbody>{waiting.map((row) => (
+            <tr key={row.method}>
+              <th scope="row">{c.names[row.method]}</th>
+              <td className="num">{num(row.n)}</td>
+              <td className="num">{num(row.waits)}</td>
+              <td className="num">{metric(row.mean_gain_rs_per_qtl, money)}</td>
+              <td className="num">{metric(row.mean_gain_when_waited, money)}</td>
+              <td className="num">{metric(row.share_waits_won, share)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-3 flex flex-wrap gap-1.5"><Plate>{c.source(report.data)}</Plate><Plate assumed>{lang === 'hi' ? 'ख़र्च: अनुमान' : 'Costs: assumed'}</Plate></p>
+      <details className="group mt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+          <Icon name="chevron" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+          {c.method}
+        </summary>
+        <Bullets muted items={[
+          ...Object.values(report.methods).map((description) => description[lang]),
+          c.paired(report.retrain.months),
+          c.limits,
+        ]} />
+      </details>
+    </Block>
   )
 }
 
 export default function Evidence() {
   const { lang } = useUi()
-  const c = copy[lang]
+  const c = copy[lang], h = how[lang]
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -193,209 +275,190 @@ export default function Evidence() {
 
   const s = d.summary.overall
   const paid = (s.mean_gain_when_differed ?? 0) > 0 && (s.share_differed_and_won ?? 0) > 0.5
-  const th = 'pb-1.5 text-xs font-bold text-muted'
-  const statHead = (first: string) => (
-    <thead><tr className="border-b-2 border-ink">
-      <th scope="col" className={`${th} text-left`}>{first}</th>
-      <th scope="col" className={`${th} text-right`}>{c.differed}</th>
-      <th scope="col" className={`${th} text-right`}>{c.winRate}</th>
-      <th scope="col" className={`${th} text-right`}>{c.avg}</th>
-    </tr></thead>
-  )
+  const typical = s.median_gain_when_differed ?? s.mean_gain_when_differed ?? 0
+  const qtl = lang === 'hi' ? 'क्विंटल' : 'quintals'
+  const assumed = lang === 'hi' ? 'अनुमान' : 'assumed'
+  const ts = d.transport_stress, le = d.language_eval, fe = d.followup_eval
 
   return (
-    <main className="report-page mx-auto max-w-6xl px-4 pt-6 pb-12">
-      <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{c.h1}</h1>
-      <p className="mt-2 max-w-[66ch] text-muted">{c.lead}</p>
-
+    <Page wide>
+      <Title sub={c.lead}>{c.h1}</Title>
       <MarketStats readings={[
         { label: lang === 'hi' ? 'पुराने आँकड़ों पर जाँचे फ़ैसले' : 'Historical decisions tested', value: num(s.decisions), tone: "info" },
         { label: lang === 'hi' ? 'नज़दीकी मंडी से अलग सलाह' : 'Decisions that changed the sale', value: num(s.advice_differed) },
         { label: lang === 'hi' ? 'बदली हुई सलाह में फ़ायदा' : 'Changed decisions that paid more', tone: "primary", value: s.share_differed_and_won == null ? '—' : Math.round(s.share_differed_and_won * 100) + '%', note: lang === 'hi' ? 'पुराने भावों पर अनुमान' : 'Based on historical prices' },
       ]} />
-      <section className="mt-5 border-t-2 border-ink pt-3">
-        <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">{paid ? c.won(s) : c.notYet(s)}</p>
-        <p className="mt-1 text-sm text-muted">
-          {Object.keys(d.summary.by_crop).map((k) => cropName(k, lang)).join(', ')} · {Object.keys(d.summary.by_district).join(', ')} · {day(d.period[0], lang, true)} – {day(d.period[1], lang, true)} · {d.load.qty_qtl} {lang === 'hi' ? 'क्विंटल' : 'quintals'}
-        </p>
-      </section>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className="border-t-2 border-ink pt-2">
-          {d.all_gains_when_differed?.length ? <Histogram gains={d.all_gains_when_differed} lang={lang} /> : null}
-        </section>
-        <section className="flex flex-col gap-6">
-          {d.summary.by_era && (
-            <div className="border-t-2 border-ink pt-2">
-              <h2 className="pb-2 text-[0.95rem] font-bold">{c.byEra}</h2>
-              <table className="w-full border-collapse text-[0.95rem]">
-                {statHead(c.period)}
-                <tbody>
-                  {Object.entries(d.summary.by_era).map(([k, v]) => <StatRow key={k} label={k} s={v} />)}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="border-t-2 border-ink pt-2">
-            <h2 className="pb-2 text-[0.95rem] font-bold">{c.byAction}</h2>
-            <table className="w-full border-collapse text-[0.95rem]">
-              {statHead(c.kind)}
-              <tbody>
-                {Object.entries(d.summary.by_action).filter(([a]) => a !== 'sell_here').map(([a, v]) => (
-                  <StatRow key={a} label={c.action[a] ?? a} s={v} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="border-t-2 border-ink pt-2">
-            <h2 className="pb-2 text-[0.95rem] font-bold">{c.byPlace}</h2>
-            <table className="w-full border-collapse text-[0.95rem]">
-              {statHead(c.place)}
-              <tbody>
-                {Object.entries(d.summary.by_crop).map(([k, v]) => <StatRow key={k} label={cropName(k, lang)} s={v} />)}
-                {Object.entries(d.summary.by_district).map(([k, v]) => <StatRow key={k} label={k} s={v} />)}
-              </tbody>
-            </table>
-          </div>
-        </section>
+
+      <Sign tone={paid ? 'green' : 'quiet'} aria-labelledby="ev-h" className="max-w-[56rem]">
+        <h2 id="ev-h" className="sr-only">{c.h1}</h2>
+        {paid && (
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-[2.75rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums sm:text-[3.5rem]">{signedRs(typical)}</span>
+            <span className="text-[1.125rem] font-bold">{lang === 'hi' ? 'प्रति क्विंटल, आम तौर पर' : 'a quintal, in the typical case'}</span>
+          </p>
+        )}
+        <p className="mt-3 max-w-[62ch] text-[1.1875rem] leading-snug [&_b]:font-extrabold">{paid ? c.won(s) : c.notYet(s)}</p>
+        <p className="mt-4 flex flex-wrap gap-1.5">
+          <Plate>{Object.keys(d.summary.by_crop).map((k) => cropName(k, lang)).join(', ')} · {Object.keys(d.summary.by_district).join(', ')}</Plate>
+          <Plate>{day(d.period[0], lang, true)} – {day(d.period[1], lang, true)} · {num(d.load.qty_qtl)} {qtl}</Plate>
+          <Plate>Data: CEDA Agri Market Data, Ashoka University · data.gov.in</Plate>
+          <Plate assumed>{lang === 'hi' ? 'ढुलाई ख़र्च: अनुमान' : 'Transport cost: assumed'}</Plate>
+        </p>
+      </Sign>
+
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {d.all_gains_when_differed?.length
+          ? <section aria-label={c.chart} className={`${panel} self-start`}><Histogram gains={d.all_gains_when_differed} lang={lang} /></section>
+          : null}
+        <div className="flex flex-col gap-6">
+          {d.summary.by_era && <Block id="era-h" title={c.byEra}><Stats c={c} first={c.period} rows={Object.entries(d.summary.by_era)} /></Block>}
+          <Block id="act-h" title={c.byAction}>
+            <Stats c={c} first={c.kind} rows={Object.entries(d.summary.by_action).filter(([a]) => a !== 'sell_here').map(([a, v]) => [c.action[a] ?? a, v])} />
+          </Block>
+        </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        {d.transport_stress && (() => {
-          const ts = d.transport_stress, worst = ts.results[ts.results.length - 1]
+      <Block id="place-h" title={c.byPlace} className="mt-6">
+        <Stats c={c} first={c.place} rows={[
+          ...Object.entries(d.summary.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
+          ...Object.entries(d.summary.by_district),
+        ]} />
+      </Block>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {ts && (() => {
+          const worst = ts.results[ts.results.length - 1]
           const rows: [string, BacktestStats][] = [[c.assumedCost, s], ...ts.results.map((r) => [c.times(r.transport_cost_x), r] as [string, BacktestStats])]
           return (
-            <section className="border-t-2 border-ink pt-2">
-              <h2 className="pb-2 text-[0.95rem] font-bold">{c.stress}</h2>
-              <p className="pb-2 text-sm text-muted">{c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)}</p>
-              <table className="w-full border-collapse text-[0.95rem]">
-                <thead><tr className="border-b-2 border-ink">
-                  <th scope="col" className={`${th} text-left`}>{c.cost}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.winRate}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.typical}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.overall}</th>
-                </tr></thead>
-                <tbody>{rows.map(([label, r]) => (
-                  <tr key={label} className="border-b border-rule">
-                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{label}</th>
-                    <td className="py-2 text-right">{pct(r.share_differed_and_won)}</td>
-                    <td className="py-2 text-right font-semibold">{r.median_gain_when_differed == null ? '—' : signed(r.median_gain_when_differed)}</td>
-                    <td className="py-2 text-right">{r.mean_gain_per_qtl == null ? '—' : signed(r.mean_gain_per_qtl)}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-              <p className="mt-2 text-sm">{c.stressSays(worst.transport_cost_x, Math.round(100 * (worst.share_differed_and_won ?? 0)), worst.median_gain_when_differed ?? 0)}</p>
-            </section>
+            <Block id="stress-h" title={c.stress} lead={c.stressLead(ts.assumed_vehicle.base_trip_rs, ts.assumed_vehicle.per_km_rs)} className="lg:col-span-2">
+              <div className="overflow-x-auto">
+                <table className="tbl">
+                  <thead><tr>
+                    <th scope="col">{c.cost}</th><th scope="col" className="num">{c.winRate}</th>
+                    <th scope="col" className="num">{c.typical}</th><th scope="col" className="num">{c.overall}</th>
+                  </tr></thead>
+                  <tbody>{rows.map(([label, r], i) => (
+                    <tr key={label}>
+                      <th scope="row">{label}{i === 0 && <Plate assumed className="ml-2">{assumed}</Plate>}</th>
+                      <td className="num">{pct(r.share_differed_and_won)}</td>
+                      <td className="num font-bold">{r.median_gain_when_differed == null ? '—' : signed(r.median_gain_when_differed)}</td>
+                      <td className="num">{r.mean_gain_per_qtl == null ? '—' : signed(r.mean_gain_per_qtl)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p className="mt-3 max-w-[70ch] font-semibold">{c.stressSays(worst.transport_cost_x, Math.round(100 * (worst.share_differed_and_won ?? 0)), worst.median_gain_when_differed ?? 0)}</p>
+            </Block>
           )
         })()}
-        {d.language_eval && (() => {
-          const le = d.language_eval, langs = ['hi', 'awadhi', 'bhojpuri'].filter((l) => le.by_language[l])
+
+        {d.ml_compare && <MlOutlook report={d.ml_compare} lang={lang} />}
+
+        {le && (() => {
+          const langs = ['hi', 'awadhi', 'bhojpuri'].filter((l) => le.by_language[l])
           const first = le.first_run?.by_language
           const fellBack = langs.reduce((n, l) => n + (le.by_language[l].llm_fell_back ?? 0), 0)
           return (
-            <section className="border-t-2 border-ink pt-2">
-              <h2 className="pb-2 text-[0.95rem] font-bold">{c.understood}</h2>
-              <p className="pb-2 text-sm text-muted">{c.understoodLead(le.by_language[langs[0]]?.rules.n ?? 0)}</p>
-              <table className="w-full border-collapse text-[0.95rem]">
-                <thead><tr className="border-b-2 border-ink">
-                  <th scope="col" className={`${th} text-left`}>{c.language}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.withAi}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.rulesOnly}</th>
-                </tr></thead>
+            <Block id="lang-h" title={c.understood} lead={c.understoodLead(le.by_language[langs[0]]?.rules.n ?? 0)}>
+              <table className="tbl">
+                <thead><tr><th scope="col">{c.language}</th><th scope="col" className="num">{c.withAi}</th><th scope="col" className="num">{c.rulesOnly}</th></tr></thead>
                 <tbody>{langs.map((l) => (
-                  <tr key={l} className="border-b border-rule">
-                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{c.langNames[l]}</th>
-                    <td className="py-2 text-right font-semibold">{outOf(le.by_language[l].llm)}</td>
-                    <td className="py-2 text-right">{outOf(le.by_language[l].rules)}</td>
+                  <tr key={l}>
+                    <th scope="row">{c.langNames[l]}</th>
+                    <td className="num font-bold">{outOf(le.by_language[l].llm)}</td>
+                    <td className="num">{outOf(le.by_language[l].rules)}</td>
                   </tr>
                 ))}</tbody>
               </table>
-              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
-                {first && <li>{c.firstRun(langs.map((l) => first[l]?.llm?.all ?? '—').join(', '), langs.map((l) => first[l]?.rules.all ?? '—').join(', '))}</li>}
-                {fellBack > 0 && <li>{c.fellBack(fellBack)}</li>}
-                <li>{c.notSpeech}</li>
-              </ul>
-            </section>
+              <div className="mt-3"><Bullets muted items={[
+                first && c.firstRun(langs.map((l) => first[l]?.llm?.all ?? '—').join(', '), langs.map((l) => first[l]?.rules.all ?? '—').join(', ')),
+                fellBack > 0 && c.fellBack(fellBack),
+                c.notSpeech,
+              ].filter(Boolean)} /></div>
+            </Block>
           )
         })()}
-        {d.followup_eval && (() => {
-          const fe = d.followup_eval, langs = ['hi', 'awadhi', 'bhojpuri', 'en'].filter((l) => fe.by_language[l])
+
+        {fe && (() => {
+          const langs = ['hi', 'awadhi', 'bhojpuri', 'en'].filter((l) => fe.by_language[l])
           const first = fe.first_run?.by_language
           const fellBack = langs.reduce((n, l) => n + (fe.by_language[l].llm_fell_back ?? 0), 0)
           const of = (k: number | undefined, n: number) => (k == null ? '—' : `${k} / ${n}`)
           return (
-            <section className="border-t-2 border-ink pt-2">
-              <h2 className="pb-2 text-[0.95rem] font-bold">{c.followups}</h2>
-              <p className="pb-2 text-sm text-muted">{c.followupsLead(fe.by_language[langs[0]]?.n ?? 0)}</p>
-              <table className="w-full border-collapse text-[0.95rem]">
-                <thead><tr className="border-b-2 border-ink">
-                  <th scope="col" className={`${th} text-left`}>{c.language}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.withAi}</th>
-                  <th scope="col" className={`${th} text-right`}>{c.rulesOnly}</th>
-                </tr></thead>
+            <Block id="fu-h" title={c.followups} lead={c.followupsLead(fe.by_language[langs[0]]?.n ?? 0)}>
+              <table className="tbl">
+                <thead><tr><th scope="col">{c.language}</th><th scope="col" className="num">{c.withAi}</th><th scope="col" className="num">{c.rulesOnly}</th></tr></thead>
                 <tbody>{langs.map((l) => (
-                  <tr key={l} className="border-b border-rule">
-                    <th scope="row" className="py-2 pr-3 text-left font-semibold">{c.langNames[l]}</th>
-                    <td className="py-2 text-right font-semibold">{of(fe.by_language[l].llm, fe.by_language[l].n)}</td>
-                    <td className="py-2 text-right">{of(fe.by_language[l].rules, fe.by_language[l].n)}</td>
+                  <tr key={l}>
+                    <th scope="row">{c.langNames[l]}</th>
+                    <td className="num font-bold">{of(fe.by_language[l].llm, fe.by_language[l].n)}</td>
+                    <td className="num">{of(fe.by_language[l].rules, fe.by_language[l].n)}</td>
                   </tr>
                 ))}</tbody>
               </table>
-              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
-                <li>{first ? c.fuFirstRun(langs.map((l) => first[l]?.llm ?? '—').join(', '), langs.map((l) => first[l]?.rules ?? '—').join(', ')) : c.fuHeldOut}</li>
-                {fellBack > 0 && <li>{c.fellBack(fellBack)}</li>}
-                <li>{c.notSpeech}</li>
-              </ul>
-            </section>
+              <div className="mt-3"><Bullets muted items={[
+                first ? c.fuFirstRun(langs.map((l) => first[l]?.llm ?? '—').join(', '), langs.map((l) => first[l]?.rules ?? '—').join(', ')) : c.fuHeldOut,
+                fellBack > 0 && c.fellBack(fellBack),
+                c.notSpeech,
+              ].filter(Boolean)} /></div>
+            </Block>
           )
         })()}
       </div>
 
-      <section className="mt-8 border-t-2 border-ink pt-2">
-        <h2 className="pb-2 text-[0.95rem] font-bold">{c.recent}</h2>
+      <Block id="recent-h" title={c.recent} className="mt-6">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] border-collapse text-[0.95rem]">
-            <thead><tr className="border-b-2 border-ink">
-              {[c.date, c.kind, c.sold, c.nearest, c.gain].map((h, i) => (
-                <th key={h} scope="col" className={`${th} ${i === 4 ? 'text-right' : 'text-left'}`}>{h}</th>
-              ))}
+          <table className="tbl min-w-[38rem]">
+            <thead><tr>
+              {[c.date, c.kind, c.sold, c.nearest].map((x) => <th key={x} scope="col">{x}</th>)}
+              <th scope="col" className="num">{c.gain}</th>
             </tr></thead>
-            <tbody>
-              {d.decisions.slice(-15).reverse().map((r) => (
-                <tr key={`${r.date}-${r.district}-${r.crop}`} className="border-b border-rule">
-                  <td className="py-2 pr-3">{day(r.date, lang, true)} <span className="text-xs text-muted">{cropName(r.crop, lang)} · {r.district}</span></td>
-                  <td className="py-2 pr-3">{r.action === 'sell_here' ? (lang === 'hi' ? 'पास की मंडी' : 'Nearest') : c.action[r.action] ?? r.action}</td>
-                  <td className="py-2 pr-3">{mandiName(r.sold_at, 'en', {})} <span className="text-xs text-muted">{day(r.sold_on, lang)}</span></td>
-                  <td className="py-2 pr-3 text-muted">{mandiName(r.nearest, 'en', {})}</td>
-                  <td className={`py-2 text-right font-semibold ${r.gain_per_qtl < 0 ? 'text-muted' : ''}`}>{signed(r.gain_per_qtl)}</td>
-                </tr>
-              ))}
-            </tbody>
+            <tbody>{d.decisions.slice(-15).reverse().map((r) => (
+              <tr key={`${r.date}-${r.district}-${r.crop}`}>
+                <td>{day(r.date, lang, true)} <span className="block text-[0.8125rem] text-muted">{cropName(r.crop, lang)} · {r.district}</span></td>
+                <td>{r.action === 'sell_here' ? (lang === 'hi' ? 'पास की मंडी' : 'Nearest') : c.action[r.action] ?? r.action}</td>
+                <td>{mandiName(r.sold_at, 'en', {})} <span className="block text-[0.8125rem] text-muted">{day(r.sold_on, lang)}</span></td>
+                <td className="text-muted">{mandiName(r.nearest, 'en', {})}</td>
+                <td className={`num font-bold ${r.gain_per_qtl < 0 ? 'text-muted' : ''}`}>{signed(r.gain_per_qtl)}</td>
+              </tr>
+            ))}</tbody>
           </table>
         </div>
-      </section>
+      </Block>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <section className="border-t-2 border-ink pt-2 text-sm">
-          <h2 className="pb-2 text-[0.95rem] font-bold">{c.method}</h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">
-            <li>{lang === 'hi' ? 'तुलना' : 'Baseline'}: {d.baseline}.</li>
-            <li>{d.data}.</li>
-            <li>{d.assumptions}</li>
-            <li>{lang === 'hi' ? `हर ${d.step_days} दिन पर एक फ़ैसला, ${d.load.qty_qtl} क्विंटल, ट्रैक्टर-ट्रॉली।` : `One decision every ${d.step_days} days per crop and district, ${d.load.qty_qtl} quintals by tractor-trolley.`}</li>
-          </ul>
-        </section>
-        <section className="border-t-2 border-ink pt-2 text-sm">
-          <h2 className="pb-2 text-[0.95rem] font-bold">{c.caveats}</h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">{d.caveats.map((x) => <li key={x}>{x}</li>)}</ul>
-        </section>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Block id="method-h" title={c.method}>
+          <Bullets muted items={[
+            `${lang === 'hi' ? 'तुलना' : 'Baseline'}: ${d.baseline}.`,
+            `${d.data}.`,
+            <>{d.assumptions} <Plate assumed>{assumed}</Plate></>,
+            lang === 'hi' ? `हर ${d.step_days} दिन पर एक फ़ैसला, ${d.load.qty_qtl} क्विंटल, ट्रैक्टर-ट्रॉली।`
+              : `One decision every ${d.step_days} days per crop and district, ${d.load.qty_qtl} quintals by tractor-trolley.`,
+          ]} />
+        </Block>
+        <Block id="cav-h" title={c.caveats}><Bullets muted items={d.caveats} /></Block>
+        <Block id="safe-h" title={h.safe}><Bullets items={h.safeguards} /></Block>
+        <Block id="diff-h" title={h.diff}><Bullets items={h.different} /></Block>
       </div>
 
-      <HowItWorks lang={lang} />
+      <Block id="prod-h" title={h.prod} lead={h.prodLead} className="mt-6">
+        <div className="overflow-x-auto">
+          <table className="tbl min-w-[40rem]">
+            <thead><tr><th scope="col">{h.part}</th><th scope="col">{h.today}</th><th scope="col">{h.state}</th></tr></thead>
+            <tbody>{h.rows.map(([part, today, state]) => (
+              <tr key={part}><th scope="row">{part}</th><td className="text-muted">{today}</td><td>{state}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <div className="mt-4"><Bullets muted items={[h.rules, h.cost]} /></div>
+      </Block>
 
-      <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">
-        Data: CEDA Agri Market Data, Ashoka University · {lang === 'hi' ? 'तैयार' : 'Generated'} {day(d.generated_at.slice(0, 10), lang, true)}
+      <footer className="mt-12 flex flex-wrap gap-1.5 border-t border-lane pt-4">
+        <Plate>Data: CEDA Agri Market Data, Ashoka University</Plate>
+        <Plate>{lang === 'hi' ? 'भाव' : 'Prices'}: data.gov.in (Agmarknet)</Plate>
+        <Plate>{lang === 'hi' ? 'तैयार' : 'Generated'} {day(d.generated_at.slice(0, 10), lang, true)}</Plate>
       </footer>
-    </main>
+    </Page>
   )
 }

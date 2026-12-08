@@ -440,8 +440,9 @@ export default function Dashboard() {
             </Suspense>
           </RouteBoundary>
           <ul className="flex flex-wrap gap-4 pt-2 text-sm text-muted">
-            <li>■ {c.legendLow(s.has_msp && s.buying_open)}</li>
-            <li>▣ {c.legendCheck}</li>
+            <li><i aria-hidden="true" className="mr-1 inline-block size-3 bg-stop-fill" /> {c.legendLow(s.has_msp && s.buying_open)}</li>
+            <li><i aria-hidden="true" className="mx-1 inline-block size-2.5 rotate-45 bg-beacon" /> {c.legendCheck}</li>
+            <li><i aria-hidden="true" className="mr-1 inline-block size-2.5 border-2 border-reflect bg-asphalt" /> {c.legendReported}</li>
           </ul>
         </section>
       )} />}

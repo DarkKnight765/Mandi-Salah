@@ -1,0 +1,161 @@
+/* Road-sign components used by the shared upstream screens follow the app's current theme. */
+@theme {
+  --color-asphalt: var(--color-paper);
+  --color-asphalt-2: var(--surface);
+  --color-asphalt-3: var(--color-paper-dim);
+  --color-lane: var(--color-rule);
+  --color-edge: var(--control-border);
+  --color-reflect: var(--color-ink);
+  --color-sign: var(--control-filled);
+  --color-sign-deep: var(--control-hover);
+  --color-sign-ink: var(--positive);
+  --color-milestone: #ffc20e;
+  --color-milestone-hi: #ffd54a;
+  --color-stone: #ecebe4;
+  --color-facility: #164979;
+  --color-facility-deep: #093f6e;
+  --color-facility-ink: var(--forecast-ink);
+  --color-beacon: var(--color-assumed);
+  --color-stop: #a02c30;
+  --color-stop-fill: #ce3438;
+  --radius-sign: 12px;
+  --radius-ctl: 8px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root[data-theme="dark"] { --color-stop: #ffaaaa; }
+
+@layer components {
+  /* A road sign: real rounded corners, a white inset border, white retroreflective type */
+  .sign {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--radius-sign);
+    background: var(--color-sign);
+    color: var(--color-reflect);
+    padding: 18px 20px;
+  }
+  .sign:not(.sign-quiet) { --color-reflect: #fff; --color-asphalt: #101a15; --color-muted: #e5efe8; --color-sign-ink: #d3e6da; --color-facility-ink: #e0ebfc; --color-beacon: #ffc271; }
+  .sign::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 2px solid var(--color-reflect);
+    border-radius: calc(var(--radius-sign) - 5px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .sign-blue { background: var(--color-facility); }
+  .sign-quiet { background: var(--color-asphalt-2); }
+  .sign-quiet::before { border-color: var(--color-edge); }
+  .bg-stone.text-asphalt, .bg-beacon.text-asphalt { color: #182820; }
+
+  /* the headlight sheen that crosses a sign once as it arrives (moved by GSAP; parked off the sign by default) */
+  .sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.17) 46%, rgb(255 255 255 / 0.05) 54%, transparent 66%);
+    transform: translateX(-110%);
+  }
+
+  /* a supplementary plate under a figure: its source and date, or "assumed" */
+  .plate {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 3px;
+    background: var(--color-stone);
+    color: #182820;
+    padding: 2px 6px 1px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    vertical-align: baseline;
+  }
+  .plate-assumed { background: var(--color-marigold-wash); color: var(--color-assumed); }
+  .plate a { text-decoration: underline; }
+
+  .btn {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-ctl);
+    padding: 0 16px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-decoration: none;
+    transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms var(--ease-out);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.55; }
+  .btn-primary { background: #ffda8e; color: #2b2111; }
+  .btn-primary:hover:not(:disabled) { background: #ffe8b6; }
+  .btn-line { border: 1.5px solid var(--color-edge); color: var(--color-reflect); }
+  .btn-line:hover:not(:disabled) { border-color: var(--color-reflect); background: rgb(255 255 255 / 0.06); }
+  .btn-white { background: var(--color-reflect); color: var(--color-asphalt); }
+  .btn-white:hover:not(:disabled) { opacity: .9; }
+  .btn-sm { min-height: 44px; padding: 0 12px; font-size: 0.875rem; }
+
+  /* a segmented control: one pressed white cell */
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1.5px solid var(--color-edge); border-radius: var(--radius-ctl); overflow: hidden; }
+  .seg > button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 11px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-reflect);
+    transition: background-color 150ms, color 150ms;
+  }
+  .seg > button + button { border-left: 1.5px solid var(--color-edge); }
+  .seg > button:hover:not([aria-pressed="true"]):not(:disabled) { background: rgb(255 255 255 / 0.07); }
+  .seg > button[aria-pressed="true"] { background: var(--color-reflect); color: var(--color-asphalt); }
+  .seg > button:disabled { cursor: wait; }
+  .seg > button:focus-visible { outline-offset: -4px; outline-color: var(--color-milestone); }
+
+  .field {
+    min-height: 44px;
+    width: 100%;
+    border: 1.5px solid var(--color-edge);
+    border-radius: var(--radius-ctl);
+    background: var(--color-asphalt-2);
+    color: var(--color-reflect);
+    padding: 0 12px;
+    font-size: 1rem;
+  }
+  .field::placeholder { color: var(--color-muted); }
+  .field:hover:not(:disabled) { border-color: #8b939a; }
+  .field:focus-visible { outline: none; border-color: var(--color-reflect); box-shadow: 0 0 0 1px var(--color-reflect); }
+  .field:disabled { cursor: wait; opacity: 0.7; }
+  textarea.field { padding: 10px 12px; line-height: 1.45; resize: vertical; }
+  select.field option { background: var(--color-asphalt-2); color: var(--color-reflect); }
+  .label { display: block; font-size: 0.8125rem; font-weight: 700; color: var(--color-muted); margin-bottom: 4px; }
+
+  /* notes: caution in amber with a warning-sign mark; plain information with a white edge */
+  .note { display: flex; gap: 10px; border: 1.5px solid var(--color-edge); border-radius: var(--radius-ctl); padding: 10px 12px; font-size: 0.9rem; line-height: 1.45; }
+  .note-caution { border-color: var(--color-beacon); background: rgb(255 154 31 / 0.08); }
+  .note-stop { border-color: var(--color-stop); background: rgb(255 107 107 / 0.08); }
+
+  .h-sec { font-size: 1.125rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.005em; }
+  .cap { font-size: 0.8125rem; line-height: 1.45; color: var(--color-muted); }
+
+  /* tables on asphalt: standard headers, lane hairlines, tabular figures */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 0.9375rem; background: var(--surface); }
+  .tbl thead th { padding: 8px 10px 6px 0; font-size: 0.75rem; font-weight: 700; color: var(--color-muted); text-align: left; border-bottom: 1.5px solid var(--color-edge); white-space: nowrap; }
+  .tbl tbody th, .tbl tbody td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--color-lane); vertical-align: top; }
+  .tbl tbody th { font-weight: 700; text-align: left; }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* a dark panel for reading over the road; a table inside it needs no slab of its own */
+  .panel { border-radius: 10px; border: 1.5px solid var(--color-lane); background: var(--surface); }
+  .panel .tbl { background: transparent; }
+  .tbl tbody tr:hover { background: rgb(255 255 255 / 0.03); }
+
+  .link { font-weight: 700; text-decoration: underline; text-decoration-color: currentColor; }
+  .link:hover { text-decoration-color: currentColor; }
+}
+
+@keyframes dash { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+@media print { .no-print { display: none !important; } }

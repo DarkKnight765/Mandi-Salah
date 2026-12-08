@@ -93,3 +93,17 @@ def test_followed_crops_survive_older_clients_and_concurrent_removal():
     current = account.merge_watch_preferences(old, {"watches": [
         {"crop": "paddy", "updated": 1}, {"crop": "potato", "updated": 4}]})
     assert current["watches"] == [old["watches"][0], {"crop": "potato", "updated": 4}]
+
+
+def test_sales_and_followed_crops_sync_together_across_client_versions():
+    kept = {"id": "kept", "at": "2026-12-07", "saved": 5}
+    additional = {"id": "new", "at": "2026-12-08", "saved": 8}
+    removed = {"id": "removed", "at": "2026-12-08", "saved": 7}
+    watch = {"crop": "potato", "updated": 5, "removed": True}
+    stored = {"sales": [kept, removed], "watches": [watch]}
+    sales_client = {"sales": [additional, kept], "gone": ["removed"]}
+    combined = account.merge_account_data(stored, sales_client)
+    assert combined == {"sales": [additional, kept], "gone": ["removed"], "watches": [watch]}
+    assert account.merge_account_data(combined, {"past": []}) == {**combined, "past": []}
+    stale_copy = {"sales": [kept, removed], "watches": [{"crop": "potato", "updated": 1}]}
+    assert account.merge_account_data(combined, stale_copy) == combined

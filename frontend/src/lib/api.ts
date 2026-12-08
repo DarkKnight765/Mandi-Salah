@@ -235,7 +235,7 @@ export interface SlipCheck {
   crop?: string; date?: string; price?: number; rate?: number; gap?: number; msp?: number; helpline?: string
 }
 export const checkSlip = (body: { image?: string; fields?: SlipFields }) =>
-  call<{ fields: SlipFields; checks: SlipCheck[]; read_by: string | null }>('/api/slip', { method: 'POST', body: JSON.stringify(body) })
+  call<{ fields: SlipFields; checks: SlipCheck[]; read_by: string | null; complaint: ComplaintPick | null; sale: SlipSale | null }>('/api/slip', { method: 'POST', body: JSON.stringify(body) })
 
 /** the week in a few sentences: figures from the dashboard, wording by the LLM (or the fixed sentences: by = "rules") */
 export interface Brief { text: string; by: string; since: string; today: string }
@@ -262,6 +262,11 @@ export interface SchemeSource { id: string; title: { en: string; hi: string }; p
 export interface SchemeAnswer { passage: (SchemeSource & { lang: string; quote: string }) | null; by: string; helpline: string }
 export const askScheme = (text: string) => call<SchemeAnswer>('/api/schemes', { method: 'POST', body: JSON.stringify({ text }) })
 export const listSchemes = () => call<SchemeSource[]>('/api/schemes')
+/** the passages that name a crop, quoted as written (picked by code, for My Mandi) */
+export const cropSchemes = (crop: string) =>
+  call<(SchemeSource & { lang: string; quote: string })[]>(`/api/schemes?crop=${encodeURIComponent(crop)}`)
+/** the sale as read off a checked slip by code, for My Mandi */
+export interface SlipSale { crop: string | null; mandi: string | null; date: string | null; qty: number; rate: number; paid: number | null }
 
 /** My Mandi on every phone: Google sign-in, then the copy kept on the server under our own token (lib/mine.ts) */
 export const accountConfig = () => call<{ client_id: string; enabled: boolean }>('/api/me/config')
@@ -302,6 +307,39 @@ export interface BacktestStats {
   mean_gain_per_load: number | null
 }
 
+export type MlMethod = 'ours' | 'naive' | 'ml'
+export interface MlCompare {
+  generated_at: string
+  period: [string, string]
+  crops: string[]
+  districts: string[]
+  horizons: number[]
+  methods: Record<MlMethod, { en: string; hi: string }>
+  features: string[]
+  retrain: { window: string; months: number; hyperparameters: Record<string, number | boolean> }
+  run_seconds: number
+  latest_price_date: string
+  coverage_target: number
+  interval_level: number
+  intervals: { horizon: number; crop: string; interval: [number, number] | null }[]
+  hold_horizon_days: number
+  min_hold_win_share: number
+  scores: {
+    method: MlMethod; horizon: number; crop: string; n: number; coverage: number | null
+    below_p10: number | null; above_p90: number | null; pinball: number | null; p50_error_pct: number | null
+  }[]
+  waiting: {
+    method: MlMethod; crop: string; n: number; waits: number; mean_gain_rs_per_qtl: number | null
+    mean_gain_when_waited: number | null; share_waits_won: number | null
+  }[]
+  verdict: {
+    horizon: number; lowest_pinball: MlMethod[]; ml_beats_ours: boolean | null; ours_beats_ml: boolean | null
+  }
+  data: string
+  era_split: string
+  caveats: string[]
+}
+
 export interface Evidence {
   generated_at: string
   period: [string, string]
@@ -322,6 +360,7 @@ export interface Evidence {
     results: (BacktestStats & { transport_cost_x: number })[] }
   language_eval?: LanguageEval
   followup_eval?: FollowupEval
+  ml_compare?: MlCompare
 }
 
 type FollowRuns = Record<string, { n: number; rules: number; llm?: number; llm_fell_back?: number }>
@@ -349,8 +388,11 @@ export const getEvidence = () => call<Evidence>('/api/evidence')
 export interface ComplaintContact { id: string; name: string; phone: string | null; url: string | null; source: string; source_url: string | null; date: string; assumption: boolean }
 export interface ComplaintReply { problem: string; label: string; place: 'centre' | 'mandi' | 'unknown'; where: string; district: string | null; district_label: string | null
   contacts: ComplaintContact[]; keep: string; by: string; lang: string; counted: boolean }
-export const sendComplaint = (text: string, lang: string) =>
-  call<ComplaintReply>('/api/complaint', { method: 'POST', body: JSON.stringify({ text, lang }) })
+/** picked by code from a failed slip check: no words are sent */
+export interface ComplaintPick { problem: string; place: 'centre' | 'mandi' | 'unknown'; district: string | null; because: string[] }
+export const sendComplaint = (text: string, lang: string, pick?: ComplaintPick) =>
+  call<ComplaintReply>('/api/complaint', { method: 'POST', body: JSON.stringify(pick
+    ? { problem: pick.problem, place: pick.place, district: pick.district, lang, channel: 'slip' } : { text, lang }) })
 export interface ComplaintSummary { since: string; today: string; total: number; labels: Record<string, { en: string; hi: string }>
   by_problem: { problem: string; n: number }[]; by_district: { district: string | null; hi: string | null; problem: string; n: number }[] }
 export const getComplaintSummary = (days = 30) => call<ComplaintSummary | null>(`/api/complaints/summary?days=${days}`)

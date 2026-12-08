@@ -2,10 +2,10 @@ import PageState from '../components/PageState'
 import MarketStats from '../components/MarketStats'
 import RouteBoundary from '../components/RouteBoundary'
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import FollowUp from '../components/FollowUp'
-import MspPanel from '../components/MspPanel'
+import MspSign from '../components/MspSign'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
 import SaleComparison from '../components/SaleComparison'
@@ -135,7 +135,9 @@ export default function Answer() {
   const { id = '' } = useParams()
   const q = useSearchParams()[0].get('q') ?? undefined
   const { lang, t } = useUi()
-  const [data, setData] = useState<Advice | null>(null)
+  const passed = useLocation().state as Advice | null
+  const [held, setData] = useState<Advice | null>(null)
+  const data = held?.id === id ? held : passed?.id === id ? passed : null
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [switching, setSwitching] = useState<AnswerLang | null>(null)
@@ -147,15 +149,19 @@ export default function Answer() {
 
   useEffect(() => {
     let live = true
-    getAnswer(id, undefined, q).then((d) => { if (live) { setData(d); remember(d) } }).catch((e: Error) => live && setError(e.message))
+    if (passed?.id === id) {
+      remember(passed)
+      return
+    }
+    getAnswer(id, undefined, q).then((d) => { if (live) { setData(d); setError(''); remember(d) } }).catch((e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [id, q, attempt])
+  }, [id, q, attempt, passed])
 
   const switchDialect = (l: AnswerLang) => {
     if (!data || l === data.answer.lang) return
     setSwitching(l)
     getAnswer(id, l, q)
-      .then((d) => setData((cur) => (cur ? { ...cur, answer: d.answer } : d)))
+      .then((d) => setData({ ...data, answer: d.answer }))
       .catch((e: Error) => setError(e.message))
       .finally(() => setSwitching(null))
   }
@@ -168,7 +174,7 @@ export default function Answer() {
     const pin = sharedPin && change.district === undefined && change.village === undefined ? { lat: o.lat, lon: o.lon } : {}
     setReasking(true)
     ask({ slots: { ...data.slots, ...change }, lang: data.answer.lang, ...pin })
-      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
+      .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r), { state: r, preventScrollReset: true })))
       .catch((e: Error) => setError(e.message))
       .finally(() => setReasking(false))
   }
@@ -228,8 +234,8 @@ export default function Answer() {
             </Suspense>
           </RouteBoundary>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{dest.name}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-2 border-asphalt bg-reflect" />{place}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-2 border-asphalt bg-milestone" />{dest.name}</li>
           </ul>
         </>}
       </details>
@@ -400,12 +406,12 @@ export default function Answer() {
 
         <div className="flex flex-col gap-4 lg:pt-4">
           {/* a centre sale is the advice itself: the panel leads the column (and follows the advice on a phone) */}
-          {f.action === 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
+          {f.action === 'sell_msp' && <MspSign lead f={f} lang={lang} namesHi={data.names_hi} />}
           {f.calendar
             ? <div className="forecast-panel p-3 sm:p-5"><Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} /></div>
             : f.options?.length ? <p className="border-t-2 border-ink pt-2 text-sm text-muted">{t.noOutlook}</p> : null}
           <Odds f={f} lang={lang} />
-          {f.action !== 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
+          {f.action !== 'sell_msp' && <MspSign f={f} lang={lang} namesHi={data.names_hi} />}
           {route}
         </div>
       </div>

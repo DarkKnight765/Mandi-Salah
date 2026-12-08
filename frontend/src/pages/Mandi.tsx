@@ -1,3 +1,4 @@
+import { copy } from '../copy/mandi'
 import PageState from '../components/PageState'
 import MarketStats from '../components/MarketStats'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -11,57 +12,6 @@ import { getMandi, type MandiView } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
-
-const copy = {
-  en: {
-    back: 'Mandi watch', load: 'Your load', qtl: 'quintals', apply: 'Work it out',
-    sellHere: (q: number) => `If you sell ${num(q)} quintals here`,
-    takeHome: 'You take home', perQtl: 'a quintal',
-    breakdown: (p: number, t: number, c: number) => `Price ${rupees(p)}, minus transport ${rupees(t)} and mandi charges ${rupees(c)}, a quintal.`,
-    priceOf: (d: string) => `Price reported ${d}`, assumed: 'transport and charges are estimates',
-    fromHere: 'Worked out for a farmer next to this mandi: every distance is measured from here.',
-    noHere: (c: string) => `This mandi has not reported a ${c} price in the last 7 days, so there is no take-home to work out here.`,
-    elsewhere: 'Or take it to another mandi',
-    move: (m: string, g: number, t: number, q: number) => <><b>{m}</b> pays <b>{rupees(g)} a quintal more</b> after transport and charges: about <b>{rupees(t)}</b> on your {num(q)} quintals.</>,
-    stay: 'No mandi within reach beats selling here, once transport and charges are taken out.',
-    noOutlook: 'Not enough past seasons at this mandi to draw an outlook.',
-    prices: 'Prices here, last 14 days', date: 'Date', variety: 'Variety · grade', min: 'Min', max: 'Max', modal: 'Modal',
-    noPrices: 'No prices from this mandi in the last 14 days.',
-    flags: 'This week', below: (g: number, msp: number) => `Sold ${rupees(g)} a quintal below the ${rupees(msp)} MSP while government buying is open`,
-    low: (g: number, mid: number) => `${rupees(g)} a quintal below nearby mandis (median ${rupees(mid)})`,
-    check: (r: number, mid: number) => `×${r.toFixed(2)} the nearby median of ${rupees(mid)}: check this price`,
-    checkUp: (r: number, mid: number) => `×${r.toFixed(2)} the UP median of ${rupees(mid)} this week: check this price`,
-    noFlags: 'Nothing unusual this week.',
-    mspOpen: (m: number, until: string) => `MSP ${rupees(m)}. Government buying is open until ${until}.`,
-    mspClosed: (m: number) => `MSP ${rupees(m)}. Government buying is not open now.`,
-    noMsp: (c: string) => `${c[0].toUpperCase() + c.slice(1)} has no MSP.`,
-    notFound: 'We could not open this mandi.', loading: 'Working out the plan…',
-  },
-  hi: {
-    back: 'मंडी निगरानी', load: 'आपका माल', qtl: 'क्विंटल', apply: 'हिसाब लगाएँ',
-    sellHere: (q: number) => `यहाँ ${num(q)} क्विंटल बेचें तो`,
-    takeHome: 'आपके हाथ आएगा', perQtl: 'प्रति क्विंटल',
-    breakdown: (p: number, t: number, c: number) => `भाव ${rupees(p)}, उसमें से ढुलाई ${rupees(t)} और मंडी ख़र्च ${rupees(c)} घटाकर, प्रति क्विंटल।`,
-    priceOf: (d: string) => `भाव ${d} का`, assumed: 'ढुलाई और ख़र्च अनुमान हैं',
-    fromHere: 'हिसाब इस मंडी के पास के किसान के लिए है: हर दूरी यहीं से नापी गई है।',
-    noHere: (c: string) => `इस मंडी ने पिछले 7 दिन में ${c} का भाव नहीं भेजा, इसलिए यहाँ का हिसाब नहीं बनता।`,
-    elsewhere: 'या दूसरी मंडी ले जाएँ',
-    move: (m: string, g: number, t: number, q: number) => <><b>{m}</b> में ढुलाई और ख़र्च के बाद <b>{rupees(g)} प्रति क्विंटल ज़्यादा</b> मिलेगा: आपके {num(q)} क्विंटल पर लगभग <b>{rupees(t)}</b>।</>,
-    stay: 'ढुलाई और ख़र्च घटाने के बाद पास की कोई मंडी यहाँ से ज़्यादा नहीं देती।',
-    noOutlook: 'इस मंडी के पुराने मौसम कम हैं, इसलिए आगे का अनुमान नहीं।',
-    prices: 'यहाँ के भाव, पिछले 14 दिन', date: 'तारीख़', variety: 'किस्म · ग्रेड', min: 'न्यूनतम', max: 'अधिकतम', modal: 'मॉडल',
-    noPrices: 'पिछले 14 दिन में इस मंडी से कोई भाव नहीं।',
-    flags: 'इस हफ़्ते', below: (g: number, msp: number) => `सरकारी ख़रीद चालू रहते ${rupees(msp)} के MSP से ${rupees(g)} प्रति क्विंटल नीचे बिका`,
-    low: (g: number, mid: number) => `आस-पास की मंडियों से ${rupees(g)} प्रति क्विंटल कम (मध्य ${rupees(mid)})`,
-    check: (r: number, mid: number) => `आस-पास के मध्य भाव ${rupees(mid)} का ×${r.toFixed(2)}: यह भाव जाँचें`,
-    checkUp: (r: number, mid: number) => `इस हफ़्ते UP के मध्य भाव ${rupees(mid)} का ×${r.toFixed(2)}: यह भाव जाँचें`,
-    noFlags: 'इस हफ़्ते कुछ असामान्य नहीं।',
-    mspOpen: (m: number, until: string) => `MSP ${rupees(m)}। सरकारी ख़रीद ${until} तक चालू है।`,
-    mspClosed: (m: number) => `MSP ${rupees(m)}। सरकारी ख़रीद अभी चालू नहीं है।`,
-    noMsp: (c: string) => `${c} का कोई MSP नहीं है।`,
-    notFound: 'यह मंडी नहीं खुल पाई।', loading: 'योजना बन रही है…',
-  },
-}
 
 const th = 'pb-1.5 text-xs font-bold text-muted'
 
@@ -113,6 +63,8 @@ export default function Mandi() {
     ...d.flags.low.map((u) => ({ k: `l${u.date}${u.variety}`, date: u.date, text: c.low(u.gap, u.nearby_median), red: true })),
     ...d.flags.unusual.map((u) => ({ k: `u${u.date}${u.variety}`, date: u.date, text: (u.scope === 'up' ? c.checkUp : c.check)(u.ratio, u.nearby_median), red: false })),
   ].sort((x, y) => y.date.localeCompare(x.date))
+  const ahead = here && a.best_mandi && a.best_mandi !== here.market && (a.gain_per_qtl ?? 0) > 0
+  const centre = a.action === 'sell_msp' ? a.msp_centre : null
   const msp = d.msp
 
   const fromView = params.get('fromView')
@@ -170,10 +122,10 @@ export default function Mandi() {
             <section aria-labelledby="else-h" className="border-t-2 border-ink pt-2">
               <h2 id="else-h" className="text-[0.95rem] font-bold">{c.elsewhere}</h2>
               <p className="mt-2 mb-3 max-w-[56ch] text-[1.05rem] leading-snug [&_b]:font-bold">
-                {here && a.action === 'move' && a.best_mandi
-                  ? c.move(m(a.best_mandi), a.gain_per_qtl ?? 0, a.gain_total ?? 0, d.qty_qtl) : here ? c.stay : null}
+                {ahead ? c.move(m(a.best_mandi), a.gain_per_qtl ?? 0, a.gain_total ?? 0, d.qty_qtl) : here ? c.stay : null}
+                {here && centre && <> {c.centre(a.centre_near?.name ?? centre.centre?.name ?? c.aCentre, centre.km, centre.gain_per_qtl, m(centre.mandi))}</>}
               </p>
-              <TakeHome options={a.options} pick={here ? (a.best_mandi ?? '') : ''} namesHi={d.names_hi} today={d.today} />
+              <TakeHome options={a.options} pick={here && a.action !== 'sell_msp' ? (a.best_mandi ?? '') : ''} namesHi={d.names_hi} today={d.today} />
             </section>
           )}
         </div>

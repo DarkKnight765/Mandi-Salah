@@ -52,12 +52,22 @@ def pick_rules(text: str) -> str:
     return best
 
 
+KEEP = ("id", "title", "publisher", "official", "date", "url", "lang", "quote")
+
+
+def for_crop(crop: str, n: int = 3) -> list[dict]:
+    """The passages that name the crop, quoted as written: those about fewer crops first (a UP paddy notice before
+    the national list of 14 kharif MSPs), then the newest. Code picks them; nothing is judged about eligibility."""
+    hits = [p for p in passages() if crop in (p.get("crops") or [])]
+    hits.sort(key=lambda p: (len(p["crops"]), -int(str(p["date"]).replace("-", ""))))
+    return [{k: p[k] for k in KEEP} for p in hits[:n]]
+
+
 def answer(text: str) -> dict:
     """{passage (or None), by, helpline}: by is the LLM's name or "rules"."""
     pick, by = pick_llm(text), llm.model_name()
     if pick is None:
         pick, by = pick_rules(text), "rules"
     hit = next((p for p in passages() if p["id"] == pick), None)
-    keep = ("id", "title", "publisher", "official", "date", "url", "lang", "quote")
-    return {"passage": {k: hit[k] for k in keep} if hit else None, "by": by,
+    return {"passage": {k: hit[k] for k in KEEP} if hit else None, "by": by,
             "helpline": rules.load("msp")["up_centres"]["helpline"]}

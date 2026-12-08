@@ -16,7 +16,7 @@ from . import pg
 from .config import settings
 
 DAYS = 30
-MAX_BYTES = 32_000   # My Mandi plus 20 past answers is about 4 KB
+MAX_BYTES = 32_000   # includes up to 50 recorded sales and 20 past answers
 ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
 
 
@@ -86,15 +86,36 @@ def merge_watch_preferences(stored: dict, incoming: dict) -> dict:
     return {**incoming, "watches": list(latest.values())}
 
 
+def merge_account_data(stored: dict, incoming: dict) -> dict:
+    """Keep sales and their removals when another phone saves an older copy of the profile."""
+    profile = merge_watch_preferences(stored, incoming)
+    if not any(key in doc for doc in (stored, incoming) for key in ("sales", "gone")):
+        return profile
+
+    removed = {}
+    sales = {}
+    for doc in (incoming, stored):
+        gone = doc.get("gone")
+        if isinstance(gone, list):
+            removed.update((sale_id, None) for sale_id in gone if isinstance(sale_id, str))
+        rows = doc.get("sales")
+        if isinstance(rows, list):
+            for sale in rows:
+                if isinstance(sale, dict) and isinstance(sale.get("id"), str) and isinstance(sale.get("at"), str):
+                    sales.setdefault(sale["id"], sale)
+    remaining = [sale for sale_id, sale in sales.items() if sale_id not in removed]
+    remaining.sort(key=lambda s: (s["at"], s["saved"] if isinstance(s.get("saved"), (int, float)) else 0), reverse=True)
+    return {**profile, "sales": remaining[:50], "gone": list(removed)[:100]}
+
+
 def save(u: str, data: dict) -> None:
     with pg.connect() as con, con.transaction():
         con.execute("INSERT INTO my_mandi (uid, data) VALUES (%s, '{}'::jsonb) ON CONFLICT (uid) DO NOTHING", (u,))
         stored = con.execute("SELECT data FROM my_mandi WHERE uid = %s FOR UPDATE", (u,)).fetchone()[0]
-        merged = json.dumps(merge_watch_preferences(stored, data), ensure_ascii=False)
+        merged = json.dumps(merge_account_data(stored, data), ensure_ascii=False)
         if len(merged.encode()) > MAX_BYTES:
             raise ValueError("too much to save")
         con.execute("UPDATE my_mandi SET data=%s::jsonb, updated=now() WHERE uid=%s", (merged, u))
-
 
 
 def erase(u: str) -> None:
