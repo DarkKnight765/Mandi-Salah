@@ -22,8 +22,14 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
     if (!ref.current) return
     const a: [number, number] = [fromLon, fromLat]
     const b: [number, number] = [toLon, toLat]
-    setStraight(false)
-    setState('loading')
+    const map = new maplibregl.Map({
+      container: ref.current,
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      bounds: new maplibregl.LngLatBounds(a, a).extend(b),
+      fitBoundsOptions: FIT,
+      attributionControl: { compact: true },
+      cooperativeGestures: true,
+    })
     let live = true
     const abort = new AbortController()
     const timer = setTimeout(() => abort.abort(), 8000)
@@ -32,14 +38,6 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
       { signal: abort.signal })
       .then((r) => r.json()).then((d) => d.routes?.[0]?.geometry).catch(() => undefined)
 
-    const map = new maplibregl.Map({
-      container: ref.current,
-      style: 'https://tiles.openfreemap.org/styles/positron',   // free, no key; OpenStreetMap data
-      bounds: new maplibregl.LngLatBounds(a, a).extend(b),
-      fitBoundsOptions: FIT,
-      attributionControl: { compact: true },
-      cooperativeGestures: true,   // the page scrolls past the map; two fingers (or Ctrl) to zoom it
-    })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     watchLoad(map, setState)
 

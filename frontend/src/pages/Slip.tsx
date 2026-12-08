@@ -188,7 +188,7 @@ export default function Slip() {
       )}
 
       <p className="mt-10 border-t border-rule pt-3 text-xs text-muted">
-        <Link to="/" className="font-semibold underline underline-offset-4">{lang === 'hi' ? '← सलाह पूछें' : '← Ask for advice'}</Link>
+        <Link to="/ask" className="font-semibold underline underline-offset-4">{lang === 'hi' ? '← सलाह पूछें' : '← Ask for advice'}</Link>
       </p>
     </main>
   )

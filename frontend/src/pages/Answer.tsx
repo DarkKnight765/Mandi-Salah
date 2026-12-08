@@ -1,3 +1,6 @@
+import PageState from '../components/PageState'
+import MarketStats from '../components/MarketStats'
+import RouteBoundary from '../components/RouteBoundary'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
@@ -5,27 +8,31 @@ import FollowUp from '../components/FollowUp'
 import MspPanel from '../components/MspPanel'
 import Odds from '../components/Odds'
 import TakeHome from '../components/TakeHome'
+import SaleComparison from '../components/SaleComparison'
+import SaleInputs from '../components/SaleInputs'
+import DepartureSummary from '../components/DepartureSummary'
 import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option, type Slots } from '../lib/api'
+import { directions, atDistrictCentre } from '../lib/directions'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
 import { remember, saveMine } from '../lib/mine'
 import { useSpeaker } from '../lib/speech'
 
-const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
+const RouteMap = lazy(() => import('../components/RouteMap'))
+
+// Compare calendar days in the markets' time zone, including when an old answer is reopened abroad.
+function todayInUP() {
+  const fields = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (key: string) => fields.find((field) => field.type === key)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
 
 /** Google Maps directions from where we located the farmer (their pin, or the place they typed or said) to the mandi.
  *  A mandi we could only place at its district centre is looked up by name instead. */
 // the price row's own source (CEDA's history fills days the live feed lacks)
 const sourceName = (f: Facts) => f.source === 'ceda' ? 'CEDA Agri Market Data, Ashoka University' : 'Agmarknet via data.gov.in'
-const atDistrictCentre = (o: Option) => /district-(centre|fallback)$/.test(o.geocode_source ?? '')
-
-function directions(from: { lat: number; lon: number }, o: Option) {
-  return 'https://www.google.com/maps/dir/?' + new URLSearchParams({
-    api: '1', travelmode: 'driving', origin: `${from.lat},${from.lon}`,
-    destination: atDistrictCentre(o) ? `${o.market.replace(/\s*APMC$/, '')}, ${o.district}, Uttar Pradesh` : `${o.lat},${o.lon}`,
-  })
-}
-
 const DIALECTS: [AnswerLang, string][] = [['hi', 'हिंदी'], ['awadhi', 'अवधी'], ['bhojpuri', 'भोजपुरी'], ['en', 'English']]
 
 function headline(f: Facts, m: (s?: string) => string, lang: UiLang) {
@@ -91,43 +98,6 @@ function madeBy(a: Advice, t: Strings) {
   return parts.filter(Boolean)
 }
 
-function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
-  qty: number; vehicle: string; fleet: Record<string, number>; busy: boolean; onApply: (qty: number, vehicle: string) => void
-}) {
-  const { lang, t } = useUi()
-  const [q, setQ] = useState(String(qty))
-  const [v, setV] = useState(vehicle)
-  const n = Number(q)
-  const ok = Number.isFinite(n) && n > 0 && n <= 10000 && (n !== qty || v !== vehicle)
-  const field = 'min-h-10 border-[1.5px] border-ink bg-paper px-2 font-semibold disabled:cursor-wait'
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); if (ok) onApply(n, v) }} aria-busy={busy}
-          className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-2 border-y border-rule py-2 text-sm">
-      <p className="w-full font-semibold">{t.loadTitle}</p>
-      <label className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted">{t.load}</span>
-        <span className="flex items-center gap-1.5">
-          <input type="number" inputMode="decimal" min={1} max={10000} step="any" required value={q} disabled={busy}
-                 onChange={(e) => setQ(e.target.value)} className={`${field} w-20`} />
-          {t.quintals}
-        </span>
-      </label>
-      <label className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-xs text-muted">{t.vehicle}</span>
-        <select value={v} disabled={busy} onChange={(e) => setV(e.target.value)} className={`${field} min-w-0`}>
-          <option value="">{t.cheapest}</option>
-          {Object.entries(fleet).map(([k, cap]) => <option key={k} value={k}>{vehicleName(k, lang)} · {t.perTrip(num(cap))}</option>)}
-        </select>
-      </label>
-      <button type="submit" disabled={busy || !ok}
-              className="min-h-10 bg-ink px-3 font-semibold text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50">
-        {busy ? t.recomputing : t.recompute}
-      </button>
-      <p className="w-full text-xs text-muted">{t.loadHint}</p>
-    </form>
-  )
-}
-
 // the farmer's own transport cost: what they pay to take this load to the nearest mandi. The engine then costs every
 // trip at that rate (its estimate scaled by the ratio sent here); the page computes no take-home itself
 function TripCost({ near, x, name, busy, onApply }: {
@@ -167,9 +137,11 @@ export default function Answer() {
   const { lang, t } = useUi()
   const [data, setData] = useState<Advice | null>(null)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [switching, setSwitching] = useState<AnswerLang | null>(null)
   const [reasking, setReasking] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [showMap, setShowMap] = useState(false)
   const navigate = useNavigate()
   const speaker = useSpeaker(data?.answer.lang === 'en' ? 'en' : 'hi')
 
@@ -177,7 +149,7 @@ export default function Answer() {
     let live = true
     getAnswer(id, undefined, q).then((d) => { if (live) { setData(d); remember(d) } }).catch((e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [id, q])
+  }, [id, q, attempt])
 
   const switchDialect = (l: AnswerLang) => {
     if (!data || l === data.answer.lang) return
@@ -192,7 +164,8 @@ export default function Answer() {
   const reask = (change: Partial<Slots>) => {
     if (!data) return
     const o = data.facts.origin
-    const pin = o && !(data.slots.village || data.slots.district) ? { lat: o.lat, lon: o.lon } : {}
+    const sharedPin = o && (o.how === 'device' || o.how === 'whatsapp' || !(data.slots.village || data.slots.district))
+    const pin = sharedPin && change.district === undefined && change.village === undefined ? { lat: o.lat, lon: o.lon } : {}
     setReasking(true)
     ask({ slots: { ...data.slots, ...change }, lang: data.answer.lang, ...pin })
       .then((r) => (r.status === 'need_more' ? setError(t.notFound) : navigate(answerHref(r))))
@@ -201,16 +174,20 @@ export default function Answer() {
   }
   // another variety: compared on that variety where nearby mandis report it
   const pickVariety = (v: string) => reask({ variety: v || null })
-  // another load or vehicle (LoadSwitch)
-  const pickLoad = (qty: number, vehicle: string) => reask({ quantity: qty, unit: 'qtl', vehicle: vehicle || null })
 
-  if (error && !data) {
-    return <main className="mx-auto max-w-2xl px-4 py-10"><p className="text-lg">{t.notFound}</p>
-      <p className="mt-1 text-sm text-muted">{error}</p><Link to="/" className="mt-4 inline-block font-semibold">{t.askAgain}</Link></main>
-  }
-  if (!data) return <main className="mx-auto max-w-2xl px-4 py-10 text-muted" aria-busy="true">{t.loading}</main>
+  if (error && !data) return <PageState kind="error" title={t.notFound} to="/ask" linkLabel={t.askAgain}
+    retry={() => { setError(''); setAttempt(attempt + 1) }} />
+  if (!data) return <PageState kind="loading" title={t.loading} />
 
   const f = data.facts
+  const hi = lang === 'hi'
+  const visitDay = todayInUP()
+  const historical = f.today < visitDay
+  const priceAge = f.price_date ? (Date.parse(visitDay) - Date.parse(f.price_date)) / 86_400_000 : null
+  const priceTiming = priceAge === 0 ? (hi ? 'आज दर्ज भाव' : 'Price reported today')
+    : priceAge === 1 ? (hi ? 'कल दर्ज भाव' : 'Price reported yesterday')
+    : priceAge !== null && priceAge > 1 ? (hi ? `${num(priceAge)} दिन पहले दर्ज भाव` : `Price reported ${num(priceAge)} days ago`)
+    : (hi ? 'दर्ज मंडी भाव' : 'Reported mandi price')
   const m = (s?: string) => (s ? mandiName(s, lang, data.names_hi) : '')
   const s = data.slots
   const crop = cropName(f.crop, lang)
@@ -224,7 +201,7 @@ export default function Answer() {
   ].filter(Boolean)
 
   // the road to the advised mandi, or to the purchase centre when the advice is to sell there at MSP
-  const best = f.origin && f.options?.find((o) => o.market === f.best_mandi)
+  const best = f.options?.find((o) => o.market === f.best_mandi)
   const place = s.village || s.district || f.origin?.label || ''
   const spot = f.action === 'sell_msp' ? f.msp_centre?.centre : null
   const dest = !f.origin ? null : spot
@@ -236,28 +213,27 @@ export default function Answer() {
           approx: atDistrictCentre(best), url: directions(f.origin, best) }
       : null
   const route = f.origin && dest && (
-    <section aria-labelledby="route-h" className="order-first border-t-2 border-ink pt-2 lg:order-none">
+    <section aria-labelledby="route-h" className="border-t border-rule pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
         <h2 id="route-h" className="text-[0.95rem] font-bold">{t.routeTo(dest.name)}</h2>
         <p className="text-sm text-muted">{t.byRoad(num(dest.km), dest.est)}</p>
       </div>
-      <Suspense fallback={<div className="h-64 w-full border border-rule bg-paper-dim lg:h-72" />}>
-        <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote}
-                  loading={t.mapLoading} failed={t.mapFailed} />
-      </Suspense>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{dest.name}</li>
-      </ul>
-      {dest.approx && <p className="pt-1 text-xs text-muted">{t.approxNote}</p>}
-      <a href={dest.url} target="_blank" rel="noreferrer"
-         className="mt-3 flex min-h-11 items-center justify-center gap-2 bg-ink px-4 font-semibold text-white hover:bg-ink/90">
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0">
-          <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M6 10V7.5h3.5M8 5.5l2 2-2 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
-        </svg>
-        {t.directions}
-      </a>
+      <details onToggle={(event) => setShowMap(event.currentTarget.open)} className="route-preview">
+        <summary className="min-h-11 cursor-pointer py-2 font-bold">{hi ? 'रास्ते का नक्शा देखें' : 'View route map'}</summary>
+        {showMap && <>
+          <RouteBoundary key={data.id} fallback={<p role="status" className="py-3 text-muted">{t.mapFailed}</p>}>
+            <Suspense fallback={<p role="status" className="py-3 text-muted">{t.mapLoading}</p>}>
+              <RouteMap from={f.origin} to={dest} region={t.routeRegion(place, dest.name)} straightNote={t.straightNote}
+                        loading={t.mapLoading} failed={t.mapFailed} />
+            </Suspense>
+          </RouteBoundary>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper" />{place}</li>
+            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-panchang" />{dest.name}</li>
+          </ul>
+        </>}
+      </details>
+      {dest.approx && <p className="pt-1 text-sm text-muted">{t.approxNote}</p>}
     </section>
   )
 
@@ -268,16 +244,18 @@ export default function Answer() {
   const nearest = f.options?.find((o) => o.market === f.compare_mandi)
   const table = f.options?.length ? (
     <div>
-      {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
-                                          busy={reasking} onApply={pickLoad} /> : null}
-      {nearest && nearest.transport > 0 && (
+      <h2 className="mb-1 text-xl font-bold">{hi ? 'मंडियों में कितना बचेगा?' : 'What would each mandi pay you?'}</h2>
+      <p className="mb-3 text-sm text-muted">{hi ? 'प्रति क्विंटल भाव में से भाड़ा और मंडी ख़र्च काटकर तुलना की गई है।' : 'Compare the reported price per quintal with what you would keep after transport and mandi charges.'}</p>
+      <TakeHome options={f.options} pick={f.action === 'sell_msp' ? '' : f.best_mandi ?? ''} namesHi={data.names_hi} today={visitDay} />
+      {nearest && nearest.transport > 0 && <details className="cost-editor">
+        <summary>{lang === 'hi' ? 'पास की मंडी के भाड़े से सभी अनुमानों को बदलें' : 'Adjust all fare estimates from your nearest mandi fare'}</summary>
         <TripCost key={`trip-${data.id}`} near={nearest} x={f.transport_x ?? null} name={m(nearest.market)} busy={reasking}
                   onApply={(x) => reask({ transport_x: x })} />
-      )}
-      <TakeHome options={f.options} pick={f.best_mandi ?? ''} namesHi={data.names_hi} today={f.today} />
+      </details>}
     </div>
   ) : null
 
+  const reason = why(f, m, lang)
   const sources = (
     <>
       {f.msp.has_msp ? (
@@ -289,32 +267,71 @@ export default function Answer() {
       {f.assumed && <p>{t.costs}: <span className="font-semibold text-assumed">{t.assumed}</span></p>}
       {f.calendar && <p>{t.history}: CEDA Agri Market Data, Ashoka University</p>}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {f.qty_qtl && f.action !== 'msp_only' ? (saved
-          ? <Link to="/my" className="text-sm font-semibold text-ink">{t.savedMine}</Link>
-          : <button type="button" onClick={() => { saveMine(data); setSaved(true) }}
-                    className="min-h-10 border-[1.5px] border-ink px-3 text-sm font-semibold text-ink hover:bg-paper-dim">{t.saveMine}</button>) : null}
-        <Link to="/" className="text-sm font-semibold text-ink">{t.askAgain}</Link>
+        <Link to="/ask" className="text-sm font-semibold text-ink">{t.askAgain}</Link>
       </div>
     </>
   )
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-10">
+    <main className="answer-page mx-auto max-w-6xl px-4 pb-10">
       <p className="border-b border-rule py-2 text-sm text-muted">
         {t.youAsked}: <b className="font-semibold text-ink">{asked.join(' · ')}</b> · {t.realData}
         {data.query && <span className="mt-0.5 hidden truncate italic sm:block">“{data.query}”</span>}
       </p>
+      <SaleInputs key={data.id} advice={data} busy={reasking} onApply={reask} />
       {data.rebuilt && <p role="note" className="mt-2 border-l-4 border-assumed bg-paper-dim px-3 py-2 text-sm">{t.rebuilt}</p>}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
         <div>
-          <section aria-labelledby="ans-h" className="pt-4 pb-4">
-            <h1 className="font-display text-[2.125rem] leading-[1.05] text-balance lg:text-[2.75rem]">{headline(f, m, lang)}</h1>
-            <h2 id="ans-h" className="sr-only">{t.inYourLanguage}</h2>
+          <section aria-labelledby="advice-headline" id="advice-start" tabIndex={-1} className="recommendation my-4 p-4 sm:p-6">
+            {historical && <div className="mb-3 rounded-xl border border-marigold bg-marigold-wash px-3 py-2" role="note">
+              <strong>{hi ? 'पुरानी सलाह' : 'Earlier advice'} · <time dateTime={f.today}>{day(f.today, lang, true)}</time></strong>
+              <p className="text-sm">{hi ? 'यह सलाह उस दिन के भाव और ख़रीद की स्थिति पर आधारित है।' : 'This recommendation reflects prices and buying conditions on that date.'}</p>
+              <button type="button" onClick={() => reask({})} disabled={reasking} className="min-h-11 font-bold underline underline-offset-4">
+                {reasking ? t.recomputing : hi ? 'फिर से सलाह लें' : 'Recheck this advice'}
+              </button>
+            </div>}
+            <h1 id="advice-headline" className="text-3xl font-bold leading-tight text-balance lg:text-4xl">{headline(f, m, lang)}</h1>
+            {best && (f.action === 'move' || f.action === 'sell_here') && (
+              <MarketStats readings={[
+                { label: lang === 'hi' ? 'पूरे माल पर हाथ में' : 'Take-home for your load', value: rupees(best.net_total), tone: "primary", note: lang === 'hi' ? 'अनुमानित ख़र्च काटकर' : 'After estimated costs' },
+                { label: lang === 'hi' ? 'प्रति क्विंटल हाथ में' : 'Take-home per quintal', value: rupees(best.net_per_qtl) },
+              ]} />
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {f.options?.length ? <>
+                <a href="#compare-sales" className="action-outline">{hi ? 'विकल्प और व्यापारी का भाव मिलाएँ' : 'Compare mandis and a trader offer'}</a>
+                <Link className="action-outline" to={'/dashboard?view=markets&crop=' + encodeURIComponent(f.crop)} state={{marketAdvice:data}}>
+                  {hi ? 'इस माल के लिए मंडियाँ छाँटें' : 'Filter and sort mandis for this load'}
+                </Link>
+              </> : null}
+              <Link className="action-outline" to={'/schemes?' + new URLSearchParams({crop:f.crop, ...(s.district ? {district:s.district} : {})})}
+                state={{fromAnswer:answerHref(data)}}>{hi ? 'इस फ़सल की योजनाएँ देखें' : 'Find schemes for this crop'}</Link>
+            </div>
+            {f.price_date && (
+              <div className="advice-source advice-price-strip mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-base">
+                <span><strong>{priceTiming}</strong>
+                  {' · '}<time dateTime={f.price_date}>{day(f.price_date, lang, true)}</time>
+                  {' · '}{sourceName(f)}</span>
+                {f.assumed && <span className="cost-assumption font-semibold">{lang === 'hi' ? 'ख़र्च अनुमानित' : 'Estimated costs'}</span>}
+              </div>
+            )}
+            {(f.price_check || (priceAge !== null && priceAge > 0)) && <p className="mt-2 rounded-xl border border-marigold bg-marigold-wash px-3 py-2 text-sm font-semibold" role="note">
+              {f.price_check ? t.checkPriceNote : hi ? 'निकलने से पहले मंडी से आज का भाव पूछ लें।' : 'Confirm the current price with the mandi before travelling.'}
+            </p>}
+            {reason && <p className="advice-reason mt-2 max-w-[60ch] text-lg leading-relaxed">{reason}</p>}
+            <div className="my-3 flex flex-wrap items-center gap-2">
+              {dest && <a href={dest.url} target="_blank" rel="noreferrer" className="action-filled">
+                {t.directions} <span aria-hidden="true">↗</span>
+              </a>}
+              {Boolean(f.qty_qtl) && f.action !== 'msp_only' && (saved
+                ? <Link to="/my" className="action-outline">{t.savedMine}</Link>
+                : <button type="button" className="action-outline" onClick={() => { saveMine(data); setSaved(true) }}>{t.saveMine}</button>)}
+            </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <p lang={answerLang} className="text-[1.15rem] leading-snug font-semibold">{lead}</p>
               <div className="flex flex-wrap gap-2">
-              <div role="group" aria-label={t.inYourLanguage} className="flex border-[1.5px] border-ink">
+              <div role="group" aria-label={t.inYourLanguage} className="flex flex-wrap rounded-lg border border-rule">
                 {DIALECTS.map(([l, label]) => (
                   <button key={l} type="button" aria-pressed={data.answer.lang === l} disabled={switching !== null}
                           onClick={() => switchDialect(l)}
@@ -338,13 +355,6 @@ export default function Answer() {
               </div>
             </div>
             {data.answer.dialect_fallback && data.answer.lang === 'hi' && <p role="note" className="mt-2 text-sm text-muted">{t.dialectFallback}</p>}
-            {why(f, m, lang) && <p className="mt-2 max-w-[60ch] text-[0.95rem] leading-snug text-muted">{why(f, m, lang)}</p>}
-            {f.price_date && (
-              <p className="mt-1 text-xs text-muted">
-                {sourceName(f)}, {day(f.price_date, lang, true)}
-                {f.assumed && <> · {lang === 'hi' ? 'ख़र्च' : 'costs'} <span className="font-semibold text-assumed">{t.assumed}</span></>}
-              </p>
-            )}
             {f.compared && f.options?.length ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-y border-rule py-2">
                 <p className="text-sm">{t.comparedOn}: <b className="font-semibold">{f.compared[lang]}</b></p>
@@ -366,10 +376,7 @@ export default function Answer() {
                 {t.varietyMissing(variety, lang === 'hi' ? crop : crop.toLowerCase(), f.compared_variety[lang])}
               </p>
             )}
-            {error && <p className="mt-1 text-xs text-muted">{error}</p>}
-            {f.price_check && (
-              <p role="note" className="mt-3 border-2 border-marigold bg-marigold-wash px-3 py-2 text-sm font-medium">{t.checkPriceNote}</p>
-            )}
+            {error && <p role="alert" className="form-message mt-1">{error}</p>}
             {data.answer.part_texts?.length ? (
               <details className="group mt-1">
                 <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -387,27 +394,25 @@ export default function Answer() {
             <p className="mt-2 text-xs leading-relaxed text-muted">
               <b className="font-semibold text-ink">{t.madeTitle}:</b> {madeBy(data, t).join(' · ')}
             </p>
-            <FollowUp key={data.id} data={data} />
           </section>
-          {/* desktop: the take-home table, the direct proof of the gain sentence, sits under it; the phone keeps it
-              after the calendar (rendered there instead, below) */}
-          {table && <div className="hidden lg:block">{table}</div>}
+          {table && <div className="surface p-4 sm:p-5">{table}</div>}
         </div>
 
         <div className="flex flex-col gap-4 lg:pt-4">
           {/* a centre sale is the advice itself: the panel leads the column (and follows the advice on a phone) */}
           {f.action === 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
           {f.calendar
-            ? <Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} />
+            ? <div className="forecast-panel p-3 sm:p-5"><Calendar cal={f.calendar} today={f.today} mandi={m(f.calendar.market)} /></div>
             : f.options?.length ? <p className="border-t-2 border-ink pt-2 text-sm text-muted">{t.noOutlook}</p> : null}
           <Odds f={f} lang={lang} />
           {f.action !== 'sell_msp' && <MspPanel f={f} lang={lang} namesHi={data.names_hi} />}
-          {/* phone: straight after the advice (order-first); desktop: under the odds, where the column has room */}
           {route}
-          {table && <div className="lg:hidden">{table}</div>}
         </div>
       </div>
 
+      <SaleComparison key={'offers-' + data.id} advice={data} />
+      {f.action === 'sell_msp' && <DepartureSummary key={'trip-summary-' + data.id} advice={data} dest={dest ?? null} />}
+      <div id="advice-follow-up" tabIndex={-1} className="surface mt-6 p-4 sm:p-6"><FollowUp key={data.id} data={data} /></div>
       <footer className="mt-6 border-t border-rule pt-3 text-xs leading-relaxed text-muted">{sources}</footer>
     </main>
   )

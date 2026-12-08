@@ -85,3 +85,11 @@ def test_without_a_database_sign_in_is_off(monkeypatch):
     assert api.get("/api/me/config").json()["enabled"] is False
     assert api.post("/api/me", json={"credential": "x" * 30}).status_code == 503
     assert api.get("/api/me", headers={"Authorization": "Bearer a.1.b"}).status_code == 503
+
+
+def test_followed_crops_survive_older_clients_and_concurrent_removal():
+    old = {"watches": [{"crop": "paddy", "updated": 3, "removed": True}]}
+    assert account.merge_watch_preferences(old, {"past": []}) == {**old, "past": []}
+    current = account.merge_watch_preferences(old, {"watches": [
+        {"crop": "paddy", "updated": 1}, {"crop": "potato", "updated": 4}]})
+    assert current["watches"] == [old["watches"][0], {"crop": "potato", "updated": 4}]

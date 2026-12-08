@@ -70,10 +70,31 @@ def load(u: str) -> dict | None:
     return row[0] if row else None
 
 
+def merge_watch_preferences(stored: dict, incoming: dict) -> dict:
+    """An old client or concurrent device writing its profile must preserve other followed crops and removals."""
+    if "watches" not in stored and "watches" not in incoming:
+        return incoming
+    latest = {}
+    for doc in (stored, incoming):
+        watches = doc.get("watches")
+        for item in watches if isinstance(watches, list) else []:
+            if not isinstance(item, dict) or not isinstance(item.get("crop"), str):
+                continue
+            stamp = item.get("updated")
+            if isinstance(stamp, (int, float)) and stamp >= latest.get(item["crop"], {}).get("updated", -1):
+                latest[item["crop"]] = item
+    return {**incoming, "watches": list(latest.values())}
+
+
 def save(u: str, data: dict) -> None:
-    with pg.connect() as con:
-        con.execute("INSERT INTO my_mandi (uid, data) VALUES (%s, %s::jsonb) ON CONFLICT (uid) "
-                    "DO UPDATE SET data = excluded.data, updated = now()", (u, json.dumps(data, ensure_ascii=False)))
+    with pg.connect() as con, con.transaction():
+        con.execute("INSERT INTO my_mandi (uid, data) VALUES (%s, '{}'::jsonb) ON CONFLICT (uid) DO NOTHING", (u,))
+        stored = con.execute("SELECT data FROM my_mandi WHERE uid = %s FOR UPDATE", (u,)).fetchone()[0]
+        merged = json.dumps(merge_watch_preferences(stored, data), ensure_ascii=False)
+        if len(merged.encode()) > MAX_BYTES:
+            raise ValueError("too much to save")
+        con.execute("UPDATE my_mandi SET data=%s::jsonb, updated=now() WHERE uid=%s", (merged, u))
+
 
 
 def erase(u: str) -> None:

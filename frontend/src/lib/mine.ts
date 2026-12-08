@@ -1,12 +1,13 @@
 // "My Mandi": the farmer's own crop, load and place, and their past answers, kept on this phone (localStorage).
 // Signed in with Google, the same details are also kept on our server (under a hash of the account ID; no name or
 // email), so every phone where the farmer signs in shows them. Nothing else is sent except the question itself.
+import { mergeWatches, type Watch } from './watch'
 import { eraseMy, loadMy, saveMy, signInGoogle, type Advice, type AnswerLang, type Slots } from './api'
 
 export interface Mine { slots: Partial<Slots>; lat?: number; lon?: number; place: string; lang: AnswerLang }
 export interface Past { id: string; q?: string; at: string; crop: string; qty?: number; place: string; action: string; best?: string }
 /** everything My Mandi keeps; mineAt is when the crop, load and place were last saved or removed, so the newest wins */
-export interface Doc { mine: Mine | null; mineAt: number; past: Past[] }
+export interface Doc { mine: Mine | null; mineAt: number; past: Past[]; watches?: Watch[] }
 export interface Account { token: string; name: string }
 
 const MINE = 'my-mandi', PAST = 'my-mandi-history', AT = 'my-mandi-at', ACCOUNT = 'my-mandi-account'
@@ -20,7 +21,19 @@ export const placeOf = (a: Advice) => a.slots.village || a.slots.district || a.f
 export const getMine = () => read<Mine | null>(MINE, null)
 export const pastAnswers = () => read<Past[]>(PAST, [])
 export const getAccount = () => read<Account | null>(ACCOUNT, null)
-const doc = (): Doc => ({ mine: getMine(), mineAt: read<number>(AT, 0), past: pastAnswers() })
+const WATCHES = 'my-mandi-watches'
+let memoryWatches: Watch[] = []
+export const watchedCrops = () => mergeWatches(read<Watch[]>(WATCHES, memoryWatches))
+function writeWatches(list: Watch[]) {
+  memoryWatches = list
+  write(WATCHES, list)
+  window.dispatchEvent(new Event('mandi-watches-changed'))
+}
+export function updateWatch(watch: Watch) {
+  writeWatches(mergeWatches(watchedCrops(), [{ ...watch, updated: Date.now() }]))
+  push()
+}
+const doc = (): Doc => ({ mine: getMine(), mineAt: read<number>(AT, 0), past: pastAnswers(), watches: watchedCrops() })
 
 // signed in: each change on this phone is copied to the server too (if one fails, the next change copies it)
 function push() {
@@ -60,7 +73,8 @@ export function merge(a: Doc, b: Doc): Doc {
   const all = [...a.past, ...(Array.isArray(b.past) ? b.past : [])].filter((p) => typeof p?.at === 'string')
   for (const p of all.sort((x, y) => y.at.localeCompare(x.at)))
     if (past.length < 20 && !past.some((x) => same(x, p))) past.push(p)
-  return (b.mineAt ?? 0) > a.mineAt ? { mine: b.mine ?? null, mineAt: b.mineAt, past } : { mine: a.mine, mineAt: a.mineAt, past }
+  const watches = mergeWatches(a.watches, b.watches)
+  return (b.mineAt ?? 0) > a.mineAt ? { mine: b.mine ?? null, mineAt: b.mineAt, past, watches } : { mine: a.mine, mineAt: a.mineAt, past, watches }
 }
 
 /** writes a copy to this phone; true if anything changed */
@@ -70,6 +84,7 @@ function setDoc(d: Doc) {
   else drop(MINE)
   write(AT, d.mineAt)
   write(PAST, d.past)
+  if (JSON.stringify(watchedCrops()) !== JSON.stringify(d.watches ?? [])) writeWatches(d.watches ?? [])
   return JSON.stringify(doc()) !== before
 }
 

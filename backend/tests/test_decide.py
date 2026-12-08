@@ -330,3 +330,27 @@ def test_slips_among_the_neighbours_never_become_the_advice(con, monkeypatch):
     assert flagged == {"Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}
     assert f["best_mandi"] in ("N3 APMC", "Near APMC") and not f["price_check"]
     assert not lookup.slip_test(False, [500, 600, 600, 700, 1400])(1400)   # potato, onion: east UP is dearer, fine
+
+
+def test_dashboard_market_plan_preserves_origin_and_whole_load_costs(con, roads):
+    from app.market_plan import MarketRequest, market_plan
+
+    req = MarketRequest(crop="potato", lat=NEAR["lat"], lon=NEAR["lon"])
+    nearby = market_plan(con, None, req, TODAY)
+    assert nearby["facts"] is None
+    assert {r["market"]: r["road_km"] for r in nearby["nearby"]} == {"Near APMC": 2.0, "Far APMC": 30.0}
+    assert nearby["nearby"][0]["classes"]["Other|FAQ"] == 1300
+    load = req.model_copy(update={"quantity": 40, "unit": "qtl", "vehicle": "tractor_trolley"})
+    facts = market_plan(con, None, load, TODAY)["facts"]
+    assert facts["best_mandi"] == "Far APMC"
+    assert facts["options"][0]["net_total"] == 52780
+    assert con.execute("SELECT COUNT(*) FROM advice_log").fetchone()[0] == 0
+
+
+def test_market_plan_refuses_an_unresolved_start(con):
+    from fastapi import HTTPException
+    from app.market_plan import MarketRequest, market_plan
+
+    with pytest.raises(HTTPException) as error:
+        market_plan(con, None, MarketRequest(crop="potato", district="Unknown place"), TODAY)
+    assert error.value.status_code == 422

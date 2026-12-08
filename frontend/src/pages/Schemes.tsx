@@ -2,6 +2,7 @@
 // passage answers; the page shows it as written, with its publisher, date and link. Nothing fits: the helpline.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import SchemeFinder from '../components/SchemeFinder'
 import { askScheme, listSchemes, type SchemeAnswer, type SchemeSource } from '../lib/api'
 import { day, useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
@@ -48,8 +49,11 @@ export default function Schemes() {
   const p = a?.passage
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
-      <h1 className="font-display text-[2.125rem] leading-[1.05]">{c.h1}</h1>
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-12">
+      <SchemeFinder />
+      <details className="surface mt-6 p-4 sm:p-6">
+        <summary className="font-bold">{c.h1}</summary>
+
       <p className="mt-2 max-w-[56ch] text-muted">{c.lead}</p>
 
       <form onSubmit={submit} className="mt-5 flex flex-wrap gap-2">
@@ -107,7 +111,8 @@ export default function Schemes() {
           </ul>
         </details>
       )}
-      <p className="mt-8"><Link to="/" className="underline underline-offset-4">{c.back}</Link></p>
+      </details>
+      <p className="mt-8"><Link to="/ask" className="underline underline-offset-4">{c.back}</Link></p>
     </main>
   )
 }

@@ -7,6 +7,7 @@ const copy = {
     h1: 'Privacy',
     lead: 'Mandi Salah is a demo built for the AI Kaushal Hackathon 2026 (InMobi and the Government of Uttar Pradesh), not yet a government service. This page says what it keeps, and why. Last updated 8 December 2026.',
     parts: [
+      ['Saved crops and alerts', 'You choose which crops, varieties and districts to follow. Preferences can sync through My Mandi when signed in. The latest digest stays in this browser. Checking a watched price sends the selected market and price class to the server. Your target is evaluated on this device. Browser notifications require permission and updates are checked while using the app.'],
       ['Your questions and answers', 'Each answer is logged with its question (crop, quantity, the place or location pin, and your words as text), so the advice can be checked later and measured against real prices. No name or phone number is logged with it. For the officials’ dashboard a separate count keeps only the day, crop, district, channel and language of each question.'],
       ['WhatsApp, Telegram and SMS', 'Your number is not stored. A conversation is remembered for 30 minutes under a one-way code made from the number (or the Telegram chat), so you can answer in pieces.'],
       ['Phone calls', 'The call-back and the SMS copy go to your number through Twilio and our SMS phone. Nothing about the call is kept except the logged answer, without the number.'],
@@ -22,6 +23,7 @@ const copy = {
     h1: 'निजता',
     lead: 'मंडी सलाह AI कौशल हैकाथॉन 2026 (InMobi और उत्तर प्रदेश सरकार) के लिए बना डेमो है, अभी सरकारी सेवा नहीं। यह पन्ना बताता है कि क्या रखा जाता है और क्यों। आख़िरी बदलाव 8 दिसंबर 2026।',
     parts: [
+      ['सहेजी फ़सलें और सूचनाएँ', 'आप फ़सल, किस्म और ज़िला चुनते हैं। साइन इन होने पर पसंद मेरी मंडी के साथ सिंक हो सकती है। रिपोर्ट इस ब्राउज़र में रहती है। तय भाव की जाँच के लिए मंडी और भाव की श्रेणी सर्वर को भेजी जाती है। लक्ष्य की तुलना डिवाइस पर होती है। ब्राउज़र सूचनाओं के लिए अनुमति चाहिए और अपडेट ऐप खुले रहने पर जाँचे जाते हैं।'],
       ['आपके सवाल और जवाब', 'हर जवाब उसके सवाल (फ़सल, मात्रा, जगह या लोकेशन पिन, और आपके शब्द लिखे रूप में) के साथ दर्ज होता है, ताकि सलाह बाद में जाँची जा सके और असली भाव से मापी जा सके। इसके साथ कोई नाम या फ़ोन नंबर दर्ज नहीं होता। अधिकारियों के डैशबोर्ड के लिए अलग से सिर्फ़ गिनती रखी जाती है: हर सवाल का दिन, फ़सल, ज़िला, माध्यम और भाषा।'],
       ['WhatsApp, Telegram और SMS', 'आपका नंबर नहीं रखा जाता। बातचीत 30 मिनट तक नंबर (या Telegram चैट) से बने एकतरफ़ा कोड के नाम से याद रहती है, ताकि आप टुकड़ों में जवाब दे सकें।'],
       ['फ़ोन कॉल', 'कॉल-बैक और SMS कॉपी Twilio और हमारे SMS फ़ोन से आपके नंबर पर जाती है। कॉल का कुछ नहीं रखा जाता, सिवाय दर्ज जवाब के, बिना नंबर के।'],

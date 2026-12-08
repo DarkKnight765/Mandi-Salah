@@ -169,11 +169,13 @@ def msp_centre(msp_info: dict, sell_at: dict, nearest: dict, qty: float, fleet: 
         where = {k: spot[k] for k in ("name", "agency", "block", "place", "location", "address", "lat", "lon")}
     else:
         km, v, where = nearest["road_km"], fleet[nearest["vehicle"]], None
-    transport = takehome.transport_cost(qty, v, km) / qty
+    transport_total = takehome.transport_cost(qty, v, km)
+    transport = transport_total / qty
     allowance = msp_info.get("allowance_rs_per_qtl") or 0
     net = msp_info["msp_rs_per_qtl"] + allowance - transport
     mandi_net = sell_at["net_per_qtl"] + (outlook.get("hold_median_gain", 0) if action in ("hold", "store") else 0)
     return {"msp": msp_info["msp_rs_per_qtl"], "allowance": allowance, "transport_per_qtl": round(transport),
+            "transport_total": transport_total, "net_total": net * qty, "road_km": km,
             "km": round(km), "km_from": None if spot else nearest["market"], "centre": where, "vehicle": v.key,
             "net_per_qtl": round(net), "mandi": sell_at["market"], "mandi_price": sell_at["modal_price"],
             "mandi_net_per_qtl": round(mandi_net), "gain_per_qtl": round(net - mandi_net),

@@ -1,5 +1,7 @@
+import PageState from '../components/PageState'
+import MarketStats from '../components/MarketStats'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import Calendar from '../components/Calendar'
 import CropSwitch from '../components/CropSwitch'
 import { findCrop } from '../lib/crops'
@@ -68,29 +70,36 @@ export default function Mandi() {
   const c = copy[lang]
   const { market = '' } = useParams()
   const [params, setParams] = useSearchParams()
+  const previous = useLocation().state
   const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
   const qty = Math.min(5000, Math.max(1, Number(params.get('qty')) || 40))
   const [load, setLoad] = useState(String(qty))
   const [d, setD] = useState<MandiView | null>(null)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
     getMandi(market, crop, qty).then((x) => { if (live) { setD(x); setError('') } })
       .catch(() => { if (live) setError(copy.en.notFound) })
     return () => { live = false }
-  }, [market, crop, qty])
+  }, [market, crop, qty, attempt])
 
   const set = (next: { crop?: string; qty?: number }) =>
-    setParams({ crop: next.crop ?? crop, qty: String(next.qty ?? qty) }, { replace: true })
+    setParams((current) => {
+      const query = new URLSearchParams(current)
+      query.set('crop', next.crop ?? crop)
+      query.set('qty', String(next.qty ?? qty))
+      return query
+    }, { replace: true })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const q = Number(load)
     if (q > 0) set({ qty: Math.min(5000, q) })
   }
 
-  if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p role="alert">{c.notFound}</p></main>
-  if (!d) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
+  if (error) return <PageState kind="error" title={c.notFound} retry={() => { setError(''); setAttempt(attempt + 1) }} />
+  if (!d) return <PageState kind="loading" title={c.loading} />
 
   const m = (s?: string) => (s ? mandiName(s, lang, d.names_hi) : '')
   const name = cropIn(d.crop, lang)
@@ -106,9 +115,18 @@ export default function Mandi() {
   ].sort((x, y) => y.date.localeCompare(x.date))
   const msp = d.msp
 
+  const fromView = params.get('fromView')
+  const backQuery = new URLSearchParams({ crop: d.crop })
+  if (fromView === 'markets' || fromView === 'checks') backQuery.set('view', fromView)
+  const fromMap = params.get('fromLayout') === 'map'
+  if (fromView === 'markets' && fromMap) backQuery.set('layout', 'map')
+  const fromSearch = params.get('fromSearch')
+  if (fromView === 'markets' && fromSearch) backQuery.set('q', fromSearch)
+  const backAnchor = fromView === 'markets' && !fromMap ? `#market-${encodeURIComponent(d.mandi.name)}` : ''
+
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-5 pb-12">
-      <Link to={`/dashboard${d.crop === 'paddy' ? '' : `?crop=${d.crop}`}`} className="text-sm font-semibold underline decoration-rule underline-offset-4 hover:decoration-ink">
+    <main className="report-page mx-auto max-w-6xl px-4 pt-5 pb-12">
+      <Link to={`/dashboard?${previous?.returnSearch || backQuery}${backAnchor}`} state={previous && { marketStart: previous.returnStart }} className="text-sm font-semibold underline decoration-rule underline-offset-4 hover:decoration-ink">
         ← {c.back}
       </Link>
       <h1 className="mt-2 font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{m(d.mandi.name)}</h1>
@@ -137,9 +155,10 @@ export default function Mandi() {
             <h2 id="here-h" className="text-[0.95rem] font-bold">{c.sellHere(d.qty_qtl)}</h2>
             <p className="text-xs text-muted">{c.fromHere}</p>
             {here ? <>
-              <p className="mt-2 text-sm text-muted">{c.takeHome}</p>
-              <p className="font-display text-[2.5rem] leading-none">{rupees(here.net_total)}</p>
-              <p className="mt-1 text-[1.05rem]"><b>{rupees(here.net_per_qtl)}</b> {c.perQtl}</p>
+              <MarketStats readings={[
+                { label: c.takeHome, value: rupees(here.net_total), tone: "primary", note: num(d.qty_qtl) + ' ' + c.qtl },
+                { label: lang === 'hi' ? 'ख़र्च काटकर प्रति क्विंटल' : 'Take-home per quintal', value: rupees(here.net_per_qtl) },
+              ]} />
               <p className="mt-2 max-w-[52ch] text-[0.95rem] text-muted">{c.breakdown(here.modal_price, here.transport_per_qtl, here.charges_per_qtl)}</p>
               <p className="mt-1 text-xs text-muted">
                 {c.priceOf(day(here.date, lang, true))} · <span className="font-semibold text-assumed">{c.assumed}</span>

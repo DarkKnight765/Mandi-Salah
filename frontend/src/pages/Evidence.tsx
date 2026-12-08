@@ -1,3 +1,5 @@
+import PageState from '../components/PageState'
+import MarketStats from '../components/MarketStats'
 import { useEffect, useState } from 'react'
 import HowItWorks from '../components/HowItWorks'
 import { getEvidence, type BacktestStats, type Evidence as Data, type LangTally } from '../lib/api'
@@ -178,10 +180,16 @@ export default function Evidence() {
   const c = copy[lang]
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
-  useEffect(() => { getEvidence().then(setD).catch((e: Error) => setError(e.message)) }, [])
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let live = true
+    getEvidence().then((data) => { if (live) setD(data) }).catch(() => { if (live) setError(c.missing) })
+    return () => { live = false }
+  }, [attempt, c.missing])
 
-  if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p>{c.missing}</p><p className="text-sm text-muted">{error}</p></main>
-  if (!d || !d.summary) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
+  if (error) return <PageState kind="error" title={c.missing} retry={() => { setError(''); setAttempt(attempt + 1) }} />
+  if (!d) return <PageState kind="loading" title={c.loading} />
+  if (!d.summary) return <PageState kind="empty" title={c.missing} />
 
   const s = d.summary.overall
   const paid = (s.mean_gain_when_differed ?? 0) > 0 && (s.share_differed_and_won ?? 0) > 0.5
@@ -196,10 +204,15 @@ export default function Evidence() {
   )
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
+    <main className="report-page mx-auto max-w-6xl px-4 pt-6 pb-12">
       <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{c.h1}</h1>
       <p className="mt-2 max-w-[66ch] text-muted">{c.lead}</p>
 
+      <MarketStats readings={[
+        { label: lang === 'hi' ? 'पुराने आँकड़ों पर जाँचे फ़ैसले' : 'Historical decisions tested', value: num(s.decisions), tone: "info" },
+        { label: lang === 'hi' ? 'नज़दीकी मंडी से अलग सलाह' : 'Decisions that changed the sale', value: num(s.advice_differed) },
+        { label: lang === 'hi' ? 'बदली हुई सलाह में फ़ायदा' : 'Changed decisions that paid more', tone: "primary", value: s.share_differed_and_won == null ? '—' : Math.round(s.share_differed_and_won * 100) + '%', note: lang === 'hi' ? 'पुराने भावों पर अनुमान' : 'Based on historical prices' },
+      ]} />
       <section className="mt-5 border-t-2 border-ink pt-3">
         <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">{paid ? c.won(s) : c.notYet(s)}</p>
         <p className="mt-1 text-sm text-muted">

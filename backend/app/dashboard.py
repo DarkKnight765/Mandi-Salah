@@ -113,13 +113,16 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
             continue
         points.setdefault(r["market"], {"market": r["market"], "district": r["district"], "lat": r["lat"],
                                             "lon": r["lon"], "below_gap": None, "low_gap": None, "unusual": False})
-        d0 = latest_day.setdefault(r["market"], [r["date"], []])
+        d0 = latest_day.setdefault(r["market"], [r["date"], [], {}])
         if r["date"] > d0[0]:
-            d0[:] = [r["date"], []]
+            d0[:] = [r["date"], [], {}]
         if r["date"] == d0[0]:
             d0[1].append(r["modal_price"])
-    for market, (d0, vals) in latest_day.items():
-        points[market].update(date=d0, price=round(median(vals)))
+            cls = f"{r['variety'] or ''}|{r['grade'] or ''}"
+            d0[2].setdefault(cls, []).append(r["modal_price"])
+    for market, (d0, vals, classes) in latest_day.items():
+        points[market].update(date=d0, price=round(median(vals)),
+                              classes={cls: median(prices) for cls, prices in classes.items()})
     for key, items in (("below_gap", below), ("low_gap", low)):
         for b in items:
             if b["market"] in points:

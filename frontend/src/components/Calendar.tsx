@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import type { Calendar as Cal } from '../lib/api'
 import { day, monthName, num, rupees, useUi } from '../lib/i18n'
 
@@ -11,6 +12,12 @@ const addDays = (s: string, n: number) => {
 /** The 14-day outlook as a panchang page: three weeks, Monday first, Sundays in red, the sell window filled. */
 export default function Calendar({ cal, today, mandi }: { cal: Cal; today: string; mandi: string }) {
   const { lang, t } = useUi()
+  const hi = lang === 'hi'
+  const titleId = useId()
+  const subtitleId = useId()
+  const [view, setView] = useState<'list' | 'calendar'>(() =>
+    window.matchMedia('(max-width: 640px)').matches ? 'list' : 'calendar')
+  const [showAll, setShowAll] = useState(false)
   const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday = 0
   const start = addDays(today, -weekday)
   const ahead = new Map(cal.days.map((d) => [d.date, d]))
@@ -33,8 +40,9 @@ export default function Calendar({ cal, today, mandi }: { cal: Cal; today: strin
         label: `${day(date, lang)}: ${p ? `${t.actual} ${rupees(p)}` : '—'}` }
     }
     if (date === today) {
-      return { date, dd, sunday, kind: 'today' as const, price: past.get(date) ?? cal.anchor_price,
-        label: `${t.today}, ${day(date, lang)}: ${rupees(past.get(date) ?? cal.anchor_price)}` }
+      const price = past.get(date) ?? (cal.anchor_date === date ? cal.anchor_price : undefined)
+      return { date, dd, sunday, kind: 'today' as const, price,
+        label: `${t.today}, ${day(date, lang)}: ${price == null ? '—' : rupees(price)}` }
     }
     const a = ahead.get(date)
     return a
@@ -44,14 +52,44 @@ export default function Calendar({ cal, today, mandi }: { cal: Cal; today: strin
   })
 
   return (
-    <section aria-labelledby="cal-h cal-sub" className="border-t-2 border-ink pt-2">
-      <div className="flex items-end justify-between gap-3 pb-1.5">
-        <h2 id="cal-h" className="font-display text-[1.4rem] leading-none">{month}</h2>
-        <p id="cal-sub" className="text-right text-xs leading-tight text-muted">
-          <b className="font-bold text-ink">{t.nextDays(cal.days.length, mandi)}</b><br />{t.likely}
-        </p>
+    <section aria-labelledby={titleId} className="forecast-calendar">
+      <h2 id={titleId}>{t.nextDays(cal.days.length, mandi)}</h2>
+      <dl className="forecast-summary">
+        <div>
+          <dt>{hi ? 'आख़िरी दर्ज भाव' : 'Last reported price'}</dt>
+          <dd><strong>{rupees(cal.anchor_price)}</strong> {hi ? '/ क्विंटल' : '/ quintal'}</dd>
+          <dd><time dateTime={cal.anchor_date}>{day(cal.anchor_date, lang, true)}</time></dd>
+        </div>
+        <div className="forecast-window">
+          <dt>{hi ? 'बेचने के सुझाए दिन' : 'Suggested selling dates'}</dt>
+          <dd>{cal.sell_window.length > 1
+            ? day(cal.sell_window[0], lang, true) + ' – ' + day(cal.sell_window[cal.sell_window.length - 1], lang, true)
+            : cal.sell_window.length === 1 ? day(cal.sell_window[0], lang, true)
+            : (hi ? 'इस कैलेंडर में कोई तारीख़ नहीं' : 'No dates in this outlook')}</dd>
+        </div>
+      </dl>
+      <div className="forecast-switch" role="group" aria-label={hi ? 'पूर्वानुमान देखने का तरीका' : 'Forecast display'}>
+        <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>{hi ? 'दिनवार सूची' : 'Daily list'}</button>
+        <button type="button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>{hi ? 'कैलेंडर' : 'Calendar'}</button>
       </div>
-      <table className="w-full table-fixed border-collapse border-l border-rule">
+      {view === 'list' ? <>
+        <p className="forecast-explanation">{hi ? 'अनुमानित भाव और उसकी सीमा · रुपये प्रति क्विंटल' : 'Estimated prices and ranges · rupees per quintal'}</p>
+        {cal.days.length > 0 ? <ol className="forecast-days">
+          {(showAll ? cal.days : cal.days.slice(0, 7)).map((entry) => (
+            <li key={entry.date} data-sell={sell.has(entry.date)}>
+              <div><time dateTime={entry.date}>{day(entry.date, lang)}</time>
+                {sell.has(entry.date) && <span className="sell-date-label">{hi ? 'बेचने का सुझाया दिन' : 'Suggested selling day'}</span>}
+              </div>
+              <div><strong>{rupees(entry.p50)}</strong><span>{rupees(entry.p10)}–{rupees(entry.p90)}</span></div>
+            </li>
+          ))}
+        </ol> : <p>{hi ? 'दिनवार अनुमान उपलब्ध नहीं है।' : 'No daily forecast is available.'}</p>}
+        {cal.days.length > 7 && <button className="action-outline mt-3" type="button" onClick={() => setShowAll(!showAll)}>
+          {showAll ? (hi ? 'पहले 7 दिन देखें' : 'Show first 7 days') : (hi ? `सभी ${cal.days.length} दिन देखें` : `Show all ${cal.days.length} days`)}
+        </button>}
+      </> : <>
+      <p id={subtitleId} className="forecast-explanation">{month} · {t.likely}</p>
+      <table aria-labelledby={subtitleId} className="w-full table-fixed border-collapse border-l border-rule">
         <thead>
           <tr>
             {t.weekdays.map((w, i) => (
@@ -103,6 +141,7 @@ export default function Calendar({ cal, today, mandi }: { cal: Cal; today: strin
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-2.5 bg-paper-dim outline-1 outline-rule" />{t.actual}</li>
         {last && <li>{t.range} {cal.days.length}: {rupees(last.p10)}–{num(last.p90)}</li>}
       </ul>
+      </>}
     </section>
   )
 }

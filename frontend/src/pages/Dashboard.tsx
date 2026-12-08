@@ -1,5 +1,8 @@
+import RouteBoundary from '../components/RouteBoundary'
+import MarketStats from '../components/MarketStats'
+import MarketExplorer from '../components/MarketExplorer'
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
 import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
@@ -10,39 +13,21 @@ import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../li
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
 
-const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b))
-type Msp = Data['msp']
-
 const copy = {
   en: {
     h1: 'Mandi watch, Uttar Pradesh',
     lead: (d: Data) => `Agmarknet prices via data.gov.in for the last ${d.days} days, latest ${d.latest_price_date ? day(d.latest_price_date, 'en', true) : '—'}.`,
-    open: (s: Msp, c: string) => <>
-      <b>{num(s.below ?? 0)} of {num(s.sales)}</b> {c} sales ({pct(s.below ?? 0, s.sales)}%) in <b>{s.mandis_below} mandis</b> cleared
-      below the {rupees(s.msp ?? 0)} MSP while government buying was open. The typical shortfall was <b>{rupees(s.median_gap ?? 0)} a quintal</b>.
-    </>,
-    closed: (s: Msp, c: string) => <>
-      Government buying of {c} is not open now. This week’s median price was <b>{rupees(s.median_price ?? 0)}</b> against
-      the {s.season} MSP of {rupees(s.msp ?? 0)}; {num(s.below ?? 0)} of {num(s.sales)} sales were under it.
-    </>,
-    noMsp: (s: Msp, c: string) => <>
-      {c[0].toUpperCase() + c.slice(1)} has no MSP, so its prices are judged against nearby mandis. This week’s median price
-      was <b>{rupees(s.median_price ?? 0)}</b> across {num(s.sales)} sales.
-    </>,
-    lowLine: (n: number, mandis: number) => n
-      ? <><b>{n} sales in {mandis} mandis</b> were 20–40% below nearby mandis the same day, for the same variety and grade.</>
-      : <>No mandi paid 20–40% below its neighbours this week.</>,
     caveat: 'A low price signals possible distress, not proof: quality, moisture and FAQ norms also move the price.',
     closedNote: 'Not listed as distress: with no government buying open, the farmer had no MSP sale to choose.',
     reporting: (c: string) => `Mandis reporting ${c} each day`, notCollected: 'not collected', notYet: 'pulled at 6:30 pm', of: (n: number) => `of ${n}`,
-    map: (c: string) => `Where ${c} sold low this week`, mapRegion: (c: string) => `Map of mandis that reported ${c} this week`,
+    map: (c: string) => `${c[0].toUpperCase() + c.slice(1)} prices on the map`, mapRegion: (c: string) => `Map of mandis that reported ${c} this week`,
     mapBelow: (g: number) => `Sold ${rupees(g)} a quintal below MSP`, mapLow: (g: number) => `${rupees(g)} a quintal below nearby mandis`,
     mapCheck: 'A price far out of line with nearby mandis', mapReported: 'Reported prices this week',
     mapPrice: (p: number, d: string) => `${rupees(p)} a quintal on ${day(d, 'en')}`, mapOpen: 'Click to open: prices and a selling plan', mapTap: 'Open prices and a selling plan →',
     legendLow: (msp: boolean) => msp ? 'below MSP while buying is open, or 20–40% below nearby mandis (bigger = further below)'
       : '20–40% below nearby mandis (bigger = further below)',
     legendCheck: 'price to check', legendReported: 'other mandis that reported', mapLoading: 'Loading the map…',
-    mapFailed: 'The map could not load on this connection. The tables below list the same mandis.',
+    mapFailed: 'The map could not open. You can still check every reported price in the list.',
     arrivals: 'Arrival season (from history)', arrivalsLead: 'No free live source publishes arrival volumes, so this shows when surges usually come, from 2019–2025 history.',
     noArrivals: (c: string) => `Arrival history is downloaded for potato and paddy only, not yet for ${c}.`,
     notCollectedNote: 'Days marked "not collected" are days our daily pull did not run, not days the mandis were silent.',
@@ -63,32 +48,17 @@ const copy = {
   hi: {
     h1: 'मंडी निगरानी, उत्तर प्रदेश',
     lead: (d: Data) => `पिछले ${d.days} दिन के एगमार्कनेट भाव (data.gov.in), ताज़ा ${d.latest_price_date ? day(d.latest_price_date, 'hi', true) : '—'}।`,
-    open: (s: Msp, c: string) => <>
-      सरकारी ख़रीद चालू रहते हुए {c} की <b>{num(s.sales)} में से {num(s.below ?? 0)}</b> बिक्री ({pct(s.below ?? 0, s.sales)}%),
-      <b> {s.mandis_below} मंडियों</b> में, {rupees(s.msp ?? 0)} के MSP से नीचे हुई। आम तौर पर <b>{rupees(s.median_gap ?? 0)} प्रति क्विंटल</b> कम मिला।
-    </>,
-    closed: (s: Msp, c: string) => <>
-      {c} की सरकारी ख़रीद अभी चालू नहीं है। इस हफ़्ते का मध्य भाव <b>{rupees(s.median_price ?? 0)}</b> रहा, जबकि {s.season} का
-      MSP {rupees(s.msp ?? 0)} है; {num(s.sales)} में से {num(s.below ?? 0)} बिक्री इससे नीचे हुई।
-    </>,
-    noMsp: (s: Msp, c: string) => <>
-      {c} का कोई MSP नहीं है, इसलिए भाव आस-पास की मंडियों से मिलाए जाते हैं। इस हफ़्ते {num(s.sales)} बिक्री का मध्य भाव
-      <b> {rupees(s.median_price ?? 0)}</b> रहा।
-    </>,
-    lowLine: (n: number, mandis: number) => n
-      ? <><b>{mandis} मंडियों में {n} बिक्री</b> उसी दिन आस-पास की मंडियों से 20–40% कम भाव पर हुई (वही किस्म और ग्रेड)।</>
-      : <>इस हफ़्ते किसी मंडी ने आस-पास से 20–40% कम भाव नहीं दिया।</>,
     caveat: 'कम भाव मजबूरी का संकेत है, सबूत नहीं: गुणवत्ता, नमी और FAQ मानक भी भाव बदलते हैं।',
     closedNote: 'इसे मजबूरी में नहीं गिना: सरकारी ख़रीद बंद थी, तो किसान के पास MSP पर बेचने का रास्ता नहीं था।',
     reporting: (c: string) => `हर दिन ${c} के भाव भेजने वाली मंडियाँ`, notCollected: 'जमा नहीं', notYet: 'शाम 6:30 बजे आएगा', of: (n: number) => `${n} में से`,
-    map: (c: string) => `इस हफ़्ते ${c} कहाँ सस्ता बिका`, mapRegion: (c: string) => `इस हफ़्ते ${c} के भाव भेजने वाली मंडियों का नक्शा`,
+    map: (c: string) => `नक्शे पर ${c} के भाव`, mapRegion: (c: string) => `इस हफ़्ते ${c} के भाव भेजने वाली मंडियों का नक्शा`,
     mapBelow: (g: number) => `MSP से ${rupees(g)} प्रति क्विंटल नीचे बिका`, mapLow: (g: number) => `आस-पास की मंडियों से ${rupees(g)} प्रति क्विंटल कम`,
     mapCheck: 'भाव आस-पास की मंडियों से बहुत अलग', mapReported: 'इस हफ़्ते भाव भेजे',
     mapPrice: (p: number, d: string) => `${day(d, 'hi')} को ${rupees(p)} प्रति क्विंटल`, mapOpen: 'खोलने के लिए क्लिक करें: भाव और बेचने की योजना', mapTap: 'भाव और बेचने की योजना खोलें →',
     legendLow: (msp: boolean) => msp ? 'ख़रीद चालू रहते MSP से नीचे, या आस-पास से 20–40% कम (बड़ा = ज़्यादा कम)'
       : 'आस-पास की मंडियों से 20–40% कम (बड़ा = ज़्यादा कम)',
     legendCheck: 'जाँचने लायक भाव', legendReported: 'भाव भेजने वाली बाकी मंडियाँ', mapLoading: 'नक्शा आ रहा है…',
-    mapFailed: 'इस नेटवर्क पर नक्शा नहीं खुल पाया। नीचे की तालिकाओं में यही मंडियाँ हैं।',
+    mapFailed: 'नक्शा नहीं खुल पाया। सभी मंडियों के दर्ज भाव सूची में देख सकते हैं।',
     arrivals: 'आवक का मौसम (पुराने आँकड़ों से)', arrivalsLead: 'आवक की मात्रा कोई मुफ़्त लाइव स्रोत नहीं देता, इसलिए यह 2019–2025 के आँकड़ों से बताता है कि आवक आम तौर पर कब बढ़ती है।',
     noArrivals: (c: string) => `आवक के पुराने आँकड़े अभी सिर्फ़ आलू और धान के हैं, ${c} के नहीं।`,
     notCollectedNote: '"जमा नहीं" वाले दिन हमारा रोज़ का संग्रह नहीं चला था; मंडियाँ चुप नहीं थीं।',
@@ -127,9 +97,16 @@ function Table({ head, children }: { head: [string, 'left' | 'right'][]; childre
 // what farmers are asking, all crops: weekly counts of answered questions and the last 7 days by crop, district and
 // channel, with one line filled by code (AI-worded only when it passes the number checks); counts only, never words
 function Asking({ lang }: { lang: 'en' | 'hi' }) {
-  const [s, setS] = useState<QuestionSummary | null>(null)
-  useEffect(() => { getQuestionSummary(lang).then(setS).catch(() => {}) }, [lang])
-  if (!s) return null
+  const [result, setResult] = useState<{ lang: 'en' | 'hi'; data: QuestionSummary | null }>()
+  useEffect(() => {
+    let live = true
+    getQuestionSummary(lang).then((data) => { if (live) setResult({ lang, data }) })
+      .catch(() => { if (live) setResult({ lang, data: null }) })
+    return () => { live = false }
+  }, [lang])
+  if (result?.lang !== lang) return <p className="text-muted" role="status">{lang === 'hi' ? 'सवालों की गिनती आ रही है…' : 'Loading question counts…'}</p>
+  const s = result.data
+  if (!s) return <p className="text-muted">{lang === 'hi' ? 'सवालों की गिनती उपलब्ध नहीं है।' : 'Question counts are unavailable.'}</p>
   const t = lang === 'hi'
     ? { h: 'किसान क्या पूछ रहे हैं', lead: 'सभी फ़सलें और सभी माध्यम। सिर्फ़ गिनती: दिन, फ़सल, ज़िला, माध्यम और भाषा; सवाल के शब्द या पूछने वाले की पहचान नहीं रखी जाती।',
         weeks: 'हफ़्ते दर हफ़्ते सवाल', crops: 'पिछले 7 दिन: फ़सल', districts: 'ज़िला', channels: 'माध्यम', unknown: 'पता नहीं',
@@ -178,11 +155,17 @@ function Asking({ lang }: { lang: 'en' | 'hi' }) {
 }
 
 // farmers' complaints from the complaint page: counts only (problem, district, day), all crops, from the lasting database;
-// hidden where that database isn't set up
+// distinguish an unavailable feed from a count of zero
 function Complaints({ lang }: { lang: 'en' | 'hi' }) {
-  const [s, setS] = useState<ComplaintSummary | null>(null)
-  useEffect(() => { getComplaintSummary(30).then(setS).catch(() => {}) }, [])
-  if (!s) return null
+  const [s, setS] = useState<ComplaintSummary | null>()
+  useEffect(() => {
+    let live = true
+    getComplaintSummary(30).then((data) => { if (live) setS(data) })
+      .catch(() => { if (live) setS(null) })
+    return () => { live = false }
+  }, [])
+  if (s === undefined) return <p className="text-muted" role="status">{lang === 'hi' ? 'शिकायतों की गिनती आ रही है…' : 'Loading complaint counts…'}</p>
+  if (!s) return <p className="text-muted">{lang === 'hi' ? 'शिकायतों की गिनती उपलब्ध नहीं है।' : 'Complaint counts are unavailable.'}</p>
   const t = lang === 'hi'
     ? { h: 'किसानों की शिकायतें', lead: (a: string, b: string) => `${a} से ${b} तक, सभी फ़सलें। सिर्फ़ गिनती: समस्या, ज़िला और दिन; किसान के शब्द नहीं रखे जाते।`,
         none: 'इन दिनों कोई शिकायत नहीं आई।', district: 'ज़िला', problem: 'समस्या', n: 'शिकायतें', unknown: 'ज़िला नहीं बताया' }
@@ -226,34 +209,111 @@ export default function Dashboard() {
   const { lang } = useUi()
   const c = copy[lang]
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
+  const location = useLocation()
+  const { hash } = location
+  const selectedView = params.get('view')
+  const view = selectedView === 'overview' || selectedView === 'checks' ? selectedView : 'markets'
+  const mapView = params.get('layout') === 'map'
+  const marketQuery = params.get('q') ?? ''
   const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
   const [d, setD] = useState<Data | null>(null)
-  const [error, setError] = useState('')
+  const [failedCrop, setFailedCrop] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [brief, setBrief] = useState<(Brief & { key: string }) | null>(null)
 
   useEffect(() => {
     let live = true
-    getDashboard(crop).then((x) => { if (live) { setD(x); setError('') } })
-      .catch((e: Error) => { if (live) setError(e.message) })
+    getDashboard(crop).then((x) => { if (live) { setD(x); setFailedCrop('') } })
+      .catch(() => { if (live) { setD(null); setFailedCrop(crop) } })
     return () => { live = false }
-  }, [crop])
+  }, [crop, attempt])
+
+  useEffect(() => {
+    if (!hash || d?.crop !== crop) return
+    const target = document.getElementById(hash.slice(1))
+    if (target) {
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'start' })
+    }
+  }, [hash, crop, d, view, mapView])
 
   // the brief loads after the page (one LLM rewording and its check, cached for the day); a failure just hides it
   useEffect(() => {
     let live = true
     const key = `${crop}-${lang}`
+    if (view !== 'overview' || brief?.key === key) return
     getBrief(crop, lang).then((b) => live && setBrief({ ...b, key }))
       .catch(() => live && setBrief({ key, text: '', by: '', since: '', today: '' }))
     return () => { live = false }
-  }, [crop, lang])
+  }, [crop, lang, view, brief?.key])
 
-  if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p role="alert">{error}</p></main>
-  if (!d) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
+  const viewHref = (next: 'overview' | 'markets' | 'checks', layout = '', target = '') => {
+    const query = new URLSearchParams(params)
+    query.set('crop', crop)
+    query.set('view', next)
+    query.delete('layout')
+    if (layout) query.set('layout', layout)
+    if (next === 'markets' && marketQuery) query.set('q', marketQuery)
+    return `/dashboard?${query}${target ? '#'+target : ''}`
+  }
+  const hi = lang === 'hi'
+  const views = [
+    ['markets', hi ? 'पास की मंडियाँ' : 'Nearby mandis'],
+    ['overview', hi ? 'सार' : 'Overview'],
+    ['checks', hi ? 'भाव की जाँच' : 'Price checks'],
+  ] as const
+  const header = (
+    <>
+      <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{view === 'markets' ? (hi ? 'मंडी भाव और भाड़ा' : 'Mandi prices and travel costs') : c.h1}</h1>
+      {d?.crop === crop && <p className="mt-1 text-sm text-muted">{c.lead(d)}</p>}
+
+      <div id="market-filters" tabIndex={-1} className="mt-4">
+        <CropSwitch crop={crop} onChange={(next) => {
+          const query = new URLSearchParams(params)
+          query.set('crop', next)
+          setFailedCrop('')
+          query.delete('class')
+          const profile = location.state?.marketStart
+          setParams(query, { replace: true, state: profile ? { marketStart: { ...profile, variety: '' } } : null })
+        }} />
+      </div>
+      <nav className="market-subnav" aria-label={hi ? 'मंडी भाव के पेज' : 'Mandi price views'}>
+        {views.map(([key, label]) => <Link key={key} to={viewHref(key)} state={location.state} aria-current={view === key ? 'page' : undefined}>{label}</Link>)}
+        <Link to="/dashboard/saved">{hi ? 'सहेजी फ़सलें' : 'Saved crops'}</Link>
+      </nav>
+
+    </>
+  )
+
+  if (failedCrop === crop || d?.crop !== crop) {
+    const failed = failedCrop === crop
+    const cropLabel = cropName(crop, lang)
+    return (
+      <main className="report-page mx-auto max-w-6xl px-4 pt-6 pb-12">
+        {header}
+        <section className="surface mt-4 p-4">
+          <p role={failed ? 'alert' : 'status'} className="font-semibold">
+            {failed
+              ? (hi ? `${cropLabel} के भाव नहीं खुल पाए।` : `Could not load ${cropLabel.toLowerCase()} prices.`)
+              : (hi ? `${cropLabel} के भाव आ रहे हैं…` : `Loading ${cropLabel.toLowerCase()} prices…`)}
+          </p>
+          {failed && <button type="button" className="action-outline mt-3" onClick={() => {
+            setFailedCrop('')
+            setAttempt((previous) => previous + 1)
+          }}>{hi ? 'फिर कोशिश करें' : 'Try again'}</button>}
+        </section>
+      </main>
+    )
+  }
 
   const m = (s: string) => mandiName(s, lang, d.names_hi)
-  const mandiHref = (x: string) => `/mandi/${encodeURIComponent(x)}?crop=${d.crop}`
+  const mandiHref = (x: string) => {
+    const query = new URLSearchParams({ crop: d.crop, fromView: view })
+    if (view === 'markets' && mapView) query.set('fromLayout', 'map')
+    if (view === 'markets' && marketQuery) query.set('fromSearch', marketQuery)
+    return `/mandi/${encodeURIComponent(x)}?${query}`
+  }
   const open_ = (x: string) => <Link to={mandiHref(x)} className="underline decoration-rule underline-offset-4 hover:decoration-ink">{m(x)}</Link>
   const name = cropIn(d.crop, lang)
   const s = d.msp
@@ -265,7 +325,7 @@ export default function Dashboard() {
   // a table's heading with its download button (the file holds every row, in the page's language)
   const heading = (id: string, title: string, key: string, rows: Cell[][], pad = true) => (
     <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${pad ? 'pb-2' : ''}`}>
-      <h2 id={id} className="text-[0.95rem] font-bold">{title}</h2>
+      <h2 id={id} tabIndex={-1} className="text-[0.95rem] font-bold">{title}</h2>
       {rows.length > 1 && (
         <button type="button" aria-label={`${c.csv}: ${title}`}
                 onClick={() => saveCsv(`mandi-salah-${d.crop}-${key}-${d.today}.csv`, rows)}
@@ -280,50 +340,82 @@ export default function Dashboard() {
           aria-label={c.noticeFor(m(market))} className="font-semibold underline decoration-rule underline-offset-4 hover:decoration-ink">{c.notice}</Link>
   )
   const arrival = d.arrivals?.[d.crop]
-  const loading = d.crop !== crop
+
+  const lowCount = new Set(d.low.map((row) => row.market)).size
+  const hasPrices = d.reporting.some((row) => (row.crops[d.crop] ?? 0) > 0)
+  const below = s.below ?? 0
+  const status = !s.has_msp
+    ? (hi ? 'इस फ़सल का MSP नहीं है' : 'No MSP for this crop')
+    : s.buying_open ? (hi ? 'इस अवधि में सरकारी ख़रीद खुली रही' : 'Government buying was open in this period')
+      : (hi ? 'इस अवधि में सरकारी ख़रीद खुली नहीं थी' : 'No open government buying in this period')
+  const median = s.median_price == null ? '—' : rupees(s.median_price)
+  const difference = s.median_price != null && s.msp != null ? s.median_price - s.msp : null
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-6 pb-12">
-      <h1 className="font-display text-[2.125rem] leading-[1.05] lg:text-[2.75rem]">{c.h1}</h1>
-      <p className="mt-1 text-sm text-muted">{c.lead(d)}</p>
+    <main className="report-page mx-auto max-w-6xl px-4 pt-6 pb-12">
+      {header}
 
-      <div className="mt-4"><CropSwitch crop={crop} onChange={(x) => setParams(x === 'paddy' ? {} : { crop: x }, { replace: true })} /></div>
+      <div>
+      {view === 'overview' && <>
+        <section className="procurement-panel" aria-labelledby="procurement-title">
+          <div className="procurement-status" data-open={s.buying_open}>
+            <p>{hi ? 'सरकारी ख़रीद और MSP' : 'Government buying and MSP'}</p>
+            <h2 id="procurement-title">{status}</h2>
+            <p>{s.has_msp ? (s.buying_open
+              ? (hi ? 'बेचने से पहले अपने ज़िले की तारीख़ें और पात्रता जाँचें।' : 'Check your district’s dates and eligibility before planning a sale.')
+              : (hi ? 'नीचे दिए MSP से भाव की तुलना करें। इस अवधि में सरकारी ख़रीद का विकल्प नहीं दिखा।' : 'MSP provides a price benchmark. Check local procurement dates before planning a sale.'))
+              : (hi ? 'भाव समझने के लिए पास की मंडियों से तुलना करें।' : 'Use nearby mandi prices as your benchmark.')}</p>
+          </div>
+          <div className="procurement-comparison">
+            <dl className="price-pair">
+              <div><dt>{hi ? 'दर्ज भाव का मध्य' : 'Median reported price'}</dt><dd>{median}</dd></div>
+              {s.has_msp && <div><dt>{hi ? 'न्यूनतम समर्थन मूल्य' : 'Minimum Support Price'}</dt><dd>{s.msp == null ? '—' : rupees(s.msp)}</dd></div>}
+            </dl>
+            <p className="price-unit">{hi ? 'रुपये प्रति क्विंटल' : 'Rupees per quintal'}{s.has_msp && s.season ? ' · ' + s.season : ''}</p>
+            {difference !== null && <p className="price-gap" data-below={difference < 0}>
+              {difference === 0 ? (hi ? 'मध्य भाव MSP के बराबर है' : 'Median price matches MSP')
+                : hi ? `मध्य भाव MSP से ${rupees(Math.abs(difference))} ${difference < 0 ? 'कम' : 'ज़्यादा'}`
+                  : `Median price is ${rupees(Math.abs(difference))} ${difference < 0 ? 'below' : 'above'} MSP`}
+            </p>}
+            {s.has_msp && s.sales > 0 && <p className="mt-2 text-muted">
+              {hi ? `${num(s.sales)} में से ${num(below)} दर्ज भाव MSP से कम` : `${num(below)} of ${num(s.sales)} reported price entries below MSP`}
+              {s.buying_open && (hi ? ' · ख़रीद के खुले दिनों में' : ' · During open procurement')}
+            </p>}
+          </div>
+          <details className="procurement-details">
+            <summary>{hi ? 'इन आँकड़ों का क्या मतलब है?' : 'How to read this comparison'}</summary>
+            <p>{s.has_msp && !s.buying_open ? `${c.closedNote} ` : ''}{c.caveat}</p>
+          </details>
+        </section>
 
-      <div aria-busy={loading} className={`transition-opacity ${loading ? 'opacity-50' : ''}`}>
+        <section aria-labelledby="signals-title" className="market-signals">
+          <h2 id="signals-title">{hi ? 'मंडियों से क्या पता चला' : 'What the mandi reports show'}</h2>
+          <MarketStats readings={[
+            { label: hi ? 'नक्शे पर मंडियाँ' : 'Markets to explore', value: num(d.map.length), tone: 'info',
+              note: !d.map.length ? (hi ? 'इस अवधि में नक्शे पर कोई भाव नहीं।' : 'No mapped prices for this period.')
+                : (hi ? 'मंडी चुनकर उसका दर्ज भाव देखें।' : 'Choose a market to see its reported price and selling plan.'),
+              href: viewHref('markets'), action: hi ? 'मंडी खोजें' : 'Find a mandi' },
+            { label: hi ? 'पास की मंडियों से कम भाव' : 'Markets with lower prices', value: hasPrices ? num(lowCount) : '—', tone: lowCount > 0 ? 'caution' : undefined,
+              note: !hasPrices ? (hi ? 'इस अवधि के भाव उपलब्ध नहीं हैं।' : 'No crop reports for this period.')
+                : lowCount ? (hi ? 'उसी दिन समान किस्म और ग्रेड के लिए आसपास से 20–40% कम।' : 'Reported a price 20–40% below nearby markets for the same variety and grade that day.')
+                : (hi ? 'इस अवधि की तुलनीय रिपोर्टों में कोई कम भाव नहीं मिला।' : 'No low-price matches in the comparable reports.'),
+              href: viewHref('checks', '', 'low-h'), action: hi ? 'तुलना देखें' : 'See the comparison' },
+            { label: hi ? 'जाँचने लायक भाव' : 'Prices to verify', value: hasPrices ? num(d.unusual.length) : '—', tone: d.unusual.length ? 'caution' : undefined,
+              note: !hasPrices ? (hi ? 'जाँचने के लिए भाव उपलब्ध नहीं हैं।' : 'No crop reports to check.')
+                : d.unusual.length ? (hi ? 'ये भाव सामान्य से बहुत अलग हैं। निकलने से पहले मंडी से पूछें।' : 'These reports differ sharply from the benchmark. Confirm with the mandi before travelling.')
+                : (hi ? 'इस अवधि में कोई असामान्य भाव चिन्हित नहीं हुआ।' : 'No unusual prices were flagged in this period.'),
+              href: viewHref('checks', '', 'odd-h'), action: hi ? 'जाँच का तरीका' : 'See what was checked' },
+          ]} />
+        </section>
+
         {!(brief?.key === `${crop}-${lang}` && !brief.text) && <section aria-labelledby="brief-h" aria-busy={brief?.key !== `${crop}-${lang}`}
-                 className="mt-5 border-2 border-ink bg-paper-dim px-4 py-3">
+                 className="surface mt-5 p-4">
           <h2 id="brief-h" className="text-xs font-bold tracking-wide text-muted uppercase">{c.brief}</h2>
           {brief?.key === `${crop}-${lang}` ? <>
             <p lang={lang} className="mt-1 max-w-[70ch] text-[1.05rem] leading-snug">{brief.text}</p>
             <p className="mt-1.5 text-xs text-muted">{c.briefBy(brief.by)}</p>
           </> : <p className="mt-1 text-sm text-muted">{c.briefLoading}</p>}
         </section>}
-        <AskData />
-        <section className="mt-5 border-t-2 border-ink pt-3">
-          <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">
-            {s.has_msp ? (s.buying_open ? c.open(s, name) : c.closed(s, name)) : c.noMsp(s, name)}
-          </p>
-          <p className="mt-2 max-w-[62ch] text-[1.05rem] leading-snug [&_b]:font-bold">
-            {c.lowLine(d.low.length, new Set(d.low.map((x) => x.market)).size)}
-          </p>
-          <p className="mt-2 max-w-[70ch] text-sm text-muted">{s.has_msp && !s.buying_open ? `${c.closedNote} ` : ''}{c.caveat}</p>
-        </section>
-
-        <section aria-labelledby="map-h" className="mt-6 border-t-2 border-ink pt-2">
-          <h2 id="map-h" className="pb-2 text-[0.95rem] font-bold">{c.map(name)}</h2>
-          <Suspense fallback={<div className="h-80 w-full border border-rule bg-paper-dim p-3 text-sm text-muted lg:h-[30rem]">{c.mapLoading}</div>}>
-            <MandiMap points={d.map} name={m} onOpen={(x) => navigate(mandiHref(x))}
-                      label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported, region: c.mapRegion(name),
-                               price: c.mapPrice, open: c.mapOpen, tap: c.mapTap,
-                               loading: c.mapLoading, failed: c.mapFailed }} />
-          </Suspense>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-xs text-muted">
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-panchang" />{c.legendLow(s.has_msp && s.buying_open)}</li>
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[1.5px] border-ink bg-marigold" />{c.legendCheck}</li>
-            <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-2.5 bg-ink" />{c.legendReported}</li>
-          </ul>
-        </section>
-
         <section aria-labelledby="arr-h" className="mt-6 border-t-2 border-ink pt-2">
           <h2 id="arr-h" className="text-[0.95rem] font-bold">{c.arrivals}</h2>
           {arrival ? <>
@@ -331,7 +423,31 @@ export default function Dashboard() {
             <ArrivalSeason crop={d.crop} s={arrival} namesHi={d.names_hi} />
           </> : <p className="text-sm text-muted">{c.noArrivals(name)}</p>}
         </section>
+      </>}
 
+      {view === 'markets' && <MarketExplorer key={crop} data={d} renderMap={(points, nameOf, onOpen, listHref) => (
+        <section aria-labelledby="map-h" className="mt-4">
+          <h2 id="map-h" className="pb-2">{c.map(name)}</h2>
+          <RouteBoundary key={crop} fallback={<div className="surface p-4">
+            <p role="status">{c.mapFailed}</p>
+            <Link className="action-outline mt-3" state={location.state} to={listHref}>{hi ? 'मंडी की सूची खोलें' : 'Open mandi list'}</Link>
+          </div>}>
+            <Suspense fallback={<p role="status">{c.mapLoading}</p>}>
+              <MandiMap listHref={listHref} listLabel={hi ? 'मंडी की सूची खोलें' : 'Open mandi list'} points={points} name={nameOf} onOpen={onOpen}
+                        label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported, region: c.mapRegion(name),
+                                 price: (p, date) => date ? c.mapPrice(p,date) : (hi ? 'सरकारी MSP ' : 'Government MSP ') + rupees(p), open: c.mapOpen, tap: c.mapTap,
+                                 loading: c.mapLoading, failed: c.mapFailed }} />
+            </Suspense>
+          </RouteBoundary>
+          <ul className="flex flex-wrap gap-4 pt-2 text-sm text-muted">
+            <li>■ {c.legendLow(s.has_msp && s.buying_open)}</li>
+            <li>▣ {c.legendCheck}</li>
+          </ul>
+        </section>
+      )} />}
+
+      {view === 'checks' && <>
+        <AskData />
         <section aria-labelledby="rep-h" className="mt-6 border-t-2 border-ink pt-2">
           <h2 id="rep-h" className="pb-2 text-[0.95rem] font-bold">{c.reporting(name)}</h2>
           <ol className="grid grid-cols-7 border-l border-t border-rule">
@@ -423,8 +539,12 @@ export default function Dashboard() {
           )}
           {more('odd', d.unusual.length)}
         </section>
+        <details className="surface mt-6 p-4 sm:p-5">
+          <summary className="font-bold">{hi ? 'सवालों और शिकायतों की गिनती' : 'Question and complaint counts'}</summary>
         <Asking lang={lang} />
         <Complaints lang={lang} />
+        </details>
+      </>}
       </div>
 
       <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">

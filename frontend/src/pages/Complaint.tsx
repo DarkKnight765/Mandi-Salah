@@ -110,7 +110,7 @@ export default function Complaint() {
         )}
         {r && <p className="mt-2 text-sm text-muted">{r.counted ? c.counted : c.notCounted}</p>}
       </div>
-      <p className="mt-8"><Link to="/" className="underline underline-offset-4">{c.back}</Link></p>
+      <p className="mt-8"><Link to="/ask" className="underline underline-offset-4">{c.back}</Link></p>
     </main>
   )
 }
