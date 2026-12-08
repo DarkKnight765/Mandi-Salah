@@ -168,3 +168,21 @@ def check(con, f: dict) -> list[dict]:
             out.append({"key": "msp", "ok": False, "msp": st["msp_rs_per_qtl"], "rate": round(rate),
                         "helpline": rules.load("msp")["up_centres"]["helpline"]})
     return out
+
+
+def complaint(con, f: dict, checks: list[dict]) -> dict | None:
+    """The complaint a failed check supports, picked by code: a charge above the usual rate, or less paid than the
+    slip's own sums give, is an extra deduction (mandi_fee); a total below weight x rate is "other". A low rate or one
+    under MSP is not a complaint (selling below MSP at a mandi breaks no rule): those checks already say what to do.
+    None when nothing went against the farmer. Where: the mandi on the slip, with its district."""
+    failed = {c["key"]: c for c in checks if c["ok"] is False}
+    because = [k for k in ("commission", "labour", "weighing") if k in failed]
+    because += ["net"] if failed.get("net", {}).get("diff", 0) < 0 else []
+    problem = "mandi_fee" if because else None
+    if failed.get("gross", {}).get("diff", 0) < 0:
+        because.append("gross")
+        problem = problem or "other"
+    if not problem:
+        return None
+    m = find_mandi(con, f.get("mandi_text"))
+    return {"problem": problem, "place": "mandi", "district": m["district"] if m else None, "because": because}

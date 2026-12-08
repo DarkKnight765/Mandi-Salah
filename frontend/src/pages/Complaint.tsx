@@ -1,8 +1,8 @@
 // A farmer's complaint, routed: the AI (or keyword rules) only picks the problem and where it happened; the offices
 // and numbers come from a sourced list. Nothing is forwarded; officials see only a count (problem, district, day).
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
-import { sendComplaint, type ComplaintReply } from '../lib/api'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { sendComplaint, type ComplaintPick, type ComplaintReply } from '../lib/api'
 import { day, useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
 
@@ -13,7 +13,8 @@ const copy = {
     examples: ['सीतापुर क्रय केंद्र पर 10 दिन से धान का पैसा नहीं आया', 'barabanki mandi me vyapari ne kam tola', 'kray kendra band mila, hardoi', 'आढ़ती ने कमीशन के नाम पर ज़्यादा पैसा काटा'],
     order: 'Contact them in this order', keep: 'Keep ready', call: 'Call', open: 'Open', source: 'Source',
     assumed: 'our assumption: no complaint line of its own was found',
-    by: (b: string) => (b === 'rules' ? 'Problem picked by keyword rules.' : `Problem picked by AI (${b}); the offices and numbers come from our checked list.`),
+    by: (b: string) => (b === 'rules' ? 'Problem picked by keyword rules.' : b === 'slip' ? 'Problem picked by code from your sale slip’s checks; the offices and numbers come from our checked list.' : `Problem picked by AI (${b}); the offices and numbers come from our checked list.`),
+    fromSlip: 'From your sale slip:',
     counted: 'We don’t forward complaints. Only a count (the kind of problem, the district and the day) reaches officials, never your words.',
     notCounted: 'We don’t forward complaints, and nothing about this one was kept.', back: '← Ask about selling',
   },
@@ -23,7 +24,8 @@ const copy = {
     examples: ['सीतापुर क्रय केंद्र पर 10 दिन से धान का पैसा नहीं आया', 'बाराबंकी मंडी में व्यापारी ने कम तौला', 'हरदोई में क्रय केंद्र बंद मिला', 'आढ़ती ने कमीशन के नाम पर ज़्यादा पैसा काटा'],
     order: 'इसी क्रम में संपर्क करें', keep: 'साथ रखें', call: 'फ़ोन करें', open: 'खोलें', source: 'स्रोत',
     assumed: 'हमारा अनुमान: इसकी अपनी शिकायत लाइन नहीं मिली',
-    by: (b: string) => (b === 'rules' ? 'समस्या तय शब्दों से पहचानी गई।' : `समस्या AI (${b}) ने पहचानी; दफ़्तर और नंबर हमारी जाँची सूची से हैं।`),
+    by: (b: string) => (b === 'rules' ? 'समस्या तय शब्दों से पहचानी गई।' : b === 'slip' ? 'समस्या आपकी बिक्री पर्ची की जाँच से कोड ने चुनी; दफ़्तर और नंबर हमारी जाँची सूची से हैं।' : `समस्या AI (${b}) ने पहचानी; दफ़्तर और नंबर हमारी जाँची सूची से हैं।`),
+    fromSlip: 'आपकी बिक्री पर्ची से:',
     counted: 'हम शिकायत आगे नहीं भेजते। अधिकारियों तक सिर्फ़ गिनती (समस्या का प्रकार, ज़िला और दिन) पहुँचती है, आपके शब्द कभी नहीं।',
     notCounted: 'हम शिकायत आगे नहीं भेजते, और इस शिकायत का कुछ भी नहीं रखा गया।', back: '← बिक्री के बारे में पूछें',
   },
@@ -47,6 +49,20 @@ export default function Complaint() {
     sendComplaint(q.trim(), lang).then(setR).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
   }
   const submit = (e: FormEvent) => { e.preventDefault(); send(text) }
+
+  // opened from a failed slip check: the problem was picked by code; asked once, then the page forgets it (a reload
+  // must not count it again)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const asked = useRef(false)
+  useEffect(() => {
+    const pick = (location.state as { pick?: ComplaintPick } | null)?.pick
+    if (!pick || asked.current) return
+    asked.current = true
+    navigate(location.pathname, { replace: true, state: null })
+    setBusy(true)
+    sendComplaint('', lang, pick).then(setR).catch((e: Error) => setError(e.message)).finally(() => setBusy(false))
+  }, [location, navigate, lang])
 
   return (
     <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
@@ -82,7 +98,7 @@ export default function Complaint() {
         {r && (
           <article className="mt-5 border-2 border-ink">
             <header className="border-b border-ink bg-paper-dim px-4 py-2">
-              <h2 className="text-[1.15rem] font-bold">{r.label}</h2>
+              <h2 className="text-[1.15rem] font-bold">{r.by === 'slip' && <span className="block text-xs font-semibold text-muted">{c.fromSlip}</span>}{r.label}</h2>
               {(r.where || r.district_label) && <p className="text-sm text-muted">{[r.where, r.district_label].filter(Boolean).join(' · ')}</p>}
             </header>
             <div className="px-4 py-3">

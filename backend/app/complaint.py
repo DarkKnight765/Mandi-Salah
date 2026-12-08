@@ -64,6 +64,15 @@ def understand(text: str) -> dict:
     return {"problem": got[0], "place": got[1], "district": rules_parser.parse(text).district, "by": by}
 
 
+def given(problem: str, place: str, district: str | None) -> dict | None:
+    """A complaint picked by code elsewhere (a failed slip check), checked against the same lists; the district is
+    read with the parser's dictionary, so only one of UP's 75 districts (or none) is kept."""
+    if problem not in data()["problems"] or place not in PLACES:
+        return None
+    return {"problem": problem, "place": place, "district": rules_parser.parse(district).district if district else None,
+            "by": "slip"}
+
+
 def reply(u: dict, lang: str) -> dict:
     """The routed answer in the page's language (en, else Hindi): the offices in order, and what to keep ready."""
     lang = "en" if lang == "en" else "hi"
