@@ -171,6 +171,42 @@ def test_api_end_to_end_with_rules_parser(con, roads, monkeypatch, tmp_path):
     assert all(not d["hi"].isascii() for d in districts)
 
 
+@pytest.mark.parametrize("channel", ["web", "web_voice"])
+def test_ask_prompts_for_a_district_when_only_a_town_was_named(con, roads, monkeypatch, tmp_path, channel):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "db_path", tmp_path / "t.db")
+    monkeypatch.setattr(main, "today_ist", lambda: TODAY)
+    monkeypatch.setattr(main.llm, "client", lambda: None)
+    # Even if the model infers the town's district, the farmer still gets to select it.
+    monkeypatch.setattr(main.parse, "parse_query", lambda _: Slots(
+        crop="potato", quantity=40, unit="qtl", village="khurjah", district="Bulandshahr"))
+    looked_up = []
+    monkeypatch.setattr(geo, "nominatim", lambda client, query, **kw: looked_up.append(query))
+    api = TestClient(main.app)
+    body = {"text": "मेरे पास 40 क्विंटल आलू है, khurjah में, आज बेचूं या रुकूं?", "channel": channel}
+
+    prompt = api.post("/api/ask", json=body).json()
+    assert prompt["status"] == "need_more" and prompt["missing"] == ["location"]
+    assert len(prompt["districts"]) == 75 and prompt["slots"]["village"] is None
+    assert prompt["slots"]["district"] is None and looked_up == []
+    assert con.execute("SELECT count(*) FROM advice_log").fetchone()[0] == 0
+
+    # A known district with no coordinates also stays on the form. The device pin can still complete it.
+    retry = api.post("/api/ask", json={**body, "slots": {"district": "Bulandshahr"}}).json()
+    assert retry["status"] == "need_more" and retry["missing"] == ["location"]
+    assert looked_up == ["Bulandshahr, Uttar Pradesh"]
+    pinned = api.post("/api/ask", json={**body, **NEAR}).json()
+    assert pinned["status"] == "ok" and pinned["facts"]["origin"]["how"] == "device"
+
+    result = api.post("/api/ask", json={**body, "slots": {"district": "Lucknow"}}).json()
+    assert result["status"] == "ok" and result["facts"]["origin"]["label"] == "Lucknow"
+    assert result["slots"]["village"] is None and result["facts"]["qty_qtl"] == 40
+
+
 def test_a_link_outlives_a_restart_by_carrying_its_question(con, roads, monkeypatch, tmp_path):
     """Render keeps no disk: a redeploy or a wake-up loses the saved answers, so the link's ?q= rebuilds one."""
     import base64

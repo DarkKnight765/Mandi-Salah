@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, pg, questions, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
-from .engine import lookup, places, rules
+from .engine import geo, lookup, places, rules
 from .engine.decide import decide, outlook_at, today_ist
 from .language import compose, followup, llm, parse, rules_parser, stt
 from .language.slots import Slots
@@ -76,6 +76,12 @@ class AskIn(BaseModel):
 
 DISTRICT_OPTIONS = [{"en": name, "hi": brief.district_name(name, "hi")}
                     for districts in places.DIVISIONS.values() for name in districts]
+_DISTRICT_NAMES = {places.district_key(d["en"]): d["en"] for d in DISTRICT_OPTIONS}
+
+
+def need_more(slots: Slots, missing: list[str]) -> dict:
+    return {"status": "need_more", "missing": missing, "slots": slots.model_dump(),
+            "districts": DISTRICT_OPTIONS if "location" in missing else []}
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])   # HEAD for uptime pingers
@@ -95,14 +101,25 @@ def ask(body: AskIn):
             slots = Slots(**{**slots.model_dump(), **body.slots})
         except ValidationError as e:
             raise HTTPException(422, str(e))
+    web_question = bool(body.text) and body.channel in ("web", "web_voice")
+    if web_question:
+        slots.village = None
+        district = _DISTRICT_NAMES.get(places.district_key(slots.district or ""))
+        picked = (body.slots or {}).get("district")
+        slots.district = district if district and (picked or rules_parser.names(body.text, district)) else None
     origin = ({"lat": body.lat, "lon": body.lon, "label": "your location", "how": "device"}
               if body.lat is not None and body.lon is not None else None)
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
     if missing:
-        return {"status": "need_more", "missing": missing, "slots": slots.model_dump(),
-                "districts": DISTRICT_OPTIONS if "location" in missing else []}
+        return need_more(slots, missing)
 
-    advice_id, record = advise(db.connect(), slots, origin, channel=body.channel, query=body.text, lang=body.lang)
+    con = db.connect()
+    if web_question and not origin and slots.quantity is not None:
+        with make_client(20) as client:
+            origin = geo.locate(con, client, district=slots.district)
+        if origin is None:
+            return need_more(slots, ["location"])
+    advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang)
     return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}
 
 
