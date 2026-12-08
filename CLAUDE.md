@@ -46,6 +46,8 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (h) for a scheme question, pick one quoted passage by id (`schemes.py`); the reply is the passage as written.
   - (i) for a complaint, pick the problem and where it happened from fixed lists (`complaint.py`); the offices and
     numbers come from `data/complaints.yaml`.
+  - (j) copy the MSP figures of a new PIB release into fixed fields (`rule_watch.py`, each evening); code keeps
+    only figures written in the release and compares them with `msp.yaml`. Nothing changes a rule: a person does.
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -841,6 +843,25 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - Checked locally against Neon and Groq (4 questions counted; the reworded line passed both checks) at 390 and
     1440 px in both languages; the test rows were removed.
   - 207 tests.
+- [x] (8 Dec) **Rule watcher** (`rule_watch.py`, run by `scripts/collect_daily.cmd` before the price pull; its
+  failure never stops the pull). It only reports: `data/rule_watch.json` (not in git) and lines in the collector
+  log, `CHECK:` first.
+  - Code only: every PIB release `msp.yaml` cites (PRID 2260618 Kharif, 2316941 Rabi) is read again, and each figure
+    we take from it must still be written there. First run: 18 of 18 found.
+  - New releases: PIB Delhi's month so far (`AllRelease.aspx`, English and Hindi; about 560 by 8 Dec) plus its RSS
+    feeds (the latest 20, for the month's first evening). Titles are matched on MSP words, or buying words with a
+    crop word; each word must start a word (धान sits inside प्रधानमंत्री). A matching release is read once; one
+    the LLM couldn't read is tried again the next evening.
+  - The LLM copies `{name, msp_rs, season}`; code drops any figure not written in the text, maps the printed name
+    with the crop catalogue's words ("sesamum" added to sesame) and gives a verdict per figure: match (any of the
+    crop's MSPs, so no variety is needed), differs, newer season (time to update), older season, not in our rules.
+  - Measured on the two real releases: the first prompt copied last season's column (paddy 2369 for 2441), because
+    the flattened table hid the headers. Rows and cells are now kept apart, and the prompt says the announced MSP
+    comes first in a row. Then gpt-oss-20b: 6 of 6 runs right (Kharif 13 of 13 of our figures, Rabi 5 of 5; Ragi,
+    Moong, Sunflower, Nigerseed, Safflower "not in our rules"; no false alarm), about 1.4 s each. 120b was over its
+    daily token cap that afternoon, so it is unmeasured on the final prompt.
+  - The scheduled task runs the main checkout's code: it takes effect once this is merged and pulled there.
+  - 210 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

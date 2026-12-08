@@ -17,6 +17,11 @@ set "WT=C:\Users\harsh\.mandi-salah-publish"
 set "DRY="
 if /i "%~1"=="--publish" goto publish
 if /i "%~1"=="--dry-run" (set "DRY=--dry-run" & goto publish)
+rem The rule watcher checks data\rules\msp.yaml against PIB (app\rule_watch.py): it reads the releases the file cites
+rem again and scans the month's releases for MSP news. It only reports (data\rule_watch.json and this log, CHECK lines
+rem first) and never stops the price pull.
+echo [!date! !time!] rule watch>> "%LOG%"
+"%PY%" -m app.rule_watch >> "%LOG%" 2>&1
 for /l %%i in (1,1,3) do (
   echo [!date! !time!] datagov pull, try %%i>> "%LOG%"
   "%PY%" -m app.collectors.run datagov >> "%LOG%" 2>&1 && goto publish
