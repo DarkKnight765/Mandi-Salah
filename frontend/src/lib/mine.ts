@@ -8,7 +8,9 @@ import { eraseMy, loadMy, saveMy, signInGoogle, type Advice, type AnswerLang, ty
 export interface Mine { slots: Partial<Slots>; lat?: number; lon?: number; place: string; lang: AnswerLang; qtl?: number; since?: number }
 /** a sale the farmer recorded, typed or from a checked slip: every figure is theirs (paid and freight are optional) */
 export interface Sale { id: string; at: string; crop: string; qty: number; rate: number; mandi: string; paid?: number; freight?: number; saved: number }
-export interface Past { id: string; q?: string; at: string; crop: string; qty?: number; place: string; action: string; best?: string }
+/** net: the advised take-home a quintal (the purchase centre's when that is the advice), kept here so a sale can be set
+ *  against it after the server's own copy of the answer is gone */
+export interface Past { id: string; q?: string; at: string; crop: string; qty?: number; place: string; action: string; best?: string; net?: number }
 /** everything My Mandi keeps; mineAt is when the crop, load and place were last saved or removed, so the newest wins */
 export interface Doc { mine: Mine | null; mineAt: number; past: Past[]; sales: Sale[]; gone: string[] }
 export interface Account { token: string; name: string }
@@ -83,8 +85,10 @@ const same = (x: Past, p: Past) => x.id === p.id || (x.at === p.at && x.crop ===
 
 /** every answer opened on this phone, newest first (20 kept); the same question on the same day keeps only the latest */
 export function remember(a: Advice) {
-  const p: Past = { id: a.id, q: a.q, at: a.facts.today, crop: a.facts.crop, qty: a.facts.qty_qtl, place: placeOf(a),
-                    action: a.facts.action, best: a.facts.best_mandi }
+  const f = a.facts
+  const net = f.action === 'sell_msp' && f.msp_centre ? f.msp_centre.net_per_qtl : f.options?.find((o) => o.market === f.best_mandi)?.net_per_qtl
+  const p: Past = { id: a.id, q: a.q, at: f.today, crop: f.crop, qty: f.qty_qtl, place: placeOf(a), action: f.action, best: f.best_mandi,
+                    ...(net != null ? { net } : {}) }
   const old = pastAnswers()
   const next = [p, ...old.filter((x) => !same(x, p))].slice(0, 20)
   if (JSON.stringify(next) === JSON.stringify(old)) return

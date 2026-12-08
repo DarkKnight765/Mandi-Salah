@@ -164,16 +164,20 @@ function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null
       const p = past.find((x) => x.crop === s.crop && x.at <= s.at && daysBetween(x.at, s.at) <= 7)
       if (!p || asked.current.has(s.id)) continue
       asked.current.add(s.id)
+      // the take-home kept with the answer here survives a server restart; the server's copy adds the transport offer
+      const kept: Compare | null = p.net != null
+        ? { gone: false, date: p.at, action: p.action, best: p.best, centre: p.action === 'sell_msp', net: p.net } : null
+      if (kept) setCmp((x) => ({ ...x, [s.id]: kept }))
       getAnswer(p.id, undefined, p.q).then((r) => {
         const f = r.facts
         const best = f.options?.find((o) => o.market === f.best_mandi)
         const centre = f.action === 'sell_msp' && f.msp_centre
         const net = centre ? f.msp_centre!.net_per_qtl : best?.net_per_qtl
         // a link worked out again uses today's prices, not that day's: no comparison then
-        const out: Compare = r.rebuilt || net == null ? { gone: true }
+        const out: Compare = r.rebuilt || net == null ? kept ?? { gone: true }
           : { gone: false, date: f.today, action: f.action, best: f.best_mandi, centre: !!centre, net, at: f.options?.find((o) => o.market === s.mandi) }
         setCmp((x) => ({ ...x, [s.id]: out }))
-      }).catch(() => {})
+      }).catch(() => { if (!kept) setCmp((x) => ({ ...x, [s.id]: { gone: true } })) })
     }
   }, [list])
 
