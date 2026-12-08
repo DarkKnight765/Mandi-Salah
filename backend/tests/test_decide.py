@@ -377,3 +377,45 @@ def test_slips_among_the_neighbours_never_become_the_advice(con, monkeypatch):
     assert flagged == {"Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}
     assert f["best_mandi"] in ("N3 APMC", "Near APMC") and not f["price_check"]
     assert not lookup.slip_test(False, [500, 600, 600, 700, 1400])(1400)   # potato, onion: east UP is dearer, fine
+
+
+def test_dashboard_market_plan_preserves_origin_and_whole_load_costs(con, roads):
+    from app.market_plan import MarketRequest, market_plan
+
+    req = MarketRequest(crop="potato", lat=NEAR["lat"], lon=NEAR["lon"])
+    nearby = market_plan(con, None, req, TODAY)
+    assert nearby["facts"] is None
+    assert {r["market"]: r["road_km"] for r in nearby["nearby"]} == {"Near APMC": 2.0, "Far APMC": 30.0}
+    assert nearby["nearby"][0]["classes"]["Other|FAQ"] == 1300
+    load = req.model_copy(update={"quantity": 40, "unit": "qtl", "vehicle": "tractor_trolley"})
+    facts = market_plan(con, None, load, TODAY)["facts"]
+    assert facts["best_mandi"] == "Far APMC"
+    assert facts["options"][0]["net_total"] == 52780
+    # a plan for a load is advice: logged like the mandi page's, with no question words
+    assert [tuple(r) for r in con.execute("SELECT channel, farmer_query FROM advice_log")] == [("market_plan", None)]
+
+
+def test_market_plan_refuses_an_unresolved_start(con):
+    from fastapi import HTTPException
+    from app.market_plan import MarketRequest, market_plan
+
+    with pytest.raises(HTTPException) as error:
+        market_plan(con, None, MarketRequest(crop="potato", district="Unknown place"), TODAY)
+    assert error.value.status_code == 422
+
+
+def test_market_plan_without_a_load_flags_slips_as_the_engine_does(con, monkeypatch):
+    # mustard near Lucknow, Dec 2026: with no load the finder lists raw prices, so they carry the engine's flag
+    from app.market_plan import MarketRequest, market_plan
+
+    near = [("Far APMC", 18000), ("S1 APMC", 17900), ("S2 APMC", 15000), ("N3 APMC", 8100), ("Near APMC", 7500)]
+    far = [("Agra APMC", 8000), ("X1 APMC", 7800), ("X2 APMC", 8200), ("X3 APMC", 7900)]
+    con.executemany("INSERT INTO mandis (name, district, lat, lon, geocode_source) VALUES (?, ?, ?, ?, 'test')", [
+        ("S1 APMC", "Lucknow", 26.80, 81.10), ("S2 APMC", "Lucknow", 26.95, 80.80), ("N3 APMC", "Unnao", 26.70, 81.00),
+        ("X1 APMC", "Agra", 27.50, 78.50), ("X2 APMC", "Agra", 27.00, 78.20), ("X3 APMC", "Varanasi", 25.30, 83.00)])
+    db.upsert_prices(con, [price(m, "x", TODAY - timedelta(days=1), v, commodity="Mustard") for m, v in near + far])
+    monkeypatch.setattr(geo, "road_km", lambda con, client, origin, mandis: {
+        m["market"]: (geo.haversine_km(origin["lat"], origin["lon"], m["lat"], m["lon"]) * 1.3, "road") for m in mandis})
+    rows = market_plan(con, None, MarketRequest(crop="mustard", lat=NEAR["lat"], lon=NEAR["lon"]), TODAY)["nearby"]
+    assert {r["market"]: r["unusual"] for r in rows} == {
+        "Far APMC": True, "S1 APMC": True, "S2 APMC": True, "N3 APMC": False, "Near APMC": False}

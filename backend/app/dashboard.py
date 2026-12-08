@@ -11,7 +11,7 @@ from statistics import mean, median
 from . import crops as catalogue
 from .engine import msp
 from .engine.geo import haversine_km
-from .engine.lookup import slip_test
+from .engine.lookup import class_slips, slip_test
 
 UNUSUAL = 0.4          # same rule as the farmer answer: more than 40% off nearby mandis' median that day = check it
 LOW = 0.2              # 20-40% below nearby mandis, same variety and grade, same day = a low-price hotspot
@@ -113,13 +113,21 @@ def build(con, today: date, days: int = 7, crop: str = "paddy") -> dict:
             continue
         points.setdefault(r["market"], {"market": r["market"], "district": r["district"], "lat": r["lat"],
                                             "lon": r["lon"], "below_gap": None, "low_gap": None, "unusual": False})
-        d0 = latest_day.setdefault(r["market"], [r["date"], []])
+        d0 = latest_day.setdefault(r["market"], [r["date"], [], {}])
         if r["date"] > d0[0]:
-            d0[:] = [r["date"], []]
+            d0[:] = [r["date"], [], {}]
         if r["date"] == d0[0]:
             d0[1].append(r["modal_price"])
-    for market, (d0, vals) in latest_day.items():
-        points[market].update(date=d0, price=round(median(vals)))
+            cls = f"{r['variety'] or ''}|{r['grade'] or ''}"
+            d0[2].setdefault(cls, []).append(r["modal_price"])
+    for market, (d0, vals, classes) in latest_day.items():
+        points[market].update(date=d0, price=round(median(vals)),
+                              classes={cls: median(prices) for cls, prices in classes.items()})
+    # each point's latest classes against every point's: the engine's slip test, for the farmers' mandi finder
+    # (the map's own "price to check" mark stays the list's, above)
+    slip = class_slips(st0.get("has_msp", False), list(points.values()))
+    for p in points.values():
+        p["slip"] = any(slip(c, v) for c, v in p.get("classes", {}).items())
     for key, items in (("below_gap", below), ("low_gap", low)):
         for b in items:
             if b["market"] in points:

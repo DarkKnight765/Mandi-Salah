@@ -12,6 +12,15 @@ export default function Ask() {
   const { lang } = useUi()
   const c = copy[lang]
   const navigate = useNavigate()
+  const [guided, setGuided] = useState(false)
+  // the crop-details form asks for the district before any answer, so it loads UP's 75 districts itself
+  const [districts, setDistricts] = useState<{ en: string; hi: string }[]>([])
+  useEffect(() => {
+    if (!guided || districts.length) return
+    const ctl = new AbortController()
+    fetch('/api/schemes/districts', { signal: ctl.signal }).then((r) => (r.ok ? r.json() : [])).then(setDistricts).catch(() => {})
+    return () => ctl.abort()
+  }, [guided, districts.length])
   const [text, setText] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
   const [locState, setLocState] = useState<'idle' | 'busy' | 'fail'>('idle')
@@ -42,11 +51,12 @@ export default function Ask() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim() && !need) return
+    if (!guided && !text.trim() && !need) return
     setBusy(true); setError('')
     try {
-      const res = await ask({ text: text.trim() || undefined, slots: need ? { ...extra } : undefined,
-        ...(coords ?? {}), channel: spoken ? 'web_voice' : 'web' })
+      const res = await ask({ text: guided ? undefined : text.trim() || undefined, slots: need || guided ? { ...extra } : undefined,
+        ...(guided ? { lang } : {}),
+        ...(coords ?? {}), channel: !guided && spoken ? 'web_voice' : 'web' })
       if (res.status === 'need_more') {
         setNeed(res)
         setExtra({ ...res.slots, unit: res.slots.unit ?? 'qtl' })
@@ -58,7 +68,7 @@ export default function Ask() {
     }
   }
 
-  const missing = new Set(need?.missing ?? [])
+  const missing = new Set(guided ? ['crop', 'quantity', 'location'] : need?.missing ?? [])
   const exits: [string, string, 'green' | 'blue', 'camera' | 'rupee' | 'phone'][] = [
     ['/slip', c.slip, 'green', 'camera'], ['/schemes', c.schemes, 'blue', 'rupee'], ['/complaint', c.complaint, 'blue', 'phone'],
   ]
@@ -75,15 +85,18 @@ export default function Ask() {
       </Sign>
 
       <form onSubmit={submit} aria-busy={busy} className="mt-5 flex flex-col gap-4 panel p-4 sm:p-5">
-        <label className="block">
+        {!guided && <label className="block">
           <span className="label">{c.label}</span>
           <textarea value={text} rows={3} lang="hi" placeholder={EXAMPLES[0]}
                     readOnly={busy} onChange={(e) => updateQuestion(e.target.value, false)}
                     className="field text-[1.125rem]" />
-        </label>
-
+        </label>}
+        <button type="button" className="link self-start" aria-pressed={guided} disabled={busy}
+                onClick={() => { setGuided(!guided); setNeed(null); setError(''); setExtra({ unit: 'qtl' }) }}>
+          {guided ? (lang === 'hi' ? 'सवाल लिखें' : 'Type a question') : (lang === 'hi' ? 'फ़सल का विवरण भरें' : 'Enter crop details')}
+        </button>
         <div className="flex flex-wrap gap-2.5">
-          {mic.supported && (
+          {!guided && mic.supported && (
             <button type="button" onClick={() => mic.toggle(text.trim())} aria-pressed={listening}
                     className={`btn btn-line ${listening ? '!border-reflect !bg-reflect !text-asphalt' : ''}`}>
               <Icon name="mic" className={`size-5 ${listening ? 'motion-safe:animate-pulse' : ''}`} />
@@ -100,7 +113,7 @@ export default function Ask() {
         )}
         {locState === 'fail' && <Note kind="caution" role="alert">{c.locateFail}</Note>}
 
-        <div>
+        {!guided && <div>
           <p className="label">{c.try}</p>
           <ul className="flex flex-col gap-1.5">
             {EXAMPLES.map((ex) => (
@@ -112,11 +125,11 @@ export default function Ask() {
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
 
-        {need && need.missing.some((field) => field !== 'location' || !coords) && (
+        {(guided || need?.missing.some((field) => field !== 'location' || !coords)) && (
           <fieldset className="flex flex-col gap-3 rounded-[8px] border-2 border-caution bg-beacon/[0.07] p-3.5 pt-2">
-            <legend className="flex items-center gap-1.5 px-1 font-bold text-caution"><Icon name="warn" className="size-4" />{c.more}</legend>
+            <legend className="flex items-center gap-1.5 px-1 font-bold text-caution">{guided ? (lang === 'hi' ? 'आपकी फ़सल और जगह' : 'Your crop and starting place') : <><Icon name="warn" className="size-4" />{c.more}</>}</legend>
             {missing.has('crop') && (
               <label className="block"><span className="label">{c.crop}</span>
                 <select required className="field" value={extra.crop ?? ''} onChange={(e) => setExtra({ ...extra, crop: e.target.value })}>
@@ -137,12 +150,12 @@ export default function Ask() {
             )}
             {missing.has('location') && !coords && (
               <div>
-                <p id="district-prompt" role="alert" className="mb-2">{need.slots.district ? c.districtUnavailable : c.chooseDistrict}</p>
+                {need && <p id="district-prompt" role="alert" className="mb-2">{need.slots.district ? c.districtUnavailable : c.chooseDistrict}</p>}
                 <label htmlFor="ask-district" className="label">{c.where}</label>
-                <select id="ask-district" ref={districtSelect} required aria-describedby="district-prompt" className="field"
+                <select id="ask-district" ref={districtSelect} required aria-describedby={need ? 'district-prompt' : undefined} className="field"
                         value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
                   <option value="" disabled>{c.pick}</option>
-                  {[...need.districts].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map((d) => (
+                  {[...(need?.districts ?? districts)].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map((d) => (
                     <option key={d.en} value={d.en}>{d[lang]}</option>
                   ))}
                 </select>

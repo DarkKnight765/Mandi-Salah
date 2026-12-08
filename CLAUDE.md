@@ -918,6 +918,31 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   style by day. Saved on the phone (`ui-mode`, `ui-field`) and set before the first paint by a script in
   `index.html`. Below 400 px the wordmark shows one name, so the look and language buttons fit (checked 320-1440 px,
   every route at 360 px by day). `DESIGN.md` doesn't describe the looks yet.
+- [x] (8 Dec) **Farmer planning tools** (PR #51 by a teammate, reviewed and fixed before merging):
+  - **Mandi finder** (`/dashboard?view=markets`, `POST /api/market-plan`): mandis by distance, price, transport or
+    take-home from a typed place or GPS, with filters and a map. With a load it is `decide()` itself, logged to
+    `advice_log` as channel `market_plan`, like the mandi page.
+  - **On the answer page:** a trader offer or confirmed price weighed against the advice, the price to ask for, and a
+    trip summary to download or share (it names the price's source and leaves out the farmer's location).
+  - **Saved crops** (`/dashboard/saved`, `POST /api/crop-updates`): follow a crop by district and variety, with alerts
+    for a new report, buying opening or a watched price, shown while the app is open. Synced through sign-in, with
+    sales and removals merged under a row lock (`account.merge_account_data`).
+  - **Scheme questionnaire** on `/schemes` (`/api/schemes/discover`): rule-based cards (purchase centre, PSS, potato
+    support, PM-KISAN, PMFBY), each "check eligibility" with its official link. No AI.
+  - **Ask:** a crop-details form alongside the text box.
+  - **Fixed in review:**
+    - Prices shown without a load (the finder, saved-crop reports, the dashboard's map points) now carry the
+      engine's slip test (`lookup.class_slips`), plus the nearby check in the finder. Barabanki mustard at Rs 18,000
+      (UP median ~8,000) had topped the price list unflagged. A slip is sorted last, marked "check this price", and
+      never sets off a price alert.
+    - The finder names its source.
+    - Hindi "take-home" is "हाथ में", not "बचत" (savings).
+    - Saved-crop reports carry Hindi mandi names.
+    - A browser alert is kept only if a test notification shows: Android's Chrome (and the app) refuse page
+      notifications without a service worker, so there it falls back to the page.
+  - **Behaviour change:** answers asked from fields alone (no words) are not reworded by the LLM, which saves Groq's
+    quota.
+  - 224 backend tests and 11 frontend tests; CI now runs lint and the frontend tests too.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

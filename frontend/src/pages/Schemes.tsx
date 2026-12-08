@@ -1,7 +1,7 @@
 // Scheme questions answered with the government's own words: the AI (or keyword rules) only picks which quoted
 // passage answers; the page shows it as written, with its publisher, date and link. Nothing fits: the helpline.
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router'
 import { MicButton } from '../components/FollowUp'
 import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/schemes'
@@ -9,9 +9,29 @@ import { askScheme, listSchemes, type SchemeAnswer, type SchemeSource } from '..
 import { day, useUi } from '../lib/i18n'
 import { useDictation } from '../lib/speech'
 
+const SchemeFinder = lazy(() => import('../components/SchemeFinder'))
+
+function FarmMatches({ initiallyOpen }: { initiallyOpen: boolean }) {
+  const { lang } = useUi()
+  const hi = lang === 'hi'
+  const [visited, setVisited] = useState(initiallyOpen)
+  return (
+    <details open={initiallyOpen} onToggle={event => { if (event.currentTarget.open) setVisited(true) }} className="group mt-6 panel px-4 sm:px-5">
+      <summary className="flex min-h-12 cursor-pointer items-center gap-2 font-bold">
+        <Icon name="chevron" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        {hi ? 'मेरे खेत के लिए योजनाएँ खोजें' : 'Find schemes for my farm'}
+      </summary>
+      {visited && <Suspense fallback={<Loading>{hi ? 'फ़ॉर्म खुल रहा है…' : 'Opening the form…'}</Loading>}>
+        <SchemeFinder />
+      </Suspense>}
+    </details>
+  )
+}
+
 export default function Schemes() {
   const { lang } = useUi()
   const c = copy[lang]
+  const { search } = useLocation()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [a, setA] = useState<SchemeAnswer | null>(null)
@@ -73,6 +93,8 @@ export default function Schemes() {
           <p className="cap mt-3 flex items-center gap-2"><Icon name="phone" className="size-4" />{c.unsure(a.helpline)}</p>
         </>}
       </div>
+
+      <FarmMatches key={search} initiallyOpen={new URLSearchParams(search).has('crop')} />
 
       {sources.length > 0 && (
         <details className="group mt-8 panel px-4 sm:px-5">

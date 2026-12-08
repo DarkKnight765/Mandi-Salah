@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, lazy, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import NightRoad from './components/NightRoad'
 import Shell from './components/Shell'
 import { Loading, Page } from './components/ui'
@@ -13,12 +13,16 @@ import NotFound from './pages/NotFound'
 import SignIn from './pages/SignIn'
 
 // The welcome screen opens even while the API is asleep. Load the crop catalogue once on entry to the tools.
-const CropPages = lazy(async () => { await loadCrops(); return { default: Outlet } })
+const CropPages = lazy(async () => {
+  const [, routes] = await Promise.all([loadCrops(), import('./components/WatchUpdates')])
+  return routes
+})
 const Answer = lazy(() => import('./pages/Answer'))
 const Ask = lazy(() => import('./pages/Ask'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Evidence = lazy(() => import('./pages/Evidence'))
 const Mandi = lazy(() => import('./pages/Mandi'))
+const SavedCrops = lazy(() => import('./pages/SavedCrops'))
 const Slip = lazy(() => import('./pages/Slip'))
 const Notice = lazy(() => import('./pages/Notice'))
 const My = lazy(() => import('./pages/My'))
@@ -75,6 +79,7 @@ function App() {
             <Route path="ask" element={<Ask />} />
             <Route path="answer/:id" element={<Answer />} />
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="dashboard/saved" element={<SavedCrops />} />
             <Route path="evidence" element={<Evidence />} />
             <Route path="mandi/:market" element={<Mandi />} />
             <Route path="slip" element={<Slip />} />

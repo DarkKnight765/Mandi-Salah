@@ -20,6 +20,9 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, pg, questions, schemes, slip, sms, telegram, whatsapp
+from .market_plan import router as market_plan_router
+from .scheme_discovery import router as scheme_discovery_router
+from .crop_updates import router as crop_updates_router
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import geo, lookup, places, rules
@@ -59,6 +62,9 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Mandi Salah API", lifespan=lifespan)
+app.include_router(crop_updates_router)
+app.include_router(scheme_discovery_router)
+app.include_router(market_plan_router)
 log = logging.getLogger(__name__)
 # our INFO lines (WhatsApp in/out, never phone numbers) next to uvicorn's in the Render log
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
@@ -133,7 +139,7 @@ def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str |
         facts = decide(con, slots, today=today_ist(), origin=origin, client=client)
     # dialect words heard, yet the answer settled on Hindi (too few, or both dialects alike): the answer says so
     unsure = not lang and slots.language == "hi" and bool(query) and any(rules_parser.dialect_scores(query).values())
-    answer = compose.render(facts, lang or slots.language, rephrase=parse.claude_rephrase if llm.client() else None,
+    answer = compose.render(facts, lang or slots.language, rephrase=parse.claude_rephrase if query and llm.client() else None,
                             dialect_fallback=unsure)
     record = json.loads(json.dumps({"facts": facts, "answer": answer}, default=str, ensure_ascii=False))
     record["q"] = ask_code(slots, origin, answer["lang"])
@@ -635,7 +641,10 @@ def my_data_save(body: MyData, request: Request):
     u = _me(request)
     if len(json.dumps(body.data, ensure_ascii=False).encode()) > account.MAX_BYTES:
         raise HTTPException(413, "too much to save")
-    account.save(u, body.data)
+    try:
+        account.save(u, body.data)
+    except ValueError:
+        raise HTTPException(413, "too much to save")
     return {"ok": True}
 
 

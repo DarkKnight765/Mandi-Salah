@@ -1,7 +1,7 @@
 // The officials' mandi watch: the week's MSP picture on a facility sign, the map, arrival season, reporting, and the
 // lists behind them, each downloadable. Every figure is the backend's; the AI only words the brief and picks a list.
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
 import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
@@ -10,10 +10,12 @@ import { Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/dashboard'
 import { getBrief, getChargeSummary, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ChargeSummary, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
 import { findCrop } from '../lib/crops'
+import { startFromAnswer } from '../lib/marketPlan'
 import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
 import { useSceneCrop } from '../lib/theme'
 
+const MarketExplorer = lazy(() => import('../components/MarketExplorer'))
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
 
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
@@ -186,6 +188,8 @@ export default function Dashboard() {
   const { lang } = useUi()
   const c = copy[lang]
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const exploring = params.get('view') === 'markets'
   const navigate = useNavigate()
   const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
   useSceneCrop(crop)
@@ -203,11 +207,12 @@ export default function Dashboard() {
   // the brief loads after the page (one LLM rewording and its check, cached for the day); a failure just hides it
   useEffect(() => {
     let live = true
+    if (exploring) return
     const key = `${crop}-${lang}`
     getBrief(crop, lang).then((b) => live && setBrief({ ...b, key }))
       .catch(() => live && setBrief({ key, text: '', by: '', since: '', today: '' }))
     return () => { live = false }
-  }, [crop, lang])
+  }, [crop, lang, exploring])
 
   if (error && !d) return <Page wide><Note kind="stop" role="alert">{error}</Note></Page>
   if (!d) return <Page wide busy><Loading>{c.loading}</Loading></Page>
@@ -235,6 +240,38 @@ export default function Dashboard() {
   const loading = d.crop !== crop
   const briefHere = brief?.key === `${crop}-${lang}`
   const buying = s.has_msp && s.buying_open
+
+  if (exploring) {
+    const hi = lang === 'hi'
+    return <Page wide>
+      <Title sub={hi ? 'जगह और मात्रा से दूरी, भाव और हाथ में आने वाली रकम की तुलना करें।' : 'Compare reported prices, travel distance and take-home for your load.'}>
+        {hi ? 'मंडियाँ खोजें' : 'Find a mandi'}
+      </Title>
+      <Link className="link mb-3 inline-flex min-h-11 items-center" to={'/dashboard?crop=' + crop}>
+        {hi ? 'मंडी भाव के सार पर जाएँ' : 'Back to market overview'}
+      </Link>
+      <CropSwitch crop={crop} onChange={nextCrop => {
+        const next = new URLSearchParams(params)
+        next.set('crop', nextCrop)
+        next.delete('class')
+        next.delete('buyer')
+        const start = location.state?.marketStart ?? (location.state?.marketAdvice ? startFromAnswer(location.state.marketAdvice) : null)
+        setParams(next, { state: start ? { marketStart: { ...start, variety: '' } } : null })
+      }} />
+      {error ? <Note kind="stop" role="alert">{error}</Note> : loading ? <Loading>{c.loading}</Loading> : (
+        <Suspense fallback={<Loading>{c.loading}</Loading>}>
+          <MarketExplorer key={crop} data={d} renderMap={(points, nameOf, openMarket) => (
+            <Suspense fallback={<Loading>{c.mapLoading}</Loading>}>
+              <MandiMap points={points} name={nameOf} onOpen={openMarket}
+                label={{ below: c.mapBelow, low: c.mapLow, check: c.mapCheck, reported: c.mapReported,
+                  region: c.mapRegion(name), price: (price, date) => date ? c.mapPrice(price, date) : (hi ? 'सरकारी ख़रीद का भाव' : 'Government procurement price'),
+                  open: c.mapOpen, tap: c.mapTap, loading: c.mapLoading, failed: c.mapFailed }} />
+            </Suspense>
+          )} />
+        </Suspense>
+      )}
+    </Page>
+  }
 
   return (
     <Page wide>
@@ -284,6 +321,9 @@ export default function Dashboard() {
               <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-3 shrink-0 rotate-45 scale-[0.8] bg-beacon" />{c.legendCheck}</li>
               <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2.5 shrink-0 border-[2px] border-paper bg-ink" />{c.legendReported}</li>
             </ul>
+            <Link to={'/dashboard?view=markets&crop=' + d.crop} className="link mt-1 inline-flex min-h-11 items-center">
+              {lang === 'hi' ? 'दूरी और भाव से मंडियाँ खोजें' : 'Find mandis by distance and price'}
+            </Link>
           </section>
         </div>
 

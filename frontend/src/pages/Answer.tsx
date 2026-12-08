@@ -16,6 +16,8 @@ import { remember, saveMine } from '../lib/mine'
 import { useSpeaker } from '../lib/speech'
 import { useSceneCrop } from '../lib/theme'
 
+const SaleComparison = lazy(() => import('../components/SaleComparison'))
+const DepartureSummary = lazy(() => import('../components/DepartureSummary'))
 const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
 
 // the price row's own source (CEDA's history fills days the live feed lacks)
@@ -359,6 +361,18 @@ export default function Answer() {
         {f.action === 'sell_msp' && <MspSign f={f} lang={lang} namesHi={data.names_hi} />}
         {gantry}
         {route}
+        {Boolean(f.qty_qtl && (f.options?.length || f.msp_centre)) && (
+          <DetailSection id="tools-h" defer title={lang === 'hi' ? 'बिक्री के विकल्प और यात्रा सार' : 'Compare sale options and plan your trip'}>
+            <Link className="link inline-flex min-h-11 items-center" to={'/dashboard?view=markets&crop=' + f.crop}
+                  state={{ marketAdvice: data }}>
+              {lang === 'hi' ? 'इस माल के लिए पास की मंडियाँ खोजें' : 'Find nearby mandis for this load'}
+            </Link>
+            <Suspense fallback={<Loading>{t.loading}</Loading>}>
+              <SaleComparison key={data.id} advice={data} />
+              {f.action === 'sell_msp' && <DepartureSummary advice={data} dest={dest} />}
+            </Suspense>
+          </DetailSection>
+        )}
         {(f.calendar || !!f.options?.length || (f.hold_wins !== undefined && !!f.hold_days)) && (
           <DetailSection id="forecast-h" title={t.priceOutlook}>
             <div className="flex flex-col gap-4">

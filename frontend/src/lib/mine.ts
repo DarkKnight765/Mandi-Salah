@@ -2,6 +2,7 @@
 // (localStorage).
 // Signed in with Google, the same details are also kept on our server (under a hash of the account ID; no name or
 // email), so every phone where the farmer signs in shows them. Nothing else is sent except the question itself.
+import { mergeWatches, type Watch } from './watch'
 import { eraseMy, loadMy, saveMy, signInGoogle, type Advice, type AnswerLang, type Slots } from './api'
 
 /** qtl: the load in quintals; since: when this load was saved (sales after it count against it) */
@@ -12,7 +13,7 @@ export interface Sale { id: string; at: string; crop: string; qty: number; rate:
  *  against it after the server's own copy of the answer is gone */
 export interface Past { id: string; q?: string; at: string; crop: string; qty?: number; place: string; action: string; best?: string; net?: number }
 /** everything My Mandi keeps; mineAt is when the crop, load and place were last saved or removed, so the newest wins */
-export interface Doc { mine: Mine | null; mineAt: number; past: Past[]; sales: Sale[]; gone: string[] }
+export interface Doc { mine: Mine | null; mineAt: number; past: Past[]; sales: Sale[]; gone: string[]; watches?: Watch[] }
 export interface Account { token: string; name: string }
 
 const MINE = 'my-mandi', PAST = 'my-mandi-history', AT = 'my-mandi-at', ACCOUNT = 'my-mandi-account'
@@ -30,7 +31,20 @@ export const pastAnswers = () => read<Past[]>(PAST, [])
 export const getAccount = () => read<Account | null>(ACCOUNT, null)
 export const getSales = () => read<Sale[]>(SALES, [])
 const gone = () => read<string[]>(GONE, [])
-const doc = (): Doc => ({ mine: getMine(), mineAt: read<number>(AT, 0), past: pastAnswers(), sales: getSales(), gone: gone() })
+const WATCHES = 'my-mandi-watches'
+let memoryWatches: Watch[] = []
+export const watchedCrops = () => mergeWatches(read<Watch[]>(WATCHES, memoryWatches))
+function writeWatches(list: Watch[]) {
+  memoryWatches = list
+  write(WATCHES, list)
+  window.dispatchEvent(new Event('mandi-watches-changed'))
+}
+export function updateWatch(watch: Watch) {
+  writeWatches(mergeWatches(watchedCrops(), [{ ...watch, updated: Date.now() }]))
+  push()
+}
+
+const doc = (): Doc => ({ mine: getMine(), mineAt: read<number>(AT, 0), past: pastAnswers(), sales: getSales(), gone: gone(), watches: watchedCrops() })
 
 // signed in: each change on this phone is copied to the server too (if one fails, the next change copies it)
 function push() {
@@ -41,12 +55,12 @@ function push() {
 export function forgetMine() { drop(MINE); write(AT, Date.now()); push() }
 
 /** save an answer's question (crop, load, place, vehicle, variety, own transport cost) as My Mandi */
-export function saveMine(a: Advice) {
+export function saveMine(a: Advice, since = Date.now()) {
   const { crop, variety, quantity, unit, village, district, vehicle, transport_x } = a.slots
   const o = a.facts.origin
   const pin = o && !(village || district) ? { lat: o.lat, lon: o.lon } : {}
   write(MINE, { slots: { crop, variety, quantity, unit, village, district, vehicle, transport_x }, ...pin,
-                place: placeOf(a), lang: a.answer.lang, qtl: a.facts.qty_qtl, since: Date.now() } satisfies Mine)
+                place: placeOf(a), lang: a.answer.lang, qtl: a.facts.qty_qtl, since } satisfies Mine)
   write(AT, Date.now())
   push()
 }
@@ -75,7 +89,10 @@ export function removeSale(id: string) {
 
 /** the saved load, what has been sold of it since it was saved (this crop), and what is left; null if the load is unknown */
 export function leftOf(m: Mine | null) {
-  const load = m?.qtl ?? (m && (!m.slots.unit || m.slots.unit === 'qtl') ? m.slots.quantity : undefined)
+  // Older profiles kept the entered quantity and unit, before saving the engine's qtl total.
+  const factors: Record<string, number> = { qtl: 1, kg: 0.01, tonne: 10, bag: 0.5 }
+  const factor = factors[m?.slots.unit || 'qtl']
+  const load = m?.qtl ?? (m?.slots.quantity && factor ? m.slots.quantity * factor : undefined)
   if (!m || !load) return null
   const sold = getSales().filter((s) => s.crop === m.slots.crop && s.saved >= (m.since ?? 0)).reduce((t, s) => t + s.qty, 0)
   return { load, sold, left: Math.max(0, Math.round((load - sold) * 100) / 100) }
@@ -103,12 +120,12 @@ export function merge(a: Doc, b: Doc): Doc {
   for (const p of all.sort((x, y) => y.at.localeCompare(x.at)))
     if (past.length < 20 && !past.some((x) => same(x, p))) past.push(p)
   // sales: each once, minus any removed on either phone, newest first
-  const goneIds = [...new Set([...(a.gone ?? []), ...(Array.isArray(b.gone) ? b.gone : [])])].slice(0, 100)
+  const goneIds = new Set([...(a.gone ?? []), ...(Array.isArray(b.gone) ? b.gone : [])])
   const sales: Sale[] = []
   for (const s of [...(a.sales ?? []), ...(Array.isArray(b.sales) ? b.sales : [])].filter((s) => typeof s?.id === 'string'))
-    if (!goneIds.includes(s.id) && !sales.some((x) => x.id === s.id)) sales.push(s)
+    if (!goneIds.has(s.id) && !sales.some((x) => x.id === s.id)) sales.push(s)
   sales.sort((x, y) => y.at.localeCompare(x.at) || y.saved - x.saved)
-  const rest = { past, sales: sales.slice(0, MAX_SALES), gone: goneIds }
+  const rest = { past, sales: sales.slice(0, MAX_SALES), gone: [...goneIds].slice(0, 100), watches: mergeWatches(a.watches, b.watches) }
   return (b.mineAt ?? 0) > a.mineAt ? { mine: b.mine ?? null, mineAt: b.mineAt, ...rest } : { mine: a.mine, mineAt: a.mineAt, ...rest }
 }
 
@@ -121,6 +138,7 @@ function setDoc(d: Doc) {
   write(PAST, d.past)
   write(SALES, d.sales)
   write(GONE, d.gone)
+  if (JSON.stringify(watchedCrops()) !== JSON.stringify(d.watches ?? [])) writeWatches(d.watches ?? [])
   return JSON.stringify(doc()) !== before
 }
 

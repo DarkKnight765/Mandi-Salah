@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import GoogleButton from '../components/GoogleButton'
+import FarmerDashboardTools from '../components/FarmerDashboardTools'
 import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/my'
 import { allCrops } from '../lib/crops'
 import { accountConfig, answerHref, ask, cropSchemes, getAnswer, getMandi, type Advice, type Facts, type MandiView, type Option } from '../lib/api'
-import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+import { cropName, day, mandiName, rupees, useUi, type UiLang } from '../lib/i18n'
 import { useSceneCrop } from '../lib/theme'
 import { addSale, eraseAccount, forgetMine, getAccount, getMine, getSales, leftOf, pastAnswers, pull, remember, removeSale, saveMine,
   setTransport, signIn, signOut, type Mine } from '../lib/mine'
 
+const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 const panel = 'panel p-4 sm:p-5'
 const sourceName = (f: Facts) => f.source === 'ceda' ? 'CEDA Agri Market Data, Ashoka University' : 'Agmarknet via data.gov.in'
@@ -54,7 +56,7 @@ type Compare = { gone: true } | { gone: false; date: string; action: string; bes
 function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null; c: typeof copy.en; lang: UiLang;
                                                    m: (s?: string) => string; onChange: () => void }) {
   const crop = mine.slots.crop ?? ''
-  const [list, setList] = useState(() => getSales().filter((s) => s.crop === crop))
+  const list = useMemo(() => getSales().filter((s) => s.crop === mine.slots.crop), [mine])
   const [open, setOpen] = useState(false)
   const blank = { qty: '', rate: '', mandi: '', other: '', at: today(), paid: '', freight: '' }
   const [form, setForm] = useState(blank)
@@ -87,7 +89,6 @@ function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null
     }
   }, [list])
 
-  const changed = () => { setList(getSales().filter((s) => s.crop === crop)); onChange() }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const qty = Number(form.qty), rate = Number(form.rate)
@@ -97,7 +98,7 @@ function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null
               paid: n(form.paid), freight: n(form.freight) })
     setForm(blank)
     setOpen(false)
-    changed()
+    onChange()
   }
 
   // the newest sale with its transport cost, at a mandi that day's answer costed: offer it as the farmer's own rate
@@ -116,7 +117,7 @@ function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null
   return (
     <section aria-labelledby="sales-h" className={`mt-6 ${panel}`}>
       <h2 id="sales-h" className="h-sec">{c.sales}</h2>
-      {lo && lo.sold > 0 && <p className="mt-1.5 font-bold">{lo.left > 0 ? c.left(num(lo.left), num(lo.load)) : c.allSold}</p>}
+      {lo && lo.sold > 0 && <p className="mt-1.5 font-bold">{lo.left > 0 ? c.left(quantity(lo.left), quantity(lo.load)) : c.allSold}</p>}
       {list.length === 0 && !open && <p className="cap mt-1.5">{c.noSales}</p>}
       {list.length > 0 && (
         <ul className="mt-2">
@@ -126,9 +127,9 @@ function Sales({ mine, a, c, lang, m, onChange }: { mine: Mine; a: Advice | null
             return (
               <li key={s.id} className="border-t border-lane py-2.5 first:border-t-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span><b className="font-bold">{day(s.at, lang)}</b> · {c.saleLine(num(s.qty), rupees(s.rate), s.mandi ? m(s.mandi) : '')}
+                  <span><b className="font-bold">{day(s.at, lang)}</b> · {c.saleLine(quantity(s.qty), rupees(s.rate), s.mandi ? m(s.mandi) : '')}
                     {(s.paid || s.freight) && <span className="text-muted"> ({c.paidLine(s.paid ? rupees(s.paid) : '', s.freight ? rupees(s.freight) : '')})</span>}</span>
-                  <button type="button" onClick={() => { removeSale(s.id); changed() }} className="link min-h-11 text-[0.875rem]">{c.remove}</button>
+                  <button type="button" onClick={() => { removeSale(s.id); onChange() }} className="link min-h-11 text-[0.875rem]">{c.remove}</button>
                 </div>
                 {k && (k.gone ? <p className="cap mt-0.5">{c.noLonger}</p> : <p className="mt-0.5 text-[0.9375rem]">
                   {c.thatDay(day(k.date, lang), (c.acts[k.action] ?? k.action) + (!k.centre && k.best ? `: ${m(k.best)}` : ''), rupees(k.net))}{' '}
@@ -229,11 +230,12 @@ export default function My() {
   const [cfg, setCfg] = useState<{ client_id: string; enabled: boolean } | null>(null)
   const [acc, setAcc] = useState(getAccount)
   const [note, setNote] = useState('')
-  const [salesAt, setSalesAt] = useState(0)          // bumped when a sale or the transport cost changes: ask again
-  const [allSold, setAllSold] = useState(false)
+  const balance = leftOf(mine)
+  const allSold = balance?.left === 0
+  const currentRequest = useRef<{ mine: Mine; request: ReturnType<typeof ask> } | null>(null)
   const past = pastAnswers()
   const first = past[0]
-  const [form, setForm] = useState({ crop: mine?.slots.crop ?? first?.crop ?? 'paddy', qty: String(mine?.slots.quantity ?? first?.qty ?? ''),
+  const [form, setForm] = useState({ crop: mine?.slots.crop ?? first?.crop ?? 'paddy', qty: String(mine ? balance?.load ?? '' : first?.qty ?? ''),
                                      place: mine?.place ?? first?.place ?? '' })
 
   // today's advice for the saved question: the same engine as Ask (logged as channel my_mandi)
@@ -242,11 +244,13 @@ export default function My() {
     let live = true
     // with sales recorded against this load, the advice is for what is left (in quintals)
     const lo = leftOf(mine)
-    setAllSold(!!lo && lo.sold > 0 && lo.left <= 0)
-    if (lo && lo.sold > 0 && lo.left <= 0) return setA(null)
+    if (lo?.left === 0) return
     const slots = lo && lo.sold > 0 ? { ...mine.slots, quantity: lo.left, unit: 'qtl' } : mine.slots
-    ask({ slots, ...(mine.lat != null ? { lat: mine.lat, lon: mine.lon } : {}), lang: mine.lang, channel: 'my_mandi' })
-      .then((r) => {
+    if (currentRequest.current?.mine !== mine) {
+      currentRequest.current = { mine, request: ask({ slots, ...(mine.lat != null ? { lat: mine.lat, lon: mine.lon } : {}),
+        lang: mine.lang, channel: 'my_mandi' }) }
+    }
+    currentRequest.current.request.then((r) => {
         if (!live) return
         if (r.status === 'need_more') return setError(c.needMore)
         setError('')
@@ -257,10 +261,10 @@ export default function My() {
       })
       .catch((e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [mine, editing, c.needMore, salesAt])
+  }, [mine, editing, c.needMore])
 
   // what this phone shows after a sign-in or another phone's save: the saved question again, worked out afresh
-  const reload = () => {
+  function reload() {
     const m = getMine()
     setMine(m)
     setA(null)
@@ -273,10 +277,7 @@ export default function My() {
     accountConfig().then(setCfg).catch(() => {})
     pull().then((changed) => {
       setAcc(getAccount())
-      if (!changed) return
-      const m = getMine()
-      setMine(m)
-      setEditing(!m)
+      if (changed) reload()
     })
   }, [])
   const onToken = (credential: string) => {
@@ -293,11 +294,15 @@ export default function My() {
     ask({ text: `${form.qty} quintal ${name} ${form.place}`, lang: lang === 'hi' ? 'hi' : 'en', channel: 'my_mandi' })
       .then((r) => {
         if (r.status === 'need_more') return setError(c.needMore)
-        saveMine(r)
+        // Editing an unsold or partially sold load must retain the sales already attributed to it.
+        const sameLoad = mine?.slots.crop === r.facts.crop && !allSold
+        saveMine(r, sameLoad ? mine?.since ?? 0 : undefined)
+        const next = getMine()
+        if (next && !leftOf(next)?.sold) currentRequest.current = { mine: next, request: Promise.resolve(r) }
         setA(null)
         setTrend(null)
-        setMine(getMine())
-        setEditing(false)
+        setMine(next)
+        setEditing(!next)
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setBusy(false))
@@ -334,18 +339,24 @@ export default function My() {
             <button type="submit" disabled={busy} className="btn btn-primary px-5">
               {busy ? c.saving : c.save}<Icon name="arrow" turn={90} className="size-4" />
             </button>
+            {mine && <button type="button" disabled={busy} className="btn btn-line" onClick={() => { setError(''); setEditing(false) }}>{c.cancel}</button>}
             <p className="cap">{acc ? c.onAccount : c.onPhone}</p>
           </div>
         </form>
       ) : mine && (
         <div className="flex flex-wrap items-center justify-between gap-3 panel px-4 py-3">
           <p className="text-[1.125rem] font-bold">
-            {[mine.slots.crop && cropName(mine.slots.crop, lang), mine.slots.quantity && `${num(mine.slots.quantity)} ${c.qtl}`, mine.place].filter(Boolean).join(' · ')}
+            {[mine.slots.crop && cropName(mine.slots.crop, lang), balance ? `${quantity(balance.load)} ${c.qtl}` : mine.slots.quantity && `${quantity(mine.slots.quantity)} ${mine.slots.unit ?? c.qtl}`, mine.place].filter(Boolean).join(' · ')}
           </p>
-          <button type="button" onClick={() => setEditing(true)} className="btn btn-line btn-sm">{c.edit}</button>
+          <button type="button" onClick={() => {
+            setForm({ crop: mine.slots.crop ?? 'paddy', qty: String(balance?.load ?? a?.facts.qty_qtl ?? ''), place: mine.place })
+            setEditing(true)
+          }} className="btn btn-line btn-sm">{allSold ? (lang === 'hi' ? 'नया माल जोड़ें' : 'Start a new load') : c.edit}</button>
         </div>
       )}
-      {error && <Note kind="stop" role="alert" className="mt-4">{error}</Note>}
+      {error && <Note kind="stop" role="alert" className="mt-4">{error}
+        {!editing && <button type="button" className="btn btn-line btn-sm ml-2" onClick={reload}>{lang === 'hi' ? 'फिर कोशिश करें' : 'Try again'}</button>}
+      </Note>}
 
       {!editing && mine && !a && !error && !allSold && <div className="mt-5"><Loading>{c.saving}</Loading></div>}
       {!editing && a && f && <>
@@ -354,6 +365,7 @@ export default function My() {
           <p lang={a.answer.lang === 'en' ? 'en' : 'hi'} className="mt-1.5 text-[1.375rem] font-extrabold leading-snug">
             {(a.answer.part_texts?.[0] ?? a.answer.text).split(/(?<=[।.])\s/)[0]}
           </p>
+          {balance && balance.sold > 0 && <p className="mt-2 font-bold">{c.left(quantity(balance.left), quantity(balance.load))}</p>}
           <p className="mt-2 text-[1.0625rem]">
             {f.action === 'sell_msp' && f.msp_centre
               ? c.centreHome(rupees(f.msp_centre.net_per_qtl), rupees(f.msp_centre.gain_per_qtl), m(f.msp_centre.mandi))
@@ -380,8 +392,8 @@ export default function My() {
         )}
       </>}
 
-      {!editing && mine && <Sales mine={mine} a={a} c={c} lang={lang} m={m}
-                                  onChange={() => { setMine(getMine()); setSalesAt(Date.now()) }} />}
+      <FarmerDashboardTools mine={mine} remaining={balance?.left} />
+      {!editing && mine && <Sales key={mine.slots.crop} mine={mine} a={a} c={c} lang={lang} m={m} onChange={reload} />}
       {!editing && mine?.slots.crop && <SchemeCards crop={mine.slots.crop} c={c} lang={lang} />}
 
       {!editing && (
@@ -392,7 +404,7 @@ export default function My() {
               {past.map((p) => (
                 <li key={p.id} className="border-t border-lane first:border-t-0">
                   <Link to={answerHref(p)} className="group flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2 no-underline">
-                    <span className="font-bold group-hover:underline">{[cropName(p.crop, lang), p.qty && `${num(p.qty)} ${c.qtl}`, p.place].filter(Boolean).join(' · ')}</span>
+                    <span className="font-bold group-hover:underline">{[cropName(p.crop, lang), p.qty && `${quantity(p.qty)} ${c.qtl}`, p.place].filter(Boolean).join(' · ')}</span>
                     <span className="text-[0.875rem] text-muted">{day(p.at, lang)} · {c.acts[p.action] ?? p.action}{p.best && p.action !== 'sell_msp' ? `: ${m(p.best)}` : ''}</span>
                   </Link>
                 </li>

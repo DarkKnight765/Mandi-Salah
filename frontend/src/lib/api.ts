@@ -4,6 +4,7 @@ export type AnswerLang = 'hi' | 'awadhi' | 'bhojpuri' | 'en'
 export type Action = 'move' | 'sell_here' | 'hold' | 'store' | 'sell_msp' | 'no_price' | 'no_location' | 'msp_only'
 
 export interface Option {
+  cls?: string
   market: string
   date: string
   district: string
@@ -16,6 +17,9 @@ export interface Option {
   vehicle: string
   trips: number
   transport: number
+  gross?: number
+  commission?: number
+  handling?: number
   net_per_qtl: number
   net_total: number
   transport_per_qtl: number
@@ -66,6 +70,8 @@ export interface Msp {
 
 /** Selling at a government purchase centre at MSP against the mandi sale advised (only while buying is open). */
 export interface MspCentre {
+  vehicle?: string
+  transport_total?: number; net_total?: number; road_km?: number
   msp: number; allowance: number; transport_per_qtl: number; km: number; km_from: string | null; net_per_qtl: number
   mandi: string; mandi_price: number; mandi_net_per_qtl: number; gain_per_qtl: number; gain_total: number
   /** the nearest centre on UP's public list (names are in Hindi only); null when the nearest mandi stands in */
@@ -210,7 +216,7 @@ export interface Dashboard {
   unusual: Nearby[]
   reporting: { date: string; collected: boolean; mandis: number; rows: number; crops: Record<string, number> }[]
   map: { market: string; district: string; lat: number; lon: number; below_gap: number | null; low_gap: number | null;
-    unusual: boolean; price: number; date: string }[]
+    unusual: boolean; price: number; date: string; slip?: boolean }[]
   arrivals?: Record<string, {
     weeks: { week: number; rel: number }[]
     this_week: number
