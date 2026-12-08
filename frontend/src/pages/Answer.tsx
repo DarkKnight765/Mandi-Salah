@@ -340,7 +340,7 @@ export default function Answer() {
       )}
       {f.fleet && f.qty_qtl ? <LoadSwitch key={data.id} qty={f.qty_qtl} vehicle={s.vehicle ?? ''} fleet={f.fleet}
                                           busy={reasking} onApply={(qty, vehicle) => reask({ quantity: qty, unit: 'qtl', vehicle: vehicle || null })} /> : null}
-      <Gantry options={f.options} pick={f.best_mandi ?? ''} origin={f.origin} namesHi={data.names_hi} today={f.today} qty={f.qty_qtl}
+      <Gantry options={f.options} pick={f.action === 'sell_msp' ? '' : f.best_mandi ?? ''} origin={f.origin} namesHi={data.names_hi} today={f.today} qty={f.qty_qtl}
               footer={<p className="flex flex-wrap gap-1.5 pb-1"><Plate>{t.source}: {sourceName(f)}</Plate><Plate assumed>{t.costs}: {t.assumed}</Plate></p>} />
       {nearest && nearest.transport > 0 && (
         <TripCost key={`trip-${data.id}`} near={nearest} x={f.transport_x ?? null} name={m(nearest.market)} busy={reasking}

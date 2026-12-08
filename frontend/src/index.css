@@ -152,12 +152,12 @@
   .btn-line:hover:not(:disabled) { border-color: var(--color-reflect); background: rgb(255 255 255 / 0.06); }
   .btn-white { background: var(--color-reflect); color: var(--color-asphalt); }
   .btn-white:hover:not(:disabled) { background: #fff; }
-  .btn-sm { min-height: 40px; padding: 0 12px; font-size: 0.875rem; }
+  .btn-sm { min-height: 44px; padding: 0 12px; font-size: 0.875rem; }
 
   /* a segmented control: one pressed white cell */
   .seg { display: inline-flex; flex-wrap: wrap; border: 1.5px solid var(--color-edge); border-radius: var(--radius-ctl); overflow: hidden; }
   .seg > button {
-    min-height: 40px;
+    min-height: 44px;
     min-width: 44px;
     padding: 0 11px;
     font-size: 0.875rem;
@@ -249,7 +249,7 @@
 .maplibregl-ctrl-group button { width: 36px; height: 36px; }
 .maplibregl-ctrl-group button + button { border-top-color: var(--color-edge) !important; }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
-.maplibregl-ctrl-attrib { background: rgb(16 18 20 / 0.8) !important; color: var(--color-muted); }
+.maplibregl-ctrl-attrib { background: rgb(16 18 20 / 0.8) !important; color: var(--color-muted) !important; }
 .maplibregl-ctrl-attrib a { color: var(--color-muted) !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .maplibregl-cooperative-gesture-screen { font-family: var(--font-sans); }
