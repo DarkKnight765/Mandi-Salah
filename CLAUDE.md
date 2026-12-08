@@ -956,9 +956,23 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     quantity" (`also_need_qty`) for one without. The other crops wait while a place is asked for; once
     answered they are cleared, so "60 quintal ho to?" concerns the first crop.
   - **IVR:** answers the first crop and says to ask about the others separately (`ivr_also`).
+  - **All the crops together, on the web page** (`engine/combine.py`, `record["combined"]`, `components/AllCrops.tsx`;
+    user asked):
+    - Each crop's own answer pays for its own trip. Crops sent to one place can share a vehicle
+      (trips = ceil(total load / capacity)), so every assignment of the crops to the places each can be sold today
+      is costed with the same formula. The places are the mandis its answer compared (never a likely slip) and the
+      purchase centre while buying is open.
+    - The page shows the best plan's total and its trips, each crop's sum (sale − charges − its share of the trip,
+      by load = in hand), and each crop alone on its own trip, with their total.
+    - The plan leaves a crop's own advice only for at least Rs 20/qtl over the whole load. A crop whose answer says
+      wait or has no price stays out.
+    - A trip calling at two mandis is not considered.
+    - Real cases on the 7 Dec snapshot: Kanpur potato 30 + onion 8 qtl, both to Fatehpur in one tractor trip, Rs 2,070
+      more than two trips. Unnao wheat + mustard to Barabanki, +Rs 1,993. In 36 more questions no plan sent a crop
+      elsewhere than its own answer: price gaps between mandis outweigh a trip.
   - **The Awadhi and Bhojpuri wording of both new sentences is not native-checked.**
   - Checked: none of the 184 eval questions now reads as two crops. On the 7 Dec snapshot, three questions took
-    about 3 s each. 235 backend tests.
+    about 3 s each. 239 backend tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

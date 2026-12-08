@@ -67,10 +67,7 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
     cls = max((c for c in nearest_p["classes"] if allowed(c)), key=lambda c: (reach(c), nearest_p["class_rows"][c], c))
     cands = [{**p, "modal_price": p["classes"][cls], "price_class": lookup.class_label(cls), "cls": cls}
              for p in cands if cls in p["classes"]]
-    fleet, ch = takehome.vehicles(), takehome.charges()
-    if x := slots.transport_x:     # the farmer's own transport cost: every trip (base and per km) scaled to match it
-        fleet = {k: replace(v, base_trip_rs=v.base_trip_rs * x, per_km_rs=v.per_km_rs * x, assumption=False)
-                 for k, v in fleet.items()}
+    fleet, ch = fleet_for(slots), takehome.charges()
     options = []
     for p in cands:
         dist, how = km[p["market"]]
@@ -132,6 +129,16 @@ def decide(con, slots, *, today: date, origin: dict | None = None, client=None, 
         "options": ranked,
         "fleet": {k: v.capacity_qtl for k, v in fleet.items()},   # quintals a trip, for the page's vehicle menu
     }
+
+
+def fleet_for(slots) -> dict[str, takehome.Vehicle]:
+    """The vehicles and their trip costs; with the farmer's own transport cost, every trip (base and per km) is
+    scaled to match it."""
+    fleet = takehome.vehicles()
+    if x := slots.transport_x:
+        fleet = {k: replace(v, base_trip_rs=v.base_trip_rs * x, per_km_rs=v.per_km_rs * x, assumption=False)
+                 for k, v in fleet.items()}
+    return fleet
 
 
 def near(spot: dict | None, km: float) -> dict | None:

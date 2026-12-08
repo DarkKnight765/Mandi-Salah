@@ -2,6 +2,7 @@
 // the road there, the next 14 days as kilometre stones, the odds of waiting, and MSP on a facility-blue sign.
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import AllCrops from '../components/AllCrops'
 import DetailSection from '../components/DetailSection'
 import FollowUp from '../components/FollowUp'
 import Gantry from '../components/Gantry'
@@ -326,6 +327,7 @@ export default function Answer() {
         <Note kind="caution">{t.varietyMissing(variety, lang === 'hi' ? crop : crop.toLowerCase(), f.compared_variety[lang])}</Note>
       )}
       {f.price_check && <Note kind="caution">{t.checkPriceNote}</Note>}
+      {data.combined && <AllCrops c={data.combined} name={m} />}
       {data.also?.length ? (
         <section aria-labelledby="also-h" className="panel px-4 py-3.5">
           <h2 id="also-h" className="font-bold">{t.alsoAsked}</h2>

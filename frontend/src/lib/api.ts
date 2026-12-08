@@ -154,7 +154,16 @@ export interface Advice {
   q?: string          // the question itself, carried in the link so the answer can be rebuilt after a restart
   rebuilt?: boolean   // this answer was worked out again from its link: the saved one went with a restart
   also?: AlsoAnswer[] // the other crops of the question
+  combined?: Combined // every crop of the question together: each alone, the total, the best plan
 }
+
+export interface PlanRow { crop: string; qty_qtl: number; place: string; kind: 'mandi' | 'centre'; km: number; price: number
+  gross: number; charges: number; transport: number; net: number }
+export interface PlanTrip { place: string; kind: 'mandi' | 'centre'; km: number; vehicle: string; trips: number; qty_qtl: number
+  transport: number; crops: string[] }
+export interface Plan { total: number; rows: PlanRow[]; trips: PlanTrip[] }
+export interface Combined { plan: Plan; alone: Plan; plans_checked: number; qty_qtl: number; gain_vs_alone: number
+  differs: boolean; left_out: { crop: string; why: string }[]; assumed: boolean }
 
 export interface NeedMore {
   status: 'need_more'
