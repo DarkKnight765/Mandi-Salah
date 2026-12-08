@@ -97,7 +97,7 @@ export default function Gantry({ options, pick, origin, namesHi, today, qty, foo
                   <th scope="row" className={`border-b-2 py-2.5 pr-2 text-left font-normal ${line}`}>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="flex items-center gap-1.5 text-[1.125rem] font-extrabold leading-tight sm:text-[1.25rem]">
-                        <Icon name="arrow" turn={deg} className="size-[18px]" />
+                        <Icon name={o.road_km < 1 ? 'pin' : 'arrow'} turn={o.road_km < 1 ? 0 : deg} className="size-[18px]" />
                         <span className="sr-only">{origin ? `${t.toward(compass(deg, lang))}, ` : ''}</span>
                         {name}
                       </span>
