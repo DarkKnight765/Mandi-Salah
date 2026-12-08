@@ -215,7 +215,7 @@ export default function Dashboard() {
             </Sign>
 
             {!(briefHere && !brief.text) && (
-              <section aria-labelledby="brief-h" aria-busy={!briefHere} className="rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/95 p-4">
+              <section aria-labelledby="brief-h" aria-busy={!briefHere} className="panel p-4">
                 <h2 id="brief-h" className="h-sec">{c.brief}</h2>
                 {briefHere ? <>
                   <p lang={lang} className="mt-1.5 max-w-[70ch] text-[1.0625rem] leading-relaxed">{brief.text}</p>

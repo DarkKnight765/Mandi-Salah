@@ -49,7 +49,7 @@ export default function AskData() {
   const title = q?.kind ? [c.kinds[q.kind], crop, q.district, c.days(q.days)].filter(Boolean).join(' · ') : ''
 
   return (
-    <section aria-labelledby="askdata-h" className="rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/95 p-4">
+    <section aria-labelledby="askdata-h" className="panel p-4">
       <h2 id="askdata-h" className="h-sec">{c.h}</h2>
       <form onSubmit={submit} aria-busy={busy} className="mt-2.5 flex flex-wrap gap-2">
         <label className="min-w-0 grow basis-full sm:basis-64">

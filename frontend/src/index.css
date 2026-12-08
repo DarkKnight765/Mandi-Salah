@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
-/* Faces: Overpass (latin only) for Latin and figures, Anek Devanagari (devanagari only) for Hindi, Awadhi, Bhojpuri */
+/* Faces: Overpass (latin only) for Latin and figures (its middle dot sits off-centre, so U+00B7 comes from the system face), Anek Devanagari (devanagari only) for Hindi, Awadhi, Bhojpuri */
 @font-face {
   font-family: "Overpass";
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
   src: url("../node_modules/@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+  unicode-range: U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
@@ -205,7 +205,10 @@
   .tbl thead th { padding: 8px 10px 6px 0; font-size: 0.75rem; font-weight: 700; color: var(--color-muted); text-align: left; border-bottom: 1.5px solid var(--color-edge); white-space: nowrap; }
   .tbl tbody th, .tbl tbody td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--color-lane); vertical-align: top; }
   .tbl tbody th { font-weight: 700; text-align: left; }
-  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* a dark panel for reading over the road; a table inside it needs no slab of its own */
+  .panel { border-radius: 10px; border: 1.5px solid var(--color-lane); background: rgb(24 27 30 / 0.95); }
+  .panel .tbl { background: transparent; }
   .tbl tbody tr:hover { background: rgb(255 255 255 / 0.03); }
 
   .link { font-weight: 700; text-decoration: underline; text-decoration-color: rgb(245 244 238 / 0.45); }

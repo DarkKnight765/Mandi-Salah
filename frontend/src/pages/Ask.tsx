@@ -65,7 +65,7 @@ export default function Ask() {
         </div>
       </Sign>
 
-      <form onSubmit={submit} aria-busy={busy} className="mt-5 flex flex-col gap-4 rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/95 p-4 sm:p-5">
+      <form onSubmit={submit} aria-busy={busy} className="mt-5 flex flex-col gap-4 panel p-4 sm:p-5">
         <label className="block">
           <span className="label">{c.label}</span>
           <textarea value={text} rows={3} lang="hi" placeholder={EXAMPLES[0]}

@@ -94,7 +94,7 @@ function LoadSwitch({ qty, vehicle, fleet, busy, onApply }: {
   const ok = Number.isFinite(n) && n > 0 && n <= 10000 && (n !== qty || v !== vehicle)
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (ok) onApply(n, v) }} aria-busy={busy} aria-labelledby="load-h"
-          className="rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/90 p-3.5">
+          className="panel p-3.5">
       <h2 id="load-h" className="font-extrabold">{t.loadTitle}</h2>
       <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-2.5">
         <label className="w-28">
@@ -128,7 +128,7 @@ function TripCost({ near, x, name, busy, onApply }: {
   const ok = rs !== '' && n >= ours * 0.1 && n <= ours * 10
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (ok) onApply(Math.round((n / ours) * 10000) / 10000) }} aria-busy={busy}
-          aria-labelledby="trip-h" className="rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/90 p-3.5">
+          aria-labelledby="trip-h" className="panel p-3.5">
       <h2 id="trip-h" className="font-extrabold">{t.tripTitle}</h2>
       <p className="cap mt-1 max-w-[62ch]">
         {x ? t.tripYours(rupees(near.transport), name, rupees(ours)) : t.tripOurs(rupees(ours), name, num(near.road_km))}
@@ -357,7 +357,7 @@ export default function Answer() {
           {gantry}
           <div className="order-[70] flex flex-col gap-6">
             {data.answer.part_texts?.length ? (
-              <details className="group rounded-[10px] border-[1.5px] border-lane bg-asphalt-2/90">
+              <details className="group panel">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3.5 font-bold">
                   <Icon name="chevron" className="size-4 transition-transform duration-200 group-open:rotate-90" />{t.fullAnswer}
                 </summary>
