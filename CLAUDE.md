@@ -294,7 +294,7 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
 - [x] Language: rule parser (hi / awadhi / bhojpuri / en), Claude parser with fallback, answer templates in 4
       languages, Hindi number words for voice, placeholder guard. Awadhi and Bhojpuri wording reviewed by a native
       speaker (user, 7 Dec); `templates.yaml` marks both `reviewed: true`, so the page no longer shows the review note.
-- [x] Design direction picked: **Panchang Calendar** (Impeccable).
+- [x] Design direction picked: **Panchang Calendar** (Impeccable). **Replaced by Highway on 8 Dec** (see the 8 Dec entry).
   - Contract: `.impeccable/surfaces/frontend-src-pages-answer-tsx.md`
   - Chosen sketch: `.impeccable/mocks/decision/assigned.html`
 - [x] 50 tests passing (`python -m pytest -q`)
@@ -880,6 +880,15 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     Quarterly run on the full local database took 355.6 s. The live app still uses the seasonal method. Calibrate
     the ML bands and validate waiting on fresh data before considering a switch.
   - 216 tests. Frontend production build and evidence tables checked at 390 and 1440 px in both languages.
+- [x] (8 Dec) **New frontend: "Highway"** (user asked for a full revamp with no ideas taken from Panchang; built on
+  branch `ui/highway`, merged into main 8 Dec). Night-asphalt ground, NHAI green sign panels, milestone yellow for the
+  advised route and the main action, facility blue for government information, amber for odds and "assumed".
+  Overpass + Anek Devanagari. The signature is the gantry sign: mandis ranked by take-home, the advised one on the
+  yellow lane; the 14-day outlook is a row of kilometre stones. A canvas night road moves behind the pages (GSAP,
+  30 fps, off under reduced motion). Contract: `.impeccable/surfaces/frontend-src-pages-answer-tsx.md`. Every route
+  and both UI languages checked at 360 px (no sideways scroll). A second direction, Chikankari, was stopped by the
+  user. `DESIGN.md` still describes Panchang until it is rewritten from the shipped build. The Android app's status
+  bar colour is compiled into the APK (brand red); rebuild it to match the dark site.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
