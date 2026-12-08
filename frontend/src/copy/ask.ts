@@ -4,8 +4,6 @@ export const EXAMPLES = [
   'Hamre paas 30 kuntal dhan hai Sitapur mein, tractor se le jaabe. Aaj bechi ki ruki?',
   'हमरा लगे 40 क्विंटल आलू बा, ट्रैक्टर से लखनऊ ले जा सकत बानी, आज बेचीं कि रुकीं?',
 ]
-export const DISTRICTS = ['Lucknow', 'Barabanki', 'Sitapur', 'Unnao', 'Hardoi', 'Rae Bareli', 'Ayodhya', 'Sultanpur',
-  'Kanpur Nagar', 'Lakhimpur Kheri', 'Bahraich', 'Gonda', 'Agra', 'Farrukhabad', 'Kannauj']
 
 export const copy = {
   en: {
