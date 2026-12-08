@@ -72,6 +72,9 @@ def test_the_slip_endpoint(tmp_path, monkeypatch):
     typed = api.post("/api/slip", json={"fields": {**SLIP, "net_rs": 81380}}).json()
     assert typed["read_by"] is None and {c["key"]: c["ok"] for c in typed["checks"]}["net"] is True
     assert r["complaint"] == {"problem": "mandi_fee", "place": "mandi", "district": "Barabanki", "because": ["weighing", "net"]}
+    assert r["sale"] == {"crop": "paddy", "mandi": "Barabanki APMC", "date": "2026-12-01", "qty": 40.0, "rate": 2100.0,
+                         "paid": 80380.0}
+    assert api.post("/api/slip", json={"fields": {"gross_rs": 84000}}).json()["sale"] is None
 
 
 def test_only_a_check_that_went_against_the_farmer_supports_a_complaint(tmp_path):

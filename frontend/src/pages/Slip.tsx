@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { checkSlip, type ComplaintPick, type SlipCheck, type SlipFields } from '../lib/api'
+import { checkSlip, type ComplaintPick, type SlipCheck, type SlipFields, type SlipSale } from '../lib/api'
+import { addSale } from '../lib/mine'
 import { cropName, day, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const NUMBERS = ['weight_qtl', 'rate_rs_per_qtl', 'gross_rs', 'commission_rs', 'labour_rs', 'weighing_rs', 'mandi_fee_rs',
@@ -23,6 +24,7 @@ const copy = {
       other_rs: 'Other deductions (₹)', net_rs: 'Amount paid (₹)', crop_text: 'Crop', mandi_text: 'Mandi', date_text: 'Date' },
     failed: 'The slip could not be read just now. Type the figures instead.',
     wrong: 'Something on this slip went against you. You can complain about it.', who: 'Find who handles it',
+    keep: 'Save this sale to My Mandi', kept: 'Saved to My Mandi.', open: 'Open My Mandi →',
   },
   hi: {
     h1: 'अपनी बिक्री पर्ची जाँचें',
@@ -38,6 +40,7 @@ const copy = {
       other_rs: 'दूसरी कटौती (₹)', net_rs: 'शुद्ध भुगतान (₹)', crop_text: 'फ़सल', mandi_text: 'मंडी', date_text: 'तारीख़' },
     failed: 'अभी पर्ची नहीं पढ़ी जा सकी। आँकड़े ख़ुद लिखें।',
     wrong: 'इस पर्ची में कुछ आपके ख़िलाफ़ गया है। आप इसकी शिकायत कर सकते हैं।', who: 'कौन सुनेगा, देखें',
+    keep: 'यह बिक्री मेरी मंडी में सहेजें', kept: 'मेरी मंडी में सहेज दी गई।', open: 'मेरी मंडी खोलें →',
   },
 }
 
@@ -104,9 +107,13 @@ export default function Slip() {
   const [error, setError] = useState('')
   const [preview, setPreview] = useState('')
   const [complaint, setComplaint] = useState<ComplaintPick | null>(null)
+  const [sale, setSale] = useState<SlipSale | null>(null)
+  const [kept, setKept] = useState(false)
 
-  const show = (f: SlipFields, list: SlipCheck[], pick: ComplaintPick | null = null) => {
+  const show = (f: SlipFields, list: SlipCheck[], pick: ComplaintPick | null = null, s: SlipSale | null = null) => {
     setComplaint(pick)
+    setSale(s)
+    setKept(false)
     setFields(Object.fromEntries([...NUMBERS, ...TEXTS].map((k) => [k, f[k] == null ? '' : String(f[k])])) as Record<Key, string>)
     setChecks(list)
   }
@@ -119,7 +126,7 @@ export default function Slip() {
       const image = await shrink(file)
       setPreview(image)
       const r = await checkSlip({ image })
-      setReadBy(r.read_by); show(r.fields, r.checks, r.complaint)
+      setReadBy(r.read_by); show(r.fields, r.checks, r.complaint, r.sale)
     } catch {
       setError(c.failed); blank()
     } finally { setBusy('') }
@@ -132,7 +139,7 @@ export default function Slip() {
     const f: SlipFields = {}
     for (const k of NUMBERS) f[k] = fields[k].trim() === '' ? null : Number(fields[k].replace(/,/g, ''))
     for (const k of TEXTS) f[k] = fields[k].trim() || null
-    try { const r = await checkSlip({ fields: f }); show(r.fields, r.checks, r.complaint) } catch (x) { setError((x as Error).message) } finally { setBusy('') }
+    try { const r = await checkSlip({ fields: f }); show(r.fields, r.checks, r.complaint, r.sale) } catch (x) { setError((x as Error).message) } finally { setBusy('') }
   }
 
   const field = 'min-h-11 w-full border-[1.5px] border-ink bg-paper px-2 font-semibold'
@@ -193,6 +200,17 @@ export default function Slip() {
               <p className="min-w-0 flex-1 basis-60 font-semibold">{c.wrong}</p>
               <Link to="/complaint" state={{ pick: complaint }}
                     className="inline-flex min-h-11 items-center bg-panchang px-4 font-bold text-white no-underline hover:bg-panchang-deep">{c.who}</Link>
+            </div>
+          )}
+          {sale?.crop && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {kept ? <p role="status" className="font-semibold">{c.kept} <Link to="/my" className="underline underline-offset-4">{c.open}</Link></p>
+                : <button type="button" className="min-h-11 border-[1.5px] border-ink px-4 font-semibold hover:bg-paper-dim"
+                          onClick={() => {
+                            addSale({ at: sale.date ?? new Date().toLocaleDateString('en-CA'), crop: sale.crop!, qty: sale.qty, rate: sale.rate,
+                                      mandi: sale.mandi ?? '', ...(sale.paid ? { paid: sale.paid } : {}) })
+                            setKept(true)
+                          }}>{c.keep}</button>}
             </div>
           )}
         </section>

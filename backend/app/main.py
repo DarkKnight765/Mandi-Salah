@@ -451,7 +451,8 @@ def check_slip(body: SlipIn):
         raise HTTPException(422, "send a photo or the figures")
     con = db.connect()
     checks = slip.check(con, fields)
-    return {"fields": fields, "checks": checks, "read_by": read_by, "complaint": slip.complaint(con, fields, checks)}
+    return {"fields": fields, "checks": checks, "read_by": read_by, "complaint": slip.complaint(con, fields, checks),
+            "sale": slip.sale(con, fields)}
 
 
 @app.get("/api/dashboard/brief")
@@ -494,8 +495,11 @@ def scheme_answer(body: SchemeIn):
 
 
 @app.get("/api/schemes")
-def scheme_list():
-    """Every passage we answer from: title, publisher, date and link."""
+def scheme_list(crop: str | None = Query(None, max_length=30)):
+    """Every passage we answer from: title, publisher, date and link. With a crop: that crop's passages, quoted, for
+    My Mandi (picked by code from the crops each passage names; no LLM)."""
+    if crop:
+        return schemes.for_crop(crop)
     return [{k: p[k] for k in ("id", "title", "publisher", "official", "date", "url")} for p in schemes.passages()]
 
 
