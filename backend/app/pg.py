@@ -18,6 +18,15 @@ CREATE TABLE IF NOT EXISTS complaints (         -- a count for officials (compla
     district TEXT,
     channel TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS questions (          -- what farmers ask (questions.py): a count, never the words or who asked
+    id BIGSERIAL PRIMARY KEY,
+    day DATE NOT NULL,
+    crop TEXT,
+    district TEXT,
+    kind TEXT NOT NULL,                         -- advice | msp
+    channel TEXT NOT NULL,
+    lang TEXT
+);
 """
 _ready = False
 

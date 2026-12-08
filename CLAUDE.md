@@ -829,6 +829,18 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
     test rows were removed from Neon.
   - Checked at 390 and 1440 px in both languages.
   - 204 tests.
+- [x] (8 Dec) **What farmers are asking** (`questions.py`, `GET /api/questions/summary`, a box on the dashboard above
+  the complaints).
+  - Every answer from `advise()` (web, WhatsApp, Telegram, SMS, IVR; not a rebuilt link) adds a count row to Postgres
+    (`questions`: day, crop, district, kind advice/msp, channel, language). Never the words or who asked. The district is
+    the farmer's own, else the nearest mandi's. Saved by a background thread, so no answer or call step waits on Neon.
+  - The box: weekly totals for 8 weeks, and the last 7 days by crop, district and channel (voice notes and follow-ups
+    count with their channel).
+  - One line sums up the week: fixed sentences filled by code ("most" only for a clear leader, never a tie), reworded
+    by the LLM only under the brief's two checks (number guard and `meaning.kept`), once per day, language and count.
+  - Checked locally against Neon and Groq (4 questions counted; the reworded line passed both checks) at 390 and
+    1440 px in both languages; the test rows were removed.
+  - 207 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited
