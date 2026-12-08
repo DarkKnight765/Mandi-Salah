@@ -59,7 +59,7 @@ export default function Ask() {
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
             <h1 id="ask-h" className="text-[2rem] font-extrabold leading-[1.08] tracking-[-0.015em] sm:text-[2.75rem]">{c.h1}</h1>
-            <p className="mt-3 max-w-[48ch] text-[1.0625rem] leading-snug text-sign-ink">{c.lead}</p>
+            <p className="mt-3 max-w-[48ch] text-[1.0625rem] leading-snug text-reflect">{c.lead}</p>
           </div>
           <Icon name="arrow" turn={45} className="mt-1 hidden size-14 text-reflect sm:block" />
         </div>

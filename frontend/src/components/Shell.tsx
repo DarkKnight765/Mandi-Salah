@@ -61,18 +61,19 @@ export default function Shell() {
       <div className="mx-auto flex h-16 max-w-[74rem] items-center gap-4 px-4 sm:px-6">
         <Link to="/" aria-label="Mandi Salah, मंडी सलाह" className="wordmark no-underline">
           <Icon name="arrow" className="size-4" />
-          <span lang="hi" className="font-bold">मंडी सलाह</span>
-          <span aria-hidden="true" className="h-4 w-px bg-reflect/60" />
-          <span className="font-extrabold tracking-[0.01em]">Mandi Salah</span>
+          {/* under 360px only the name in the interface language fits beside the toggle */}
+          <span lang="hi" className={`font-bold ${lang === 'en' ? 'max-[359px]:hidden' : ''}`}>मंडी सलाह</span>
+          <span aria-hidden="true" className="h-4 w-px bg-reflect/60 max-[359px]:hidden" />
+          <span className={`font-extrabold tracking-[0.01em] ${lang === 'hi' ? 'max-[359px]:hidden' : ''}`}>Mandi Salah</span>
         </Link>
-        <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="ml-auto hidden items-stretch gap-1 md:flex">
+        <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="ml-auto hidden items-stretch gap-1 lg:flex">
           {links('px-3')}
           <More className="flex" />
         </nav>
         <Segmented label={lang === 'hi' ? 'इंटरफ़ेस की भाषा' : 'Interface language'} value={lang}
-                   options={[['en', 'EN'], ['hi', 'हिं', 'hi']]} onChange={setLang} className="ml-auto md:ml-2" />
+                   options={[['en', 'EN'], ['hi', 'हिं', 'hi']]} onChange={setLang} className="ml-auto shrink-0 lg:ml-2" />
       </div>
-      <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="flex justify-between gap-1 border-t border-lane px-3 md:hidden">
+      <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="flex justify-between gap-1 border-t border-lane px-3 max-[359px]:gap-0 max-[359px]:px-2 sm:justify-start sm:gap-4 sm:px-5 lg:hidden">
         {links('whitespace-nowrap px-1 text-[0.8125rem]')}
         <More cls="px-1 text-[0.8125rem]" />
       </nav>

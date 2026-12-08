@@ -219,7 +219,10 @@
     border-radius: 7px; background: var(--color-sign); color: var(--color-reflect);
     padding: 7px 11px 6px; font-size: 0.9375rem; line-height: 1;
     box-shadow: inset 0 0 0 2.5px var(--color-sign), inset 0 0 0 4px var(--color-reflect);
+    position: relative;
   }
+  /* the sign stays 37px; its tap area reaches 45px */
+  .wordmark::before { content: ''; position: absolute; inset: -4px 0; }
   .nav-link {
     display: flex; min-height: 44px; align-items: center;
     border-bottom: 3px solid transparent; padding-top: 3px;
