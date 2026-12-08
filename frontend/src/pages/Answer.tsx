@@ -201,7 +201,7 @@ export default function Answer() {
     return (
       <Page>
         <Note kind="stop" role="alert"><p className="font-bold">{t.notFound}</p><p className="cap mt-1">{error}</p></Note>
-        <Link to="/" className="btn btn-primary mt-5">{t.askAgain}</Link>
+        <Link to="/ask" className="btn btn-primary mt-5">{t.askAgain}</Link>
       </Page>
     )
   }
@@ -392,7 +392,7 @@ export default function Answer() {
           {f.qty_qtl && f.action !== 'msp_only' ? (saved
             ? <Link to="/my" className="btn btn-line">{t.savedMine}</Link>
             : <button type="button" onClick={() => { saveMine(data); setSaved(true) }} className="btn btn-line">{t.saveMine}</button>) : null}
-          <Link to="/" className="link text-sm">{t.askAgain}</Link>
+          <Link to="/ask" className="link text-sm">{t.askAgain}</Link>
         </div>
       </footer>
     </Page>

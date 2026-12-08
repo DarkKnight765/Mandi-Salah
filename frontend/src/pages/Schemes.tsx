@@ -90,7 +90,7 @@ export default function Schemes() {
           </ul>
         </details>
       )}
-      <p className="mt-10 border-t border-lane pt-4"><Link to="/" className="link">{c.back}</Link></p>
+      <p className="mt-10 border-t border-lane pt-4"><Link to="/ask" className="link">{c.back}</Link></p>
     </Page>
   )
 }

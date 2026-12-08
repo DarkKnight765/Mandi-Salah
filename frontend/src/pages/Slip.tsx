@@ -140,7 +140,7 @@ export default function Slip() {
       )}
 
       <p className="mt-10 border-t border-lane pt-4">
-        <Link to="/" className="link">{lang === 'hi' ? '← सलाह पूछें' : '← Ask for advice'}</Link>
+        <Link to="/ask" className="link">{lang === 'hi' ? '← सलाह पूछें' : '← Ask for advice'}</Link>
       </p>
     </Page>
   )
