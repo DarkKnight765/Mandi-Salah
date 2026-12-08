@@ -145,7 +145,7 @@ export default function Ask() {
       <nav aria-label={lang === 'hi' ? 'और काम' : 'More tools'} className="mt-8 flex flex-col gap-2.5">
         {exits.map(([to, label, tone, icon]) => (
           <Link key={to} to={to}
-                className={`sign ${tone === 'blue' ? 'sign-blue' : ''} flex min-h-14 items-center gap-3.5 !py-3.5 no-underline transition-[filter] hover:brightness-110`}>
+                className={`sign ${tone === 'blue' ? 'sign-blue' : ''} flex min-h-14 items-center gap-3.5 !py-3.5 no-underline transition-[filter,translate] duration-150 hover:-translate-y-0.5 hover:brightness-110 motion-reduce:hover:translate-y-0`}>
             <Icon name={icon} className="size-6 text-reflect" />
             <span className="min-w-0 flex-1 font-semibold leading-snug">{label}</span>
             <Icon name="arrow" turn={45} className="size-6" />
