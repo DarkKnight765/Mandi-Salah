@@ -20,12 +20,13 @@ from statistics import mean, median
 from . import db
 from .config import settings
 from .collectors.http import make_client
-from .engine import geo, lookup, rules, takehome
+from .engine import geo, lookup, msp, rules, takehome
 from .engine.decide import decide
 from .language.slots import Slots
 
 DISTRICTS = ["Lucknow", "Barabanki", "Sitapur", "Unnao", "Hardoi", "Rae Bareli"]
 CROPS = ["potato", "paddy"]
+MORE_CROPS = ["wheat", "mustard", "onion"]      # data.gov.in history only (Oct 2025 onward): reported on their own
 QTY, VEHICLE = 40, "tractor_trolley"
 SALE_WINDOW = 3
 
@@ -43,8 +44,18 @@ def realized(con, names: list[str], market: str, day: date, cls: str) -> tuple[s
     return first, median(r["modal_price"] for r in rows if r["date"] == first)
 
 
+def typo(con, names: list[str], cls: str, day: str, price: float) -> bool:
+    """A realized price the engine would call an entry slip: over twice or under half the UP-wide median for the same
+    class that day (MSP crops only). A sale can't be valued at a typo (mustard: Banthara Rs 17,100, UP about 6,000)."""
+    up = [r[0] for r in con.execute(f"SELECT modal_price FROM prices WHERE commodity IN ({','.join('?' * len(names))}) "
+                                    f"AND date = ? AND modal_price > 0 AND variety || '|' || grade = ?",
+                                    [*names, day, cls])]
+    return lookup.slip_test(True, up)(price)
+
+
 def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), end=date(2026, 11, 14),
-        step=7, log=print, overrides: dict | None = None) -> list[dict]:
+        step=7, log=print, overrides: dict | None = None, skipped: list | None = None) -> list[dict]:
+    """skipped: pass a list to leave out (and list there) decisions whose realized price is a likely typo."""
     v, ch = takehome.vehicles()[VEHICLE], takehome.charges()
     out = []
     for crop in crops:
@@ -64,7 +75,10 @@ def run(con, client, crops=CROPS, districts=DISTRICTS, start=date(2022, 1, 1), e
                                if lookup.class_label(c) == near["price_class"])
                     base = realized(con, names, near["market"], t, cls)
                     sold = realized(con, names, pick["market"], t + timedelta(days=wait), cls)
-                    if base and sold:
+                    if base and sold and skipped is not None and msp.msp_status(crop, t).get("has_msp") and any(
+                            typo(con, names, cls, d, p) for d, p in (base, sold)):
+                        skipped.append({"crop": crop, "district": district, "date": t.isoformat()})
+                    elif base and sold:
                         net = lambda p, o: takehome.net_take_home(p, QTY, v, o["road_km"], ch)["net_per_qtl"]
                         strat = net(sold[1], pick) - (f["hold_cost"] if wait else 0)
                         out.append({"crop": crop, "district": district, "date": t.isoformat(), "action": f["action"],
@@ -148,6 +162,23 @@ def calibrate(con, client, step=14, log=print) -> tuple[dict, list[dict]]:
     return {k: best[k] for k in GRID}, table
 
 
+def more(con, client, end: date, log=print) -> dict:
+    """Wheat, mustard and onion: the same engine and baseline, on data.gov.in history only (Oct 2025 onward), so too
+    short a history for an outlook (no waiting advice) and not mixed into the headline."""
+    skipped: list = []
+    rows = run(con, client, crops=MORE_CROPS, start=date.fromisoformat(ERA_SPLIT), end=end, log=log, skipped=skipped)
+    return {"crops": MORE_CROPS, "period": [ERA_SPLIT, end.isoformat()], "generated_at": db.now_utc(),
+            "summary": summarize(rows) if rows else None, "skipped_typos": len(skipped),
+            "caveats": [
+                "History for these crops starts in Oct 2025 (data.gov.in), so the outlook has no past seasons to go on: "
+                "every decision is sell here or move, never wait.",
+                "A decision is left out when either sale would be valued at a likely typo: over twice or under half "
+                "the UP-wide median for the same variety and grade that day (wheat and mustard, which have an MSP; the "
+                "engine already never recommends such a price). The potato and paddy results above do not apply this "
+                "filter.",
+                "Same load, vehicle, districts, assumed costs and caveats as above."]}
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.backtest")
     p.add_argument("--from", dest="start", type=date.fromisoformat, default=date(2022, 1, 1))
@@ -157,6 +188,7 @@ def main(argv=None) -> int:
     p.add_argument("--step", type=int, default=7)
     p.add_argument("--calibrate", action="store_true", help="tune the decision rules on 2020-21 and print them")
     p.add_argument("--out", type=Path, default=None, help="where to write the report (default data/evidence.json)")
+    p.add_argument("--more-only", action="store_true", help="update only the wheat, mustard and onion section")
     a = p.parse_args(argv)
     if a.calibrate:
         with make_client(30) as client:
@@ -167,8 +199,18 @@ def main(argv=None) -> int:
     if a.end is None:
         latest = date.fromisoformat(con.execute("SELECT max(date) FROM prices").fetchone()[0])
         a.end = latest - timedelta(days=rules.load("costs")["decision"]["hold_horizon_days"] + SALE_WINDOW)
+    path = a.out or settings.data_dir / "evidence.json"
+    if a.more_only:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        with make_client(30) as client:
+            report["more_crops"] = more(con, client, a.end)
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(json.dumps(report["more_crops"]["summary"]["by_crop"], indent=1))
+        print(f"wrote {path}")
+        return 0
     with make_client(30) as client:
         rows = run(con, client, start=a.start, end=a.end, step=a.step)
+        extra = more(con, client, a.end)
     report = {
         "generated_at": db.now_utc(), "period": [a.start.isoformat(), a.end.isoformat()], "step_days": a.step,
         "crops": CROPS, "districts": DISTRICTS, "load": {"qty_qtl": QTY, "vehicle": VEHICLE},
@@ -201,9 +243,9 @@ def main(argv=None) -> int:
             "assumed_vehicle": {"key": VEHICLE, "base_trip_rs": takehome.vehicles()[VEHICLE].base_trip_rs,
                                 "per_km_rs": takehome.vehicles()[VEHICLE].per_km_rs},
             "results": stress(rows) if rows else []},
+        "more_crops": extra,
         "decisions": rows,
     }
-    path = a.out or settings.data_dir / "evidence.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(report["summary"], indent=1) if rows else "no decisions evaluated")
     print(f"wrote {path}")

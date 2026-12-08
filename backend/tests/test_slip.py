@@ -87,3 +87,46 @@ def test_only_a_check_that_went_against_the_farmer_supports_a_complaint(tmp_path
     short = slip.clean({**SLIP, "weighing_rs": 80, "commission_rs": 1660, "gross_rs": 83000, "net_rs": 80860,
                         "mandi_text": "Some Mandi"})                                     # total 1,000 under 40 x 2,100
     assert pick(short) == {"problem": "other", "place": "mandi", "district": None, "because": ["gross"]}
+
+
+def test_a_shared_slip_keeps_only_rates_and_failed_checks_and_the_dashboard_ranks_mandis(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "db_path", tmp_path / "s.db")
+    mandis(tmp_path).close()
+    saved = []
+    monkeypatch.setattr(slip, "share", lambda r, today: saved.append(r) or True)
+    c = TestClient(main.app)
+    r = c.post("/api/slip/share", json={"fields": {**SLIP, "farmer": "Ram 98xxxxxx"}}).json()
+    assert r["shared"] is True
+    kept = saved[0]
+    assert kept == {"mandi": "Barabanki APMC", "district": "Barabanki", "crop": "paddy", "sale_day": "2026-12-01",
+                    "commission_pct": 2.5, "labour_per_qtl": 10.0, "weighing_per_qtl": 3.0, "rate_gap_rs": 0,
+                    "flags": ["net", "weighing", "msp"]}   # 2,100 is under MSP while buying is open
+    # no amount, weight or words leave the slip: only rates and check names
+    assert not {"weight_qtl", "net_rs", "gross_rs", "mandi_text", "farmer"} & set(kept)
+    assert c.post("/api/slip/share", json={"fields": {**SLIP, "mandi_text": "kahin aur"}}).status_code == 422
+    # paid more than the sums give (a fee the buyer paid): the check fails, but nothing went against the farmer
+    saved.clear()
+    c.post("/api/slip/share", json={"fields": {**SLIP, "net_rs": 82380}})
+    assert "net" not in saved[0]["flags"] and "weighing" in saved[0]["flags"]
+    # the database is set up but the save fails: say so, don't claim the count is off
+    monkeypatch.setattr(settings, "database_url", "postgresql://test")
+    monkeypatch.setattr(slip, "share", lambda r, today: False)
+    assert c.post("/api/slip/share", json={"fields": SLIP}).status_code == 503
+    monkeypatch.setattr(settings, "database_url", "")
+    assert c.post("/api/slip/share", json={}).status_code == 422
+
+    usual = {"commission_pct": 2.0, "hammali_rs_per_qtl": 8, "weighing_rs_per_qtl": 2, "assumption": True, "source": "x"}
+    got = [("Lucknow APMC", "Lucknow", "potato", 2.0, 8.0, None, None, []),
+           ("Barabanki APMC", "Barabanki", "paddy", 2.5, 10.0, 3.0, 0, ["net", "weighing"]),
+           ("Barabanki APMC", "Barabanki", "paddy", 3.5, None, None, 300, ["commission", "market"])]
+    s = slip.charges(got, usual)
+    assert s["total"] == 3
+    assert s["overall"]["commission_pct"] == {"median": 2.5, "n": 3, "usual": 2.0}
+    assert s["overall"]["weighing_per_qtl"] == {"median": 3.0, "n": 1, "usual": 2}
+    top = s["mandis"][0]
+    assert (top["mandi"], top["n"], top["charged_more"], top["below_report"], top["commission_pct"]) == (
+        "Barabanki APMC", 2, 2, 1, 3.0)
+    assert top["flags"] == {"commission": 1, "net": 1, "weighing": 1, "market": 1}
+    assert (s["mandis"][1]["mandi"], s["mandis"][1]["charged_more"]) == ("Lucknow APMC", 0)
+    monkeypatch.setattr(settings, "database_url", "")
+    assert c.get("/api/charges/summary").json() is None
