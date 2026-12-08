@@ -118,25 +118,27 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
     return reply_with_pin(con, msg, advise, sms)[0]
 
 
-def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None]:
-    """The reply, and where it sends the farmer (pin_for) for WhatsApp and Telegram to send as a map pin after the
-    text, so the farmer can navigate there."""
+def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None, tuple[str, str] | None]:
+    """The reply, where it sends the farmer (pin_for) for WhatsApp and Telegram to send as a map pin after the
+    text, and the same answer to speak (voice_text, language) when it is an answer, else None."""
     body, slots, origin, record = _reply(con, msg, advise, sms)
     if heard := msg.get("heard"):
         got = understood(slots, origin)
         body = f"🎤 “{heard}”" + (f"\n→ {got}" if got else "") + f"\n\n{body}"
-    return body, record and pin_for(record)
+    spoken = record and (record["answer"]["voice_text"], record["answer"]["lang"])
+    return body, record and pin_for(record), spoken or None
 
 
 def pin_for(record: dict) -> dict | None:
     """The map pin (lat, lon, name, address): the purchase centre the answer names, else the mandi it says to sell at
-    today. None for a wait or store answer, and for a mandi placed only at its district's centre (a wrong pin)."""
+    today. None for a wait or store answer, a follow-up that doesn't name the centre (the mandi's pin went with the
+    answer), and a mandi placed only at its district's centre (a wrong pin)."""
     facts, answer = record["facts"], record["answer"]
     spot = facts.get("centre_near")
     if spot and "msp_centre_near" in answer["parts"]:
         return {"lat": spot["lat"], "lon": spot["lon"], "name": spot["name"],
                 "address": ", ".join(x for x in (spot["address"], spot["block"]) if x) or spot["place"]}
-    if facts.get("action") not in ("move", "sell_here"):
+    if record.get("followup") or facts.get("action") not in ("move", "sell_here"):
         return None
     m = next((o for o in facts.get("options") or [] if o["market"] == facts.get("best_mandi")), None)
     if not m or "district" in (m.get("geocode_source") or ""):
@@ -241,9 +243,9 @@ def _about_answer(slots: Slots, origin: dict | None, new: Slots, text: str, advi
         return None
     record = record or advise(slots, origin, text)[1]
     r = followup.reply(record["facts"], topic, new.language if new.language != "hi" else slots.language)
-    if "msp_centre_near" not in r["parts"]:
-        return r["text"], None
-    return r["text"], {**record, "answer": {**record["answer"], "parts": r["parts"]}}   # the centre named: its map pin
+    # the reply's own parts and spoken version: a voice note of it, and a map pin only if it names the centre (pin_for)
+    return r["text"], {**record, "followup": True, "answer": {**record["answer"], "parts": r["parts"],
+                                                             "voice_text": r["voice_text"], "lang": r["lang"]}}
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
@@ -289,16 +291,37 @@ def send_text(to: str, body: str) -> None:
     _send(to, {"type": "text", "text": {"preview_url": True, "body": body}}, "reply")
 
 
+def send_voice(to: str, audio: bytes, ogg: bool = False) -> None:
+    """Upload the audio to Meta, then send it. OGG/Opus goes as a voice note (the round bubble, "voice": true);
+    MP3 shows as a playable audio file."""
+    if not (settings.wa_access_token and settings.wa_phone_number_id):
+        return
+    base = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}"
+    auth = {"Authorization": f"Bearer {settings.wa_access_token}"}
+    mime = "audio/ogg" if ogg else "audio/mpeg"
+    with make_client(30) as c:
+        r = request_with_retry(c, "POST", f"{base}/media", max_retries=1, headers=auth,
+                               data={"messaging_product": "whatsapp", "type": mime},
+                               files={"file": ("answer.ogg" if ogg else "answer.mp3", audio, mime)})
+    if r.status_code >= 400 or not r.json().get("id"):
+        note(f"voice upload failed: HTTP {r.status_code} {redact(r.text[:200])}", True)
+        return
+    media = {"id": r.json()["id"]}
+    # ponytail: if this API version refuses the voice flag, the same OGG goes once more without it
+    if not (ogg and _send(to, {"type": "audio", "audio": {**media, "voice": True}}, "voice note")):
+        _send(to, {"type": "audio", "audio": media}, "voice note")
+
+
 def send_location(to: str, pin: dict) -> None:
     """The centre or mandi as a location message: tapping it opens the map with directions."""
     _send(to, {"type": "location", "location": {"latitude": pin["lat"], "longitude": pin["lon"], "name": pin["name"],
                                                 "address": pin["address"]}}, "map pin")
 
 
-def _send(to: str, message: dict, what: str) -> None:
+def _send(to: str, message: dict, what: str) -> bool:
     if not (settings.wa_access_token and settings.wa_phone_number_id):
         note(f"{what} not sent: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set", True)
-        return
+        return False
     url = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}/messages"
     with make_client(15) as c:
         r = request_with_retry(c, "POST", url, max_retries=2,
@@ -306,5 +329,6 @@ def _send(to: str, message: dict, what: str) -> None:
                                json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, **message})
     if r.status_code >= 400:
         note(f"{what} send failed: HTTP {r.status_code} {redact(r.text[:300])}", True)
-    else:
-        note(f"{what} accepted by Meta")
+        return False
+    note(f"{what} accepted by Meta")
+    return True

@@ -102,10 +102,16 @@ def test_in_chat_a_question_about_the_answer_gets_its_checked_part(api):  # noqa
                "location": {"latitude": NEAR["lat"], "longitude": NEAR["lon"]}})
     facts = json.loads(main.db.connect().execute("SELECT recommendation_json FROM advice_log").fetchone()[0])["facts"]
     facts["price_date"] = date.fromisoformat(facts["price_date"])
+    answer_voice, pins = api.voices[-1][1], len(api.pins)
+    assert "स्रोत" in answer_voice                                             # the answer went out spoken too
     post(api, text(3, "ई मंडी मा बेचै की सलाह काहे दिहेव?"))
-    assert api.sent[-1][1] == followup.reply(facts, "why_this_mandi", "awadhi")["text"]
+    why = followup.reply(facts, "why_this_mandi", "awadhi")
+    assert api.sent[-1][1] == why["text"]
+    assert api.voices[-1] == (PHONE, why["voice_text"]) != (PHONE, answer_voice)   # the follow-up spoken, not the answer
+    assert len(api.pins) == pins                                               # and no second pin of the same mandi
     post(api, text(4, "kal mausam kaisa rahega bataiye zara"))                 # fits no topic: says so, gives the helpline
     assert api.sent[-1][1] == followup.reply(facts, "none", "awadhi")["text"]
+    assert api.voices[-1][1] == followup.reply(facts, "none", "awadhi")["voice_text"]
     post(api, text(5, "50 kuntal ho to?"))                                     # a change: the full answer again
     assert "स्रोत" in api.sent[-1][1] and api.sent[-1][1].count("/answer/") == 1
     post(api, text(6, "hamre paas 50 kuntal aloo hai, ka kari bechi ki na"))   # the question asked again: answered

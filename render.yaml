@@ -35,6 +35,9 @@ services:
         sync: false
       - key: STT_BASE_URL
         sync: false
+      # also send each WhatsApp / Telegram answer as a spoken voice note (Edge's free Hindi voice)
+      - key: VOICE_REPLIES
+        value: "true"
       # My Mandi on every phone (Google sign-in): Neon's pooled Postgres address; without it sign-in stays hidden
       - key: DATABASE_URL
         sync: false

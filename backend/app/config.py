@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     stt_model: str = "whisper-large-v3"
     # reads sale-slip photos on the LLM key's provider: Groq's Qwen read all 6 figures of a test slip in 1.2 s (8 Dec)
     vision_model: str = "qwen/qwen3.8-27b"
+    # also send each WhatsApp / Telegram answer as a spoken voice note (language/tts.py); off unless VOICE_REPLIES=true
+    voice_replies: bool = False
 
     datagov_api_key: str = ""
     ceda_api_key: str = ""
