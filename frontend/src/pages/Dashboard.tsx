@@ -4,7 +4,7 @@ import ArrivalSeason from '../components/ArrivalSeason'
 import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
 import { findCrop } from '../lib/crops'
-import { getBrief, getDashboard, type Brief, type Dashboard as Data } from '../lib/api'
+import { getBrief, getComplaintSummary, getDashboard, type Brief, type ComplaintSummary, type Dashboard as Data } from '../lib/api'
 import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
@@ -121,6 +121,51 @@ function Table({ head, children }: { head: [string, 'left' | 'right'][]; childre
         <tbody>{children}</tbody>
       </table>
     </div>
+  )
+}
+
+// farmers' complaints from the complaint page: counts only (problem, district, day), all crops, from the lasting database;
+// hidden where that database isn't set up
+function Complaints({ lang }: { lang: 'en' | 'hi' }) {
+  const [s, setS] = useState<ComplaintSummary | null>(null)
+  useEffect(() => { getComplaintSummary(30).then(setS).catch(() => {}) }, [])
+  if (!s) return null
+  const t = lang === 'hi'
+    ? { h: 'किसानों की शिकायतें', lead: (a: string, b: string) => `${a} से ${b} तक, सभी फ़सलें। सिर्फ़ गिनती: समस्या, ज़िला और दिन; किसान के शब्द नहीं रखे जाते।`,
+        none: 'इन दिनों कोई शिकायत नहीं आई।', district: 'ज़िला', problem: 'समस्या', n: 'शिकायतें', unknown: 'ज़िला नहीं बताया' }
+    : { h: 'Farmers’ complaints', lead: (a: string, b: string) => `${a} to ${b}, all crops. Counts only: the problem, the district and the day; the farmer’s words are never kept.`,
+        none: 'No complaints in these days.', district: 'District', problem: 'Problem', n: 'Complaints', unknown: 'no district given' }
+  const label = (k: string) => s.labels[k]?.[lang] ?? k
+  const top = Math.max(1, ...s.by_problem.map((x) => x.n))
+  return (
+    <section aria-labelledby="cmp-h" className="mt-8 border-t-2 border-ink pt-2">
+      <h2 id="cmp-h" className="text-[0.95rem] font-bold">{t.h} <span className="font-normal text-muted">({num(s.total)})</span></h2>
+      <p className="pb-2 text-sm text-muted">{t.lead(day(s.since, lang), day(s.today, lang))}</p>
+      {s.total === 0 ? <p className="text-sm text-muted">{t.none}</p> : (
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+          <ul>
+            {s.by_problem.map((x) => (
+              <li key={x.problem} className="py-1.5">
+                <span className="flex justify-between gap-2 text-sm"><span>{label(x.problem)}</span><b>{num(x.n)}</b></span>
+                <span aria-hidden="true" className="mt-1 block h-2 bg-paper-dim"><span className="block h-2 bg-panchang" style={{ width: `${(x.n / top) * 100}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+          <table className="w-full text-sm">
+            <thead><tr className="border-b-[1.5px] border-ink text-left"><th className="py-1 pr-2">{t.district}</th><th className="py-1 pr-2">{t.problem}</th><th className="py-1 text-right">{t.n}</th></tr></thead>
+            <tbody>
+              {s.by_district.slice(0, 8).map((x) => (
+                <tr key={`${x.district}-${x.problem}`} className="border-b border-rule">
+                  <th scope="row" className="py-1.5 pr-2 text-left font-semibold">{x.district ? (lang === 'hi' ? x.hi : x.district) : <span className="font-normal text-muted">{t.unknown}</span>}</th>
+                  <td className="py-1.5 pr-2">{label(x.problem)}</td>
+                  <td className="py-1.5 text-right font-bold">{num(x.n)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -325,6 +370,7 @@ export default function Dashboard() {
           )}
           {more('odd', d.unusual.length)}
         </section>
+        <Complaints lang={lang} />
       </div>
 
       <footer className="mt-8 border-t border-rule pt-3 text-xs text-muted">

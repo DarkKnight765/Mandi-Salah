@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import account, brief, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
+from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -494,6 +494,27 @@ def scheme_answer(body: SchemeIn):
 def scheme_list():
     """Every passage we answer from: title, publisher, date and link."""
     return [{k: p[k] for k in ("id", "title", "publisher", "official", "date", "url")} for p in schemes.passages()]
+
+
+class ComplaintIn(BaseModel):
+    text: str = Field(min_length=3, max_length=500)
+    lang: str = "hi"                                  # en, else Hindi
+    channel: str = Field("web", max_length=20)
+
+
+@app.post("/api/complaint")
+def complaint_answer(body: ComplaintIn, tasks: BackgroundTasks):
+    """A complaint: the LLM picks the problem and where; code names the offices and numbers; officials get a count,
+    saved after the reply so the farmer never waits on the database."""
+    u = complaint.understand(body.text)
+    tasks.add_task(complaint.record, u, body.channel, today_ist())
+    return {**complaint.reply(u, body.lang), "counted": complaint.pg.enabled()}
+
+
+@app.get("/api/complaints/summary")
+def complaint_summary(days: int = Query(30, ge=1, le=365)):
+    """Complaint counts by problem and district for the dashboard; null when the lasting database isn't set up."""
+    return complaint.summary(today_ist(), days)
 
 
 class SignIn(BaseModel):

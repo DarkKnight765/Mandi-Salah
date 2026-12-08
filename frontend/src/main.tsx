@@ -7,6 +7,7 @@ import { loadCrops } from './lib/crops'
 import { UiLangContext, type UiLang } from './lib/i18n'
 import Answer from './pages/Answer'
 import Ask from './pages/Ask'
+import Complaint from './pages/Complaint'
 import Dashboard from './pages/Dashboard'
 import Evidence from './pages/Evidence'
 import Mandi from './pages/Mandi'
@@ -46,6 +47,7 @@ function App() {
           <Route path="my" element={<My />} />
           <Route path="schemes" element={<Schemes />} />
           <Route path="privacy" element={<Privacy />} />
+          <Route path="complaint" element={<Complaint />} />
         </Routes>
       </BrowserRouter>
     </UiLangContext.Provider>

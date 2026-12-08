@@ -338,3 +338,13 @@ export interface LanguageEval {
 }
 
 export const getEvidence = () => call<Evidence>('/api/evidence')
+
+/** a complaint: the AI (or keyword rules) picks the problem and where; the offices and numbers come from a sourced list */
+export interface ComplaintContact { id: string; name: string; phone: string | null; url: string | null; source: string; source_url: string | null; date: string; assumption: boolean }
+export interface ComplaintReply { problem: string; label: string; place: 'centre' | 'mandi' | 'unknown'; where: string; district: string | null; district_label: string | null
+  contacts: ComplaintContact[]; keep: string; by: string; lang: string; counted: boolean }
+export const sendComplaint = (text: string, lang: string) =>
+  call<ComplaintReply>('/api/complaint', { method: 'POST', body: JSON.stringify({ text, lang }) })
+export interface ComplaintSummary { since: string; today: string; total: number; labels: Record<string, { en: string; hi: string }>
+  by_problem: { problem: string; n: number }[]; by_district: { district: string | null; hi: string | null; problem: string; n: number }[] }
+export const getComplaintSummary = (days = 30) => call<ComplaintSummary | null>(`/api/complaints/summary?days=${days}`)
