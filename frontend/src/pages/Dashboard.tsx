@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import ArrivalSeason from '../components/ArrivalSeason'
 import CropSwitch from '../components/CropSwitch'
 import { findCrop } from '../lib/crops'
-import { getDashboard, type Dashboard as Data } from '../lib/api'
+import { getBrief, getDashboard, type Brief, type Dashboard as Data } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
@@ -52,6 +52,9 @@ const copy = {
     upWide: 'UP',
     nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
     csv: 'Download CSV', variety: 'Variety', peers: 'Mandis compared', pctCol: '% below',
+    brief: 'This week in brief', briefLoading: 'Writing the brief…',
+    briefBy: (by: string) => by === 'rules' ? 'Figures from the tables below, in fixed sentences.'
+      : `Figures computed from the tables below; wording by AI (${by}), checked that every figure and fact is unchanged.`,
     loading: 'Loading the last week of prices…',
   },
   hi: {
@@ -94,6 +97,9 @@ const copy = {
     upWide: 'UP',
     nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
     csv: 'CSV डाउनलोड करें', variety: 'किस्म', peers: 'कितनी मंडियों से तुलना', pctCol: '% कम',
+    brief: 'इस हफ़्ते का सार', briefLoading: 'सार लिखा जा रहा है…',
+    briefBy: (by: string) => by === 'rules' ? 'आँकड़े नीचे की तालिकाओं से, तय वाक्यों में।'
+      : `आँकड़े नीचे की तालिकाओं से गिने गए; भाषा AI (${by}) की, जाँचा गया कि हर आँकड़ा और तथ्य वही है।`,
     loading: 'पिछले हफ़्ते के भाव आ रहे हैं…',
   },
 }
@@ -139,6 +145,7 @@ export default function Dashboard() {
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [brief, setBrief] = useState<(Brief & { key: string }) | null>(null)
 
   useEffect(() => {
     let live = true
@@ -146,6 +153,15 @@ export default function Dashboard() {
       .catch((e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
   }, [crop])
+
+  // the brief loads after the page (one LLM rewording and its check, cached for the day); a failure just hides it
+  useEffect(() => {
+    let live = true
+    const key = `${crop}-${lang}`
+    getBrief(crop, lang).then((b) => live && setBrief({ ...b, key }))
+      .catch(() => live && setBrief({ key, text: '', by: '', since: '', today: '' }))
+    return () => { live = false }
+  }, [crop, lang])
 
   if (error) return <main className="mx-auto max-w-5xl px-4 py-10"><p role="alert">{error}</p></main>
   if (!d) return <main className="mx-auto max-w-5xl px-4 py-10 text-muted" aria-busy="true">{c.loading}</main>
@@ -184,6 +200,14 @@ export default function Dashboard() {
       <div className="mt-4"><CropSwitch crop={crop} onChange={(x) => setParams(x === 'paddy' ? {} : { crop: x }, { replace: true })} /></div>
 
       <div aria-busy={loading} className={`transition-opacity ${loading ? 'opacity-50' : ''}`}>
+        {!(brief?.key === `${crop}-${lang}` && !brief.text) && <section aria-labelledby="brief-h" aria-busy={brief?.key !== `${crop}-${lang}`}
+                 className="mt-5 border-2 border-ink bg-paper-dim px-4 py-3">
+          <h2 id="brief-h" className="text-xs font-bold tracking-wide text-muted uppercase">{c.brief}</h2>
+          {brief?.key === `${crop}-${lang}` ? <>
+            <p lang={lang} className="mt-1 max-w-[70ch] text-[1.05rem] leading-snug">{brief.text}</p>
+            <p className="mt-1.5 text-xs text-muted">{c.briefBy(brief.by)}</p>
+          </> : <p className="mt-1 text-sm text-muted">{c.briefLoading}</p>}
+        </section>}
         <section className="mt-5 border-t-2 border-ink pt-3">
           <p className="max-w-[62ch] text-[1.2rem] leading-snug [&_b]:font-bold">
             {s.has_msp ? (s.buying_open ? c.open(s, name) : c.closed(s, name)) : c.noMsp(s, name)}

@@ -220,6 +220,10 @@ export interface Dashboard {
 
 export const getDashboard = (crop: string, days = 7) => call<Dashboard>(`/api/dashboard?days=${days}&crop=${crop}`)
 
+/** the week in a few sentences: figures from the dashboard, wording by the LLM (or the fixed sentences: by = "rules") */
+export interface Brief { text: string; by: string; since: string; today: string }
+export const getBrief = (crop: string, lang: string) => call<Brief>(`/api/dashboard/brief?crop=${crop}&lang=${lang}`)
+
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }
   crop: string
