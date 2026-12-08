@@ -101,7 +101,7 @@ export default function Complaint() {
           <p className="cap mt-3">{r.counted ? c.counted : c.notCounted}</p>
         </>}
       </div>
-      <p className="mt-10 border-t border-lane pt-4"><Link to="/" className="link">{c.back}</Link></p>
+      <p className="mt-10 border-t border-lane pt-4"><Link to="/ask" className="link">{c.back}</Link></p>
     </Page>
   )
 }

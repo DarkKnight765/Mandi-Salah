@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import GoogleButton from '../components/GoogleButton'
 import { Icon, Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/my'
 import { allCrops } from '../lib/crops'
@@ -7,34 +8,6 @@ import { accountConfig, answerHref, ask, cropSchemes, getAnswer, getMandi, type 
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 import { addSale, eraseAccount, forgetMine, getAccount, getMine, getSales, leftOf, pastAnswers, pull, remember, removeSale, saveMine,
   setTransport, signIn, signOut, type Mine } from '../lib/mine'
-
-// Google's own sign-in button (its script loads only on this page); it hands back an ID token that our server checks
-type Gsi = { accounts: { id: { initialize(o: object): void; renderButton(el: HTMLElement, o: object): void } } }
-let gsi: Promise<Gsi> | null = null
-const loadGsi = () => gsi ??= new Promise<Gsi>((ok, fail) => {
-  const s = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true })
-  s.onload = () => ok((window as unknown as { google: Gsi }).google)
-  s.onerror = () => { gsi = null; s.remove(); fail(new Error('gsi')) }
-  document.head.append(s)
-})
-
-function GoogleButton({ clientId, lang, onToken, failedText }: { clientId: string; lang: UiLang; onToken: (credential: string) => void; failedText: string }) {
-  const box = useRef<HTMLDivElement>(null)
-  const cb = useRef(onToken)
-  useEffect(() => { cb.current = onToken })
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let live = true
-    loadGsi().then((g) => {
-      if (!live || !box.current) return
-      g.accounts.id.initialize({ client_id: clientId, callback: (r: { credential: string }) => cb.current(r.credential) })
-      box.current.replaceChildren()
-      g.accounts.id.renderButton(box.current, { theme: 'filled_black', size: 'large', text: 'signin_with', locale: lang, width: 260 })
-    }).catch(() => live && setFailed(true))
-    return () => { live = false }
-  }, [clientId, lang])
-  return failed ? <Note kind="stop" className="mt-3">{failedText}</Note> : <div ref={box} className="mt-3 min-h-11" />
-}
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 const panel = 'panel p-4 sm:p-5'

@@ -82,6 +82,30 @@
 }
 
 @layer components {
+  .welcome { position: relative; isolation: isolate; flex: 1; display: grid; align-items: center; }
+  .welcome-photo { position: absolute; inset: 0; z-index: -1; }
+  .welcome-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 65% 52%; }
+  .welcome-photo::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgb(16 18 20 / 0.98) 0%, rgb(16 18 20 / 0.92) 26%, rgb(16 18 20 / 0.69) 43%, transparent 73%);
+  }
+  .welcome-content { padding-block: clamp(4rem, 10vh, 8rem); }
+  .welcome-title {
+    max-width: 11ch; font-size: clamp(3.5rem, 6.3vw, 5.75rem);
+    font-weight: 800; line-height: 1.04; letter-spacing: -0.035em;
+  }
+  .welcome-title:lang(hi) { line-height: 1.17; letter-spacing: 0; }
+  .welcome-lead { max-width: 36ch; margin-top: 1.25rem; font-size: 1.2rem; line-height: 1.5; color: var(--color-stone); }
+  @media (max-width: 47.99rem) {
+    .welcome { display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
+    .welcome-photo { position: relative; flex: 1; min-height: clamp(9rem, 28svh, 18rem); }
+    .welcome-photo img { position: absolute; inset: 0; object-position: 75% 45%; }
+    .welcome-photo::after { background: linear-gradient(0deg, var(--color-asphalt), transparent 32%); }
+    .welcome-content { padding-block: 1rem 2.5rem; }
+    .welcome-title { max-width: 14ch; font-size: clamp(2.6rem, 9.8vw, 3.75rem); }
+    .welcome-lead { font-size: 1.0625rem; margin-top: 0.85rem; }
+  }
+
   /* A road sign: real rounded corners, a white inset border, white retroreflective type */
   .sign {
     position: relative;

@@ -5,7 +5,7 @@ import { Link, NavLink, useLocation } from 'react-router'
 import { useUi } from '../lib/i18n'
 import { Icon, Segmented } from './ui'
 
-const MAIN: [string, string, string][] = [['/', 'Ask', 'सवाल'], ['/my', 'My Mandi', 'मेरी मंडी'],
+const MAIN: [string, string, string][] = [['/ask', 'Ask', 'सवाल'], ['/my', 'My Mandi', 'मेरी मंडी'],
   ['/dashboard', 'Mandi watch', 'निगरानी'], ['/evidence', 'Evidence', 'सबूत']]
 const MORE: [string, string, string][] = [['/slip', 'Check a sale slip', 'बिक्री पर्ची जाँचें'],
   ['/schemes', 'Government schemes', 'सरकारी योजनाएँ'], ['/complaint', 'Report a problem', 'शिकायत बताएँ'], ['/privacy', 'Privacy', 'निजता']]
@@ -46,7 +46,7 @@ function More({ className = '', cls = '' }: { className?: string; cls?: string }
   )
 }
 
-export default function Shell() {
+export default function Shell({ compact = false }: { compact?: boolean }) {
   const { lang, setLang } = useUi()
   const links = (cls: string) => MAIN.map(([to, en, hi]) => (
     <NavLink key={to} to={to} end className={({ isActive }) => `nav-link ${cls} ${isActive ? 'is-active' : ''}`}>
@@ -66,17 +66,17 @@ export default function Shell() {
           <span aria-hidden="true" className="h-4 w-px bg-reflect/60 max-[359px]:hidden" />
           <span className={`font-extrabold tracking-[0.01em] ${lang === 'hi' ? 'max-[359px]:hidden' : ''}`}>Mandi Salah</span>
         </Link>
-        <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="ml-auto hidden items-stretch gap-1 lg:flex">
+        {!compact && <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="ml-auto hidden items-stretch gap-1 lg:flex">
           {links('px-3')}
           <More className="flex" />
-        </nav>
+        </nav>}
         <Segmented label={lang === 'hi' ? 'इंटरफ़ेस की भाषा' : 'Interface language'} value={lang}
-                   options={[['en', 'EN'], ['hi', 'हिं', 'hi']]} onChange={setLang} className="ml-auto shrink-0 lg:ml-2" />
+                   options={[['en', 'EN'], ['hi', 'हिं', 'hi']]} onChange={setLang} className={compact ? 'ml-auto shrink-0' : 'ml-auto shrink-0 lg:ml-2'} />
       </div>
-      <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="flex justify-between gap-1 border-t border-lane px-3 max-[359px]:gap-0 max-[359px]:px-2 sm:justify-start sm:gap-4 sm:px-5 lg:hidden">
+      {!compact && <nav aria-label={lang === 'hi' ? 'पन्ने' : 'Pages'} className="flex justify-between gap-1 border-t border-lane px-3 max-[359px]:gap-0 max-[359px]:px-2 sm:justify-start sm:gap-4 sm:px-5 lg:hidden">
         {links('whitespace-nowrap px-1 text-[0.8125rem]')}
         <More cls="px-1 text-[0.8125rem]" />
-      </nav>
+      </nav>}
     </header>
   )
 }

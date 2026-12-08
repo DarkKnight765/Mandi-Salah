@@ -1,18 +1,21 @@
 import { StrictMode, Suspense, lazy, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router'
 import NightRoad from './components/NightRoad'
 import Shell from './components/Shell'
 import { Loading, Page } from './components/ui'
 import './index.css'
 import { loadCrops } from './lib/crops'
-import { UiLangContext, type UiLang } from './lib/i18n'
+import { UiLangContext, useUi, type UiLang } from './lib/i18n'
 import { usePreloadMotion } from './lib/motion'
-import Answer from './pages/Answer'
-import Ask from './pages/Ask'
+import Home, { WelcomeLayout } from './pages/Home'
 import NotFound from './pages/NotFound'
+import SignIn from './pages/SignIn'
 
-// the farmer's two pages come with the first load; every other page is fetched when it is opened
+// The welcome screen opens even while the API is asleep. Load the crop catalogue once on entry to the tools.
+const CropPages = lazy(async () => { await loadCrops(); return { default: Outlet } })
+const Answer = lazy(() => import('./pages/Answer'))
+const Ask = lazy(() => import('./pages/Ask'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Evidence = lazy(() => import('./pages/Evidence'))
 const Mandi = lazy(() => import('./pages/Mandi'))
@@ -36,9 +39,17 @@ function readLang(): UiLang {
 // the pages laid out wide (two columns on a desktop); the rest read in one narrow column
 const WIDE = /^\/(answer|dashboard|evidence|mandi)\//
 
-function Road() {
+function AppPages() {
   const { pathname } = useLocation()
-  return <NightRoad pulse={pathname} column={WIDE.test(`${pathname}/`) ? 1240 : 780} />
+  const { lang } = useUi()
+  usePreloadMotion()
+  return <>
+    <NightRoad pulse={pathname} column={WIDE.test(`${pathname}/`) ? 1240 : 780} />
+    <Shell />
+    <Suspense fallback={<Page><Loading>{lang === 'hi' ? 'पन्ना खुल रहा है…' : 'Opening the page…'}</Loading></Page>}>
+      <CropPages />
+    </Suspense>
+  </>
 }
 
 function App() {
@@ -52,16 +63,16 @@ function App() {
     document.documentElement.lang = l
     try { localStorage.setItem('ui-lang', l) } catch { /* private mode: the toggle still works for this visit */ }
   }
-  usePreloadMotion()
-  const wait = <Page><Loading>{lang === 'hi' ? 'पन्ना खुल रहा है…' : 'Opening the page…'}</Loading></Page>
   return (
     <UiLangContext.Provider value={{ lang, setLang }}>
       <BrowserRouter>
-        <Road />
-        <Shell />
-        <Suspense fallback={wait}>
-          <Routes>
-            <Route index element={<Ask />} />
+        <Routes>
+          <Route element={<WelcomeLayout />}>
+            <Route index element={<Home />} />
+            <Route path="signin" element={<SignIn />} />
+          </Route>
+          <Route element={<AppPages />}>
+            <Route path="ask" element={<Ask />} />
             <Route path="answer/:id" element={<Answer />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="evidence" element={<Evidence />} />
@@ -73,12 +84,11 @@ function App() {
             <Route path="privacy" element={<Privacy />} />
             <Route path="complaint" element={<Complaint />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+          </Route>
+        </Routes>
       </BrowserRouter>
     </UiLangContext.Provider>
   )
 }
 
-// crop and variety names come from the backend's catalogue; render once they're in (or failed: keys show instead)
-loadCrops().then(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>))
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
