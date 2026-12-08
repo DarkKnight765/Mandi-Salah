@@ -312,6 +312,20 @@ export default function Evidence() {
         ]} />
       </Block>
 
+      {d.more_crops?.summary && (() => {
+        const m = d.more_crops
+        const names = m.crops.map((k) => cropName(k, lang)).join(', ')
+        return (
+          <Block id="more-h" title={c.more(names, day(m.period[0], lang, true), day(m.period[1], lang, true))} lead={c.moreLead} className="mt-6">
+            <Stats c={c} first={lang === 'hi' ? 'फ़सल' : 'Crop'} rows={[
+              ...Object.entries(m.summary!.by_crop).map(([k, v]) => [cropName(k, lang), v] as [string, BacktestStats]),
+              [c.all, m.summary!.overall],
+            ]} />
+            {m.skipped_typos > 0 && <p className="cap mt-3 max-w-[70ch]">{c.moreTypos(m.skipped_typos)}</p>}
+          </Block>
+        )
+      })()}
+
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {ts && (() => {
           const worst = ts.results[ts.results.length - 1]
