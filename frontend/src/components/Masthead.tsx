@@ -11,7 +11,7 @@ export default function Masthead() {
     </NavLink>
   ))
   return (
-    <header className="bg-panchang text-white">
+    <header className="bg-panchang text-white print:hidden">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
         <Link to="/" className="font-display text-[1.45rem] leading-none text-white no-underline">
           मंडी सलाह <span aria-hidden="true">·</span> Mandi Salah

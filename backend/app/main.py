@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import brief, crops, dash_ask, dashboard, db, ivr, slip, sms, telegram, whatsapp
+from . import brief, crops, dash_ask, dashboard, db, ivr, notice, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -468,6 +468,16 @@ def dashboard_ask(body: DashAskIn):
     a = dash_ask.answer(db.connect(), today_ist(), body.text)
     a["names_hi"] = {r["market"]: compose.mandi_name(r["market"], "hi") for r in a["rows"] if "market" in r}
     return a
+
+
+@app.get("/api/dashboard/notice")
+def dashboard_notice(crop: str, kind: str, market: str, day: date, variety: str = "", lang: str = "hi"):
+    """A draft letter to the district officer about one flagged sale; the officer edits and sends it themselves."""
+    known_crop(crop)
+    n = notice.get(db.connect(), today_ist(), crop, kind, market, day, variety, lang if lang in notice.LANGS else "hi")
+    if n is None:
+        raise HTTPException(404, "this sale is no longer on the dashboard's lists")
+    return n
 
 
 DIST = (BACKEND.parent / "frontend" / "dist").resolve()
