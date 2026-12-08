@@ -26,6 +26,7 @@ const copy = {
     units: { qtl: 'quintal', bag: 'bori (50 kg)', kg: 'kg' },
     data: 'Prices: Agmarknet via data.gov.in, updated daily. Transport and mandi charges are estimates until field quotes arrive.',
     slip: 'Sold already? Check your sale slip: photograph it, and we check every sum and your rate.',
+    schemes: 'Ask about a government scheme: MSP buying, payment, help for potato and pulses.',
   },
   hi: {
     h1: 'आज बेचें, रुकें, या दूसरी मंडी?',
@@ -39,6 +40,7 @@ const copy = {
     units: { qtl: 'क्विंटल', bag: 'बोरी (50 किलो)', kg: 'किलो' },
     data: 'भाव: एगमार्कनेट (data.gov.in), रोज़ अपडेट। भाड़ा और मंडी ख़र्च अभी अनुमानित हैं।',
     slip: 'बेच चुके हैं? अपनी बिक्री पर्ची जाँचें: फ़ोटो लें, हम हर जोड़-घटाव और आपकी दर जाँचेंगे।',
+    schemes: 'सरकारी योजना के बारे में पूछें: MSP ख़रीद, भुगतान, आलू और दलहन के लिए मदद।',
   },
 }
 
@@ -175,6 +177,9 @@ export default function Ask() {
 
       <Link to="/slip" className="mt-8 flex min-h-12 items-center justify-between gap-3 border-2 border-ink px-4 py-2 font-semibold hover:bg-paper-dim">
         <span>{c.slip}</span><span aria-hidden="true">→</span>
+      </Link>
+      <Link to="/schemes" className="mt-2 flex min-h-12 items-center justify-between gap-3 border-2 border-ink px-4 py-2 font-semibold hover:bg-paper-dim">
+        <span>{c.schemes}</span><span aria-hidden="true">→</span>
       </Link>
       <p className="mt-10 border-t border-rule pt-3 text-xs text-muted">{c.data}</p>
     </main>

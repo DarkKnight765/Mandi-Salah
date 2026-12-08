@@ -1,0 +1,486 @@
+# Scheme passages quoted word for word, for farmers' scheme questions (app/schemes.py). An LLM only picks one
+# by id ("about" and "title" are ours, for the picker and the page); the reply is the quote, its publisher,
+# date and link. official: true = a government release; false = a news report of an announcement.
+# Built 8 Dec 2026 by slicing each quote out of the downloaded page; every quote was an exact substring.
+passages:
+- id: kharif_msp
+  title:
+    en: Kharif MSP for 2026-27 approved
+    hi: ख़रीफ़ 2026-27 का MSP मंज़ूर
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2026-05-13'
+  url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+  lang: en
+  crops: &id001
+  - paddy
+  - maize
+  - bajra
+  - jowar
+  - arhar
+  - urad
+  - groundnut
+  - soybean
+  - sesame
+  - cotton
+  about: the Cabinet approved MSP for 14 kharif crops for 2026-27
+  words:
+  - kharif
+  - खरीफ
+  - ख़रीफ़
+  - समर्थन मूल्य
+  - badha
+  - बढ़ा
+  quote: The Cabinet Committee on Economic Affairs (CCEA) chaired by the Prime Minister Shri Narendra Modi has approved the increase in the Minimum Support Prices (MSP) for 14 Kharif Crops for Marketing Season 2026-27.
+- id: msp_cost
+  title:
+    en: 'How MSP is set: at least 1.5 times the cost'
+    hi: 'MSP कैसे तय होता है: लागत का कम से कम डेढ़ गुना'
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2026-05-13'
+  url: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260618
+  lang: en
+  crops: *id001
+  about: 'how MSP is fixed: at least 1.5 times the cost of production, and the margin over cost'
+  words:
+  - cost
+  - लागत
+  - kaise tay
+  - कैसे तय
+  - '1.5'
+  - margin
+  - मुनाफ़ा
+  - मुनाफा
+  quote: The increase in MSP for Kharif Crops for Marketing Season 2026-27 is in line with the Union Budget 2018-19 announcement of fixing the MSP at a level of at least 1.5 times of the All-India weighted average cost of production, The expected margin to farmers over their cost of production are estimated to be highest in case of Moong (61%) followed by Bajra (56%), Maize (56%) and Tur/Arhar (54%). For rest of the crops, margin to farmers over their cost of production is estimated to be at 50%.
+- id: pss
+  title:
+    en: Price Support Scheme (PSS) for pulses and oilseeds
+    hi: दलहन-तिलहन के लिए मूल्य समर्थन योजना (PSS)
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2024-12-18'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/dec/doc20241218473701.pdf
+  lang: en
+  crops:
+  - gram
+  - masur
+  - arhar
+  - urad
+  - mustard
+  - groundnut
+  - soybean
+  - sesame
+  about: how the Price Support Scheme buys pulses, oilseeds and copra at MSP on a state's request, up to 25% of production
+  words:
+  - pss
+  - price support
+  - मूल्य समर्थन
+  - दलहन
+  - तिलहन
+  - dalhan
+  - tilhan
+  - pulses
+  - oilseed
+  quote: Price Support Scheme (PSS) is implemented on the request of the State Govts. / UTs that agree to exempt from levy of Mandi tax on the procurement of notified pulses, oilseeds and copra in the interest of farmers. From 2024-25 procurement season onwards, the sanction for the procurement of notified Pulses, Oilseeds and Copra under PSS are given to the State/UT initially up to a maximum of 25% of the production of the State for that particular season.
+- id: pm_aasha
+  title:
+    en: 'PM-AASHA: a price safety net'
+    hi: 'पीएम-आशा: दाम की सुरक्षा'
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2024-12-18'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/dec/doc20241218473701.pdf
+  lang: en
+  crops:
+  - gram
+  - masur
+  - arhar
+  - urad
+  - mustard
+  - groundnut
+  - soybean
+  - sesame
+  about: 'what PM-AASHA is for: a safety net for small farmers against low market prices'
+  words:
+  - aasha
+  - आशा
+  - pm-aasha
+  - पीएम आशा
+  - annadata
+  - अन्नदाता
+  quote: PM AASHA provides a safety net for small & marginal farmers who are most vulnerable to market fluctuations. It reduces post-harvest losses and ensures timely payment to farmers, directly improving their livelihoods.
+- id: nafed
+  title:
+    en: 'Who buys: NAFED and NCCF at centres'
+    hi: 'कौन ख़रीदता है: केंद्रों पर नैफ़ेड और एनसीसीएफ़'
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2024-12-18'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/dec/doc20241218473701.pdf
+  lang: en
+  crops:
+  - gram
+  - masur
+  - arhar
+  - urad
+  - mustard
+  - groundnut
+  - soybean
+  - sesame
+  about: NAFED and NCCF buy farmers' produce at centres with state agencies under PM-AASHA
+  words:
+  - nafed
+  - नैफेड
+  - नेफेड
+  - nccf
+  - एनसीसीएफ
+  quote: The Govt. of India aggressively intervenes in the market in coordination with the States Govt. to engage the Central Nodal agencies like NAFED and NCCF with State Level agencies for undertaking the procurement of agricultural produce of the farmers at the centres set up in various parts of the country in order to ensuring effective implementation of PM AASHA Scheme for economic development and inclusive growth of farmers.
+- id: pdps
+  title:
+    en: Price Deficiency Payment (PDPS) for oilseeds
+    hi: तिलहन के लिए भावांतर भुगतान (PDPS)
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2024-12-18'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/dec/doc20241218473701.pdf
+  lang: en
+  crops:
+  - mustard
+  - groundnut
+  - soybean
+  - sesame
+  about: PDPS pays oilseed farmers the gap between MSP and the market price, up to 15% of MSP
+  words:
+  - pdps
+  - deficiency
+  - भावांतर
+  - bhavantar
+  - difference
+  - अंतर
+  - fark
+  - फर्क
+  - फ़र्क
+  quote: The Government is also promoting Price Deficiency Payment Scheme (PDPS) as an option for Oilseeds. This scheme aims at ensuring remunerative price to the producers of Oilseeds whose MSP are notified by GOI. PDPS envisages the direct payment of the price difference between the MSP and the selling / modal price in notified market up to 15% of MSP value by the Central Government to the pre-registered farmers selling the oilseeds up to 40% of its production to the prescribed Fair Average Quality (FAQ) in the notified market yard through a transparent auction process within the stipulated period. However, the States/UTs have the option to implement either PSS or PDPS for the particular oilseeds for the particular year/season.
+- id: mis_top
+  title:
+    en: Market Intervention Scheme for tomato, onion, potato
+    hi: टमाटर, प्याज़, आलू के लिए बाज़ार हस्तक्षेप योजना
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2024-12-18'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/dec/doc20241218473701.pdf
+  lang: en
+  crops:
+  - potato
+  - onion
+  - tomato
+  about: the Market Intervention Scheme for perishables like tomato, onion and potato that have no MSP, when prices fall 10%
+  words:
+  - mis
+  - market intervention
+  - बाजार हस्तक्षेप
+  - बाज़ार हस्तक्षेप
+  - top
+  - perishable
+  - no msp
+  - msp nahi
+  - एमएसपी नहीं
+  quote: Another important and game changing component of PM AASHA is Market Intervention Scheme (MIS) meant for perishable agriculture/horticulture commodities such as Tomato, Onion and Potato etc. not covered under MSP. The scheme is implemented on the request of the State/UT Government when there is a reduction of prices in the market by at least 10% over the rates of previous normal season in the States/UTs.
+- id: pulses_100
+  title:
+    en: 100% buying of tur, urad and masur
+    hi: अरहर, उड़द, मसूर की 100% ख़रीद
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2025-10-11'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/oct/doc20251011663801.pdf
+  lang: en
+  crops:
+  - arhar
+  - urad
+  - masur
+  about: 'the pulses mission: NAFED and NCCF will buy all tur (arhar), urad and masur at MSP for four years'
+  words:
+  - '100'
+  - pura
+  - पूरी
+  - sab
+  - सारी
+  - mission
+  - मिशन
+  - dalhan mission
+  - दलहन मिशन
+  quote: To provide farmers with greater income security and confidence in pulses cultivation, the Government will ensure the assured procurement of key pulses; Tur (Arhar), Urad, and Masoor; under the Pradhan Mantri Annadata Aay SanraksHan Abhiyan (PM-AASHA). The National Agricultural Cooperative Marketing Federation of India (NAFED) and the National Cooperative Consumers’ Federation (NCCF) will ensure 100 percent procurement in participating states over the next four years.
+- id: pulses_mission
+  title:
+    en: Mission for Aatmanirbharta in Pulses (2025-31)
+    hi: दलहन आत्मनिर्भरता मिशन (2025-31)
+  publisher: PIB (Press Information Bureau, Government of India)
+  official: true
+  date: '2025-10-11'
+  url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/oct/doc20251011663801.pdf
+  lang: en
+  crops:
+  - arhar
+  - urad
+  - masur
+  - gram
+  about: when the pulses mission was approved and the years it runs
+  words:
+  - mission
+  - मिशन
+  - aatmanirbhar
+  - आत्मनिर्भर
+  - atmanirbhar
+  quote: This mission represents a major step toward achieving nutritional security and self-sufficiency. The Mission for Aatmanirbharta in Pulses was announced in the Union Budget 2025–26 and was approved by the Union Cabinet on 1st Oct 2025. It will be implemented during 2025–26 to 2030–31.
+- id: pss_up_rabi
+  title:
+    en: 'UP: gram, masur and mustard bought at MSP (Rabi 2025-26)'
+    hi: 'उ.प्र.: चना, मसूर, सरसों MSP पर (रबी 2025-26)'
+  publisher: All India Radio (News On Air, Prasar Bharati)
+  official: true
+  date: '2026-03-31'
+  url: https://www.newsonair.gov.in/agriculture-minister-shivraj-singh-chouhan-approves-proposals-for-procuring-record-quantities-of-pulses-oilseeds-during-rabi-2025-26-season
+  lang: en
+  crops:
+  - gram
+  - masur
+  - mustard
+  about: last rabi season the Centre approved buying of gram, masur and mustard at MSP in Uttar Pradesh under PSS
+  words:
+  - chana
+  - चना
+  - masoor
+  - मसूर
+  - sarson
+  - सरसों
+  - rabi
+  - रबी
+  quote: 'Agriculture and Farmers’ Welfare Minister Shivraj Singh Chouhan has approved proposals from the state governments for procuring record quantities of pulses and oilseeds during the Rabi 2025-26 season at Minimum Support Price (MSP) in Haryana, Uttar Pradesh, and Karnataka.
+
+    It added that through the approved PSS proposals for Haryana, Uttar Pradesh, and Karnataka, scientific and well-managed procurement at MSP of important pulse and oilseed crops like gram, masoor, mustard, and kusum (safflower) will be ensured.'
+- id: pss_up_kharif
+  title:
+    en: 'UP: tur and moong bought at MSP (Kharif 2026-27)'
+    hi: 'उ.प्र.: अरहर, मूंग MSP पर (ख़रीफ़ 2026-27)'
+  publisher: All India Radio (News On Air, Prasar Bharati)
+  official: true
+  date: '2026-09-30'
+  url: https://newsonair.gov.in/centre-approves-%E2%82%B95547-99-crore-procurement-at-msp-for-pulses-oilseeds-in-three-states/
+  lang: en
+  crops:
+  - arhar
+  about: the Centre approved buying of tur (arhar) and moong at MSP in Uttar Pradesh this kharif season, paid into bank accounts
+  words:
+  - tur
+  - arhar
+  - अरहर
+  - तूर
+  - moong
+  - मूंग
+  - payment
+  - भुगतान
+  - bank
+  - बैंक
+  quote: 'Uttar Pradesh has been allocated the largest share, with procurement worth 3,992.57 crore rupees. This includes 4.66 lakh metric tonnes of tur worth 3,937.70 crore rupees and 6,250 metric tonnes of moong worth 54.87 crore rupees.
+
+    He added that procurement arrangements at all designated centres will remain transparent and farmers will receive payment for their produce directly into their bank accounts in a time-bound manner.'
+- id: paddy_east
+  title:
+    en: 'UP paddy buying: east UP from 1 Nov, ₹20 for unloading and cleaning'
+    hi: 'उ.प्र. धान ख़रीद: पूर्वी उ.प्र. में 1 नवंबर से, उतराई-सफ़ाई के ₹20'
+  publisher: Amrit Vichar
+  official: false
+  date: '2026-10-30'
+  url: https://www.amritvichar.com/uttar-pradesh/lucknow/up-paddy-procurement-2026-27-lucknow-purvanchal-dhan-kharid-msp/article-597710
+  lang: hi
+  crops:
+  - paddy
+  about: paddy buying in east UP and three Lucknow-division districts from 1 Nov to 28 Feb, MSP, and Rs 20 a quintal for unloading and cleaning
+  words:
+  - dhan
+  - धान
+  - kharid
+  - खरीद
+  - ख़रीद
+  - purvanchal
+  - पूर्वी
+  - safai
+  - सफाई
+  - छनाई
+  - उतराई
+  quote: खरीफ विपणन वर्ष 2026-27 के तहत पूर्वी उत्तर प्रदेश और लखनऊ संभाग के तीन जिलों में एक नवंबर से धान खरीद शुरू होगी। पूर्वांचल में खरीद 28 फरवरी 2027 तक चलेगी। इस बार केंद्र सरकार ने धान का न्यूनतम समर्थन मूल्य (एमएसपी) बढ़ाकर कॉमन धान का 2441 और ग्रेड-ए का 2461 रुपये प्रति क्विंटल तय किया है। किसानों को उतराई, छनाई और सफाई के लिए 20 रुपये प्रति क्विंटल अलग से दिए जाएंगे।
+- id: paddy_pay
+  title:
+    en: 'UP paddy: payment within 48 hours'
+    hi: 'उ.प्र. धान: 48 घंटे में भुगतान'
+  publisher: Amrit Vichar
+  official: false
+  date: '2026-10-30'
+  url: https://www.amritvichar.com/uttar-pradesh/lucknow/up-paddy-procurement-2026-27-lucknow-purvanchal-dhan-kharid-msp/article-597710
+  lang: hi
+  crops:
+  - paddy
+  about: paddy sold at UP purchase centres is paid within 48 hours by DBT; buying is online
+  words:
+  - payment
+  - paisa
+  - पैसा
+  - भुगतान
+  - bhugtan
+  - '48'
+  - dbt
+  - डीबीटी
+  - kab milega
+  - कब मिलेगा
+  quote: मुख्यमंत्री ने किसानों को खरीद के 48 घंटे के भीतर डीबीटी के माध्यम से भुगतान करने के निर्देश दिए हैं। बिचौलियों का हस्तक्षेप रोकने के लिए खरीद प्रक्रिया ऑनलाइन की गई है।
+- id: paddy_dates
+  title:
+    en: 'UP paddy buying dates: west from 12 Oct, east from 1 Nov'
+    hi: 'उ.प्र. धान ख़रीद की तारीख़ें: पश्चिम 12 अक्टूबर, पूर्व 1 नवंबर से'
+  publisher: UNI
+  official: false
+  date: '2026-10-09'
+  url: https://www.uniindia.com/north-india/agriculture-up-paddy-procurement/208325
+  lang: en
+  crops:
+  - paddy
+  about: paddy buying dates in west and east UP for 2026-27 and the paddy MSP
+  words:
+  - dhan
+  - धान
+  - paddy
+  - kab
+  - कब
+  - date
+  - तारीख
+  - west
+  - पश्चिम
+  - east
+  - पूर्व
+  - tak
+  - तक
+  quote: Under the Kharif marketing year 2026-27, paddy procurement will begin in Western Uttar Pradesh from October 12, while in Eastern Uttar Pradesh, it will begin from November 1. Paddy procurement will continue until February 15 in Western Uttar Pradesh and February 28 in Eastern Uttar Pradesh, 2027. The Central Government has also increased the Minimum Support Price (MSP) for paddy this year. The MSP for common paddy has been fixed at Rs 2,441 per quintal and for Grade A paddy at Rs 2,461 per quintal.
+- id: coarse_grains
+  title:
+    en: 'UP: maize, bajra, jowar bought until 31 Dec 2026'
+    hi: 'उ.प्र.: मक्का, बाजरा, ज्वार की ख़रीद 31 दिसंबर 2026 तक'
+  publisher: UP Tak
+  official: false
+  date: '2026-10-09'
+  url: https://www.uptak.in/apna-up/story/msp-for-coarse-grains-increased-in-uttar-pradesh-government-to-procure-maize-sorghum-and-pearl-millet-at-new-rates-until-december-31-3474197-2026-10-09
+  lang: hi
+  crops:
+  - maize
+  - bajra
+  - jowar
+  about: UP buys maize, bajra and jowar at MSP from 1 Oct to 31 Dec 2026 at government centres
+  words:
+  - makka
+  - मक्का
+  - bajra
+  - बाजरा
+  - jowar
+  - ज्वार
+  - mota anaj
+  - मोटा अनाज
+  - कब तक
+  - kab tak
+  quote: किसानों की सुविधा को ध्यान में रखते हुए सरकार ने मोटे अनाज की फसलों की खरीद का समय तय कर दिया है. खरीफ की इन तीनों प्रमुख फसलों की सरकारी खरीद का अभियान 1 अक्टूबर 2026 से लेकर 31 दिसंबर 2026 तक चलाया जाएगा. इन तीन महीनों के दौरान किसान भाई अपनी तैयार हो चुकी फसल को तय किए गए सरकारी केंद्रों पर ले जाकर बिना किसी बिचौलिए के सीधे बेच सकते हैं.
+- id: coarse_centres
+  title:
+    en: 'UP: purchase centres for maize, bajra and jowar'
+    hi: 'उ.प्र.: मक्का, बाजरा, ज्वार के क्रय केंद्र'
+  publisher: UP Tak
+  official: false
+  date: '2026-10-09'
+  url: https://www.uptak.in/apna-up/story/msp-for-coarse-grains-increased-in-uttar-pradesh-government-to-procure-maize-sorghum-and-pearl-millet-at-new-rates-until-december-31-3474197-2026-10-09
+  lang: hi
+  crops:
+  - maize
+  - bajra
+  - jowar
+  about: how many purchase centres UP opens for maize, bajra and jowar
+  words:
+  - kendra
+  - केंद्र
+  - centre
+  - kitne
+  - कितने
+  quote: जानकारी के मुताबिक, किसानों से मक्का खरीदने के लिए कुल 75 क्रय केंद्र बनाए जाएंगे. वहीं, बाजरा की ज्यादा पैदावार को देखते हुए इसके लिए 300 क्रय केंद्र प्रस्तावित किए गए हैं. इसके अलावा, ज्वार की बिक्री के लिए भी 80 क्रय केंद्र खोले जाएंगे.
+- id: potato_schemes
+  title:
+    en: 'UP potato: help if sold below ₹700 a quintal, and for cold storage'
+    hi: 'उ.प्र. आलू: ₹700 से कम बिकने और शीतगृह के लिए मदद'
+  publisher: Gaon Junction (the government order itself not yet seen)
+  official: false
+  date: '2026-10-25'
+  url: https://www.gaonjunction.com/baat-pate-ki/uttar-pradesh-farmers-help-if-potatoes-sold-for-less-than-rs-700-per-quintal-two-schemes-launched
+  lang: hi
+  crops:
+  - potato
+  about: 'two UP schemes for potato farmers in 2026-27: help when potato sells below Rs 700 a quintal, and for cold storage charges'
+  words:
+  - aalu
+  - aloo
+  - आलू
+  - cold
+  - कोल्ड
+  - शीतगृह
+  - anudan
+  - अनुदान
+  - sahayata
+  - सहायता
+  - yojana
+  - योजना
+  quote: यूपी में आलू किसानों के लिए वर्ष 2026-27 में दो अनुदान योजनाएं शुरू की गई हैं। 700 रुपये प्रति क्विंटल से कम भाव पर बिक्री और शीतगृह भंडारण शुल्क के लिए पात्र किसानों को 20 हजार रुपये तक सहायता मिल सकती है।
+- id: wheat_register
+  title:
+    en: 'UP wheat: where to register, and the helpline'
+    hi: 'उ.प्र. गेहूं: कहाँ पंजीकरण करें, और हेल्पलाइन'
+  publisher: AajTak
+  official: false
+  date: '2026-03-30'
+  url: https://www.aajtak.in/agriculture/agriculture-rural-news/story/wheat-procurement-uttar-pradesh-2026-msp-farmers-registration-up-kisan-szlbs-dskc-2510668-2026-03-30
+  lang: hi
+  crops:
+  - wheat
+  - paddy
+  about: register to sell at MSP on fcs.up.gov.in or the UP KISAN MITRA app; toll-free helpline for problems
+  words:
+  - registration
+  - रजिस्ट्रेशन
+  - panjikaran
+  - पंजीकरण
+  - register
+  - helpline
+  - हेल्पलाइन
+  - toll
+  - टोल
+  - kisan mitra
+  - किसान मित्र
+  quote: जिन किसानों ने गेहूं बिक्री के लिए अभी तक पंजीकरण/रजिस्ट्रेशन या नवीनीकरण नहीं कराया है, वे fcs.up.gov.in या UP KISAN MITRA पर अपडेट करा सकते हैं.उन्होंने बताया कि गेहूं बिक्री के दौरान यदि कोई समस्या होती है तो किसान टोल फ्री नंबर 18001800150 पर कॉल कर सकते हैं.
+- id: wheat_cleaning
+  title:
+    en: 'UP wheat: ₹20 extra for unloading and cleaning'
+    hi: 'उ.प्र. गेहूं: उतराई-सफ़ाई के ₹20 अलग'
+  publisher: AajTak
+  official: false
+  date: '2026-03-30'
+  url: https://www.aajtak.in/agriculture/agriculture-rural-news/story/wheat-procurement-uttar-pradesh-2026-msp-farmers-registration-up-kisan-szlbs-dskc-2510668-2026-03-30
+  lang: hi
+  crops:
+  - wheat
+  about: at wheat purchase centres farmers get Rs 20 a quintal extra for unloading and cleaning
+  words:
+  - gehun
+  - gehu
+  - गेहूं
+  - गेहूँ
+  - safai
+  - सफाई
+  - छनाई
+  - उतराई
+  - '20'
+  quote: गेहूं उतारने, छानने और साफ करने के लिए किसानों को अतिरिक्त 20 रुपये प्रति क्विंटल दिए जाएंगे.
