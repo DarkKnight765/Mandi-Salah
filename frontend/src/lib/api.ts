@@ -144,7 +144,12 @@ export interface Advice {
   rebuilt?: boolean   // this answer was worked out again from its link: the saved one went with a restart
 }
 
-export interface NeedMore { status: 'need_more'; missing: ('crop' | 'quantity' | 'location')[]; slots: Slots }
+export interface NeedMore {
+  status: 'need_more'
+  missing: ('crop' | 'quantity' | 'location')[]
+  slots: Slots
+  districts: { en: string; hi: string }[]
+}
 
 export interface AskBody {
   text?: string

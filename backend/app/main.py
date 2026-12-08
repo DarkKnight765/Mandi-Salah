@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, pg, questions, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
-from .engine import lookup, rules
+from .engine import lookup, places, rules
 from .engine.decide import decide, outlook_at, today_ist
 from .language import compose, followup, llm, parse, rules_parser, stt
 from .language.slots import Slots
@@ -74,6 +74,10 @@ class AskIn(BaseModel):
     channel: str = "web"
 
 
+DISTRICT_OPTIONS = [{"en": name, "hi": brief.district_name(name, "hi")}
+                    for districts in places.DIVISIONS.values() for name in districts]
+
+
 @app.api_route("/api/health", methods=["GET", "HEAD"])   # HEAD for uptime pingers
 async def health():                                     # async: answers even while the compute queue is full
     latest = db.connect().execute("SELECT max(date) FROM prices WHERE source = 'datagov'").fetchone()[0]
@@ -95,7 +99,8 @@ def ask(body: AskIn):
               if body.lat is not None and body.lon is not None else None)
     missing = [m for m in slots.missing() if not (m == "location" and origin)]
     if missing:
-        return {"status": "need_more", "missing": missing, "slots": slots.model_dump()}
+        return {"status": "need_more", "missing": missing, "slots": slots.model_dump(),
+                "districts": DISTRICT_OPTIONS if "location" in missing else []}
 
     advice_id, record = advise(db.connect(), slots, origin, channel=body.channel, query=body.text, lang=body.lang)
     return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}

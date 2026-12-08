@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon, Note, Page, Plate, Sign } from '../components/ui'
-import { copy, DISTRICTS, EXAMPLES } from '../copy/ask'
+import { copy, EXAMPLES } from '../copy/ask'
 import { answerHref, ask, type NeedMore, type Slots } from '../lib/api'
 import { allCrops } from '../lib/crops'
 import { useUi } from '../lib/i18n'
@@ -130,7 +130,9 @@ export default function Ask() {
               <label className="block"><span className="label">{c.where}</span>
                 <select required className="field" value={extra.district ?? ''} onChange={(e) => setExtra({ ...extra, district: e.target.value })}>
                   <option value="" disabled>{c.pick}</option>
-                  {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {[...need.districts].sort((a, b) => a[lang].localeCompare(b[lang], lang)).map((d) => (
+                    <option key={d.en} value={d.en}>{d[lang]}</option>
+                  ))}
                 </select></label>
             )}
           </fieldset>
