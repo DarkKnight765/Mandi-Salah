@@ -13,6 +13,9 @@ let loading: Promise<Motion> | null = null
 export function loadMotion(): Promise<Motion> {
   loading ??= Promise.all([import('gsap'), import('gsap/Flip')]).then(([g, f]) => {
     g.gsap.registerPlugin(f.Flip)
+    // a stalled or throttled frame (a busy phone, a background tab) jumps an entrance to where it should be, never
+    // replays it in slow motion: a sign is never left half-faded
+    g.gsap.ticker.lagSmoothing(0)
     mod = { gsap: g.gsap, Flip: f.Flip }
     return mod
   })

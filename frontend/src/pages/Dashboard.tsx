@@ -19,7 +19,7 @@ const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, l
 function Table({ head, children }: { head: [string, 'left' | 'right'][]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="tbl min-w-[34rem]">
+      <table className="tbl min-w-[42rem]">
         <thead><tr>{head.map(([h, align]) => <th key={h} scope="col" className={align === 'right' ? 'num' : ''}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
