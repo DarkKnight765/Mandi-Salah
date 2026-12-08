@@ -4,7 +4,7 @@ import ArrivalSeason from '../components/ArrivalSeason'
 import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
 import { findCrop } from '../lib/crops'
-import { getBrief, getComplaintSummary, getDashboard, type Brief, type ComplaintSummary, type Dashboard as Data } from '../lib/api'
+import { getBrief, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
 import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
@@ -121,6 +121,59 @@ function Table({ head, children }: { head: [string, 'left' | 'right'][]; childre
         <tbody>{children}</tbody>
       </table>
     </div>
+  )
+}
+
+// what farmers are asking, all crops: weekly counts of answered questions and the last 7 days by crop, district and
+// channel, with one line filled by code (AI-worded only when it passes the number checks); counts only, never words
+function Asking({ lang }: { lang: 'en' | 'hi' }) {
+  const [s, setS] = useState<QuestionSummary | null>(null)
+  useEffect(() => { getQuestionSummary(lang).then(setS).catch(() => {}) }, [lang])
+  if (!s) return null
+  const t = lang === 'hi'
+    ? { h: 'किसान क्या पूछ रहे हैं', lead: 'सभी फ़सलें और सभी माध्यम। सिर्फ़ गिनती: दिन, फ़सल, ज़िला, माध्यम और भाषा; सवाल के शब्द या पूछने वाले की पहचान नहीं रखी जाती।',
+        weeks: 'हफ़्ते दर हफ़्ते सवाल', crops: 'पिछले 7 दिन: फ़सल', districts: 'ज़िला', channels: 'माध्यम', unknown: 'पता नहीं',
+        by: (b: string) => (b === 'rules' ? 'तय वाक्य, आँकड़े कोड से।' : `AI (${b}) ने शब्द सँवारे; हर आँकड़ा कोड से और जाँचा गया।`) }
+    : { h: 'What farmers are asking', lead: 'All crops and channels. Counts only: the day, crop, district, channel and language; never the words of a question or who asked.',
+        weeks: 'Questions week by week', crops: 'Last 7 days: crop', districts: 'District', channels: 'Channel', unknown: 'not known',
+        by: (b: string) => (b === 'rules' ? 'Fixed sentences; figures from code.' : `Worded by AI (${b}); every figure from code, checked.`) }
+  const ch: Record<string, [string, string]> = { web: ['Web app', 'वेब ऐप'], whatsapp: ['WhatsApp', 'WhatsApp'], telegram: ['Telegram', 'Telegram'], sms: ['SMS', 'SMS'], ivr: ['Phone call', 'फ़ोन कॉल'] }
+  const weeks = [...s.weekly].reverse()
+  const top = Math.max(1, ...weeks.map((w) => w.n))
+  const list = (title: string, items: { label: string; n: number }[]) => (
+    <div>
+      <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{title}</h3>
+      <ul className="mt-1 text-sm">
+        {items.slice(0, 5).map((x) => <li key={x.label} className="flex justify-between gap-2 border-b border-rule py-1"><span>{x.label}</span><b>{num(x.n)}</b></li>)}
+      </ul>
+    </div>
+  )
+  return (
+    <section aria-labelledby="ask-h" className="mt-8 border-t-2 border-ink pt-2">
+      <h2 id="ask-h" className="text-[0.95rem] font-bold">{t.h}</h2>
+      <p className="pb-2 text-sm text-muted">{t.lead}</p>
+      <p className="max-w-[70ch] text-[1.05rem]">{s.line.text}</p>
+      <p className="mt-1 text-xs text-muted">{t.by(s.line.by)}</p>
+      <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <figure>
+          <figcaption className="text-xs font-bold tracking-wide text-muted uppercase">{t.weeks}</figcaption>
+          <ol className="mt-2 flex h-28 items-end gap-1.5">
+            {weeks.map((w, i) => (
+              <li key={w.end} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${day(w.start, lang)} – ${day(w.end, lang)}: ${w.n}`}>
+                <span className="text-xs font-semibold">{num(w.n)}</span>
+                <span aria-hidden="true" className={`block w-full ${i === weeks.length - 1 ? 'bg-panchang' : 'bg-ink/70'}`} style={{ height: `${Math.max(2, (w.n / top) * 72)}px` }} />
+              </li>
+            ))}
+          </ol>
+          <p className="mt-1 flex justify-between text-[0.7rem] whitespace-nowrap text-muted">
+            <span>{day(weeks[0].start, lang)}</span><span>{lang === 'hi' ? 'पिछले 7 दिन' : 'last 7 days'}</span>
+          </p>
+        </figure>
+        {list(t.crops, s.crops.map((x) => ({ label: x.key ? (x[lang] ?? x.key) : t.unknown, n: x.n })))}
+        {list(t.districts, s.districts.map((x) => ({ label: x.key ? (lang === 'hi' ? x.hi ?? x.key : x.key) : t.unknown, n: x.n })))}
+        {list(t.channels, s.channels.map((x) => ({ label: ch[x.key]?.[lang === 'hi' ? 1 : 0] ?? x.key, n: x.n })))}
+      </div>
+    </section>
   )
 }
 
@@ -370,6 +423,7 @@ export default function Dashboard() {
           )}
           {more('odd', d.unusual.length)}
         </section>
+        <Asking lang={lang} />
         <Complaints lang={lang} />
       </div>
 

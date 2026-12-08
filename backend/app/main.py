@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
+from . import account, brief, complaint, crops, dash_ask, dashboard, db, ivr, notice, questions, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -120,6 +120,7 @@ def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str |
                 (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),
                  llm.model_name() if slots.parser == "llm" else "rules"))
     con.commit()
+    questions.count(slots, facts, channel, today_ist())     # the officials' count: never the words or who asked
     return advice_id, record
 
 
@@ -509,6 +510,13 @@ def complaint_answer(body: ComplaintIn, tasks: BackgroundTasks):
     u = complaint.understand(body.text)
     tasks.add_task(complaint.record, u, body.channel, today_ist())
     return {**complaint.reply(u, body.lang), "counted": complaint.pg.enabled()}
+
+
+@app.get("/api/questions/summary")
+def question_summary(weeks: int = Query(8, ge=2, le=52), lang: str = "en"):
+    """What farmers are asking: weekly counts, the last 7 days by crop, district, channel and language, and one
+    checked line; null when the lasting database isn't set up."""
+    return questions.summary(today_ist(), weeks, "hi" if lang == "hi" else "en")
 
 
 @app.get("/api/complaints/summary")

@@ -348,3 +348,10 @@ export const sendComplaint = (text: string, lang: string) =>
 export interface ComplaintSummary { since: string; today: string; total: number; labels: Record<string, { en: string; hi: string }>
   by_problem: { problem: string; n: number }[]; by_district: { district: string | null; hi: string | null; problem: string; n: number }[] }
 export const getComplaintSummary = (days = 30) => call<ComplaintSummary | null>(`/api/complaints/summary?days=${days}`)
+
+/** what farmers are asking: counts only (day, crop, district, channel, language) from the lasting database */
+export interface QuestionSummary { today: string; weeks: number; weekly: { start: string; end: string; n: number }[]
+  crops: { key: string | null; n: number; en?: string; hi?: string }[]; districts: { key: string | null; n: number; hi: string | null }[]
+  channels: { key: string; n: number }[]; langs: { key: string | null; n: number }[]; kinds: { key: string; n: number }[]
+  line: { text: string; by: string } }
+export const getQuestionSummary = (lang: string, weeks = 8) => call<QuestionSummary | null>(`/api/questions/summary?weeks=${weeks}&lang=${lang}`)
