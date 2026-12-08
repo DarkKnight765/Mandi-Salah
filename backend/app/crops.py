@@ -124,6 +124,21 @@ def find_crop(text: str) -> str | None:
     return _longest(_JAU_VERB.sub(r"\1", text), all_crops())
 
 
+def mentions(text: str) -> list[tuple[int, int, str]]:
+    """Every crop a (lower-cased) text names, as (start, end, crop) of its first word, in text order:
+    "40 qtl aloo aur 20 qtl tamatar" names potato, then tomato. Of two crops that share the feed's commodities
+    ("basmati dhan" also says dhan), only the one whose words cover more is kept, as in find_crop."""
+    text = _JAU_VERB.sub(lambda m: m[1] + " " * (len(m[0]) - len(m[1])), text)   # same length: spans stay true
+    found = []
+    for key, entry in all_crops().items():
+        words = set(_hits(text, entry["words"]))
+        spans = [(m.start(), m.end()) for w in words for m in re.finditer(rf"(?<![\wऀ-ॿ]){re.escape(w)}(?![\wऀ-ॿ])", text)]
+        if spans:
+            found.append((sum(map(len, words)), *min(spans), key))
+    keep = [f for f in found if not any(g[0] > f[0] and set(commodities(g[3])) & set(commodities(f[3])) for g in found)]
+    return sorted((a, b, k) for _, a, b, k in keep)
+
+
 def find_variety(crop: str | None, text: str | None) -> str | None:
     """The catalogue variety a (lower-cased) text names for this crop."""
     return _longest(text, varieties(crop)) if crop in all_crops() and text else None

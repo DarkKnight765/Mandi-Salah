@@ -128,12 +128,18 @@ def ask(body: AskIn):
             origin = geo.locate(con, client, slots.village, slots.district)
         if origin is None:
             return need_more(slots, ["location"])
-    advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang)
+    # other crops in the same question: each with a load gets its own answer and link; one without is listed, and
+    # the page asks for its load (fields only, so the LLM doesn't reword them: Groq's free quota)
+    also = [{**a.model_dump(), **({"id": i, "q": r["q"], "action": r["facts"]["action"],
+                                   "lead": (r["answer"].get("part_texts") or [r["answer"]["text"]])[0]} if r else {})}
+            for a, i, r in whatsapp.also_answers(slots, origin, lambda one: advise(
+                con, one, origin, channel=body.channel, query=None, lang=body.lang))]
+    advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang, also=also)
     return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}
 
 
 def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str | None, lang: str | None = None,
-           advice_id: str | None = None):
+           advice_id: str | None = None, also: list[dict] | None = None):
     """Decide, word the answer, log it. Shared by the web app and WhatsApp. advice_id: rebuild a lost answer under
     its old id (see get_answer)."""
     with make_client(20) as client:
@@ -146,6 +152,8 @@ def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str |
     record["q"] = ask_code(slots, origin, answer["lang"])
     if advice_id:
         record["rebuilt"] = True
+    if also:
+        record["also"] = also                          # the other crops of the question, each with its own answer
     advice_id = advice_id or uuid.uuid4().hex[:12]
     con.execute("INSERT OR IGNORE INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),

@@ -79,6 +79,8 @@ def merge(old: Slots, new: Slots) -> Slots:
     out = old.model_copy(update={k: v for k in FIELDS if (v := getattr(new, k)) is not None})
     if new.crop and new.crop != old.crop and new.variety is None:
         out.variety = None                       # a new crop: the old crop's variety doesn't carry over
+    # other crops named with this one wait while a place or load is asked for; naming a crop again replaces them
+    out.also = new.also if new.crop else old.also
     if new.language != "hi":      # a bare "Barabanki" reads as Hindi; keep the dialect already heard
         out.language = new.language
     if new.intent != "advice":
@@ -189,10 +191,34 @@ def _reply(con, msg: dict, advise, sms: bool) -> tuple[str, Slots, dict | None, 
 
     advice_id, record = advise(slots, origin, text)
     facts = record["facts"]
+    body = answer_text(advice_id, record, sms)
     if facts["action"] == "no_location":               # the reply asks for the place again; forget the bad one
         slots, origin = slots.model_copy(update={"village": None, "district": None}), None
+    elif slots.also:                                   # the other crops of the question, each answered in turn
+        body += also_text(also_answers(slots, origin, lambda one: advise(one, origin, None)), slots.language, sms)
+        slots = slots.model_copy(update={"also": []})  # answered: a follow-up ("60 quintal ho to?") is about this crop
     _save(con, who, slots, origin)
-    return answer_text(advice_id, record, sms), slots, origin, record
+    return body, slots, origin, record
+
+
+def also_answers(slots: Slots, origin: dict | None, advise) -> list[tuple]:
+    """The other crops of a question that names several (Slots.also), as (load, advice_id, record): each with what it
+    needs (its own load; an MSP question needs none) is answered by advise(slots); one without gets (load, None,
+    None), so the farmer is asked for its load, never guessed for."""
+    out = []
+    for a in slots.also:
+        one = slots.model_copy(update={**a.model_dump(), "also": []})
+        out.append((a, *advise(one)) if not _missing(one, origin) else (a, None, None))
+    return out
+
+
+def also_text(items: list[tuple], lang: str, sms: bool = False) -> str:
+    """The other crops' answers after the first, and a line asking for the load of any that had none."""
+    out = "".join(f"\n\n———\n\n{answer_text(i, r, sms)}" for _, i, r in items if r)
+    if wait := [a.crop for a, _, r in items if not r]:
+        names = [catalogue.name(c, "en" if lang == "en" else "hi") for c in wait]
+        out += "\n\n" + compose.templates()[lang]["also_need_qty"].format(crops=", ".join(names), crop=names[0])
+    return out
 
 
 def _missing(slots: Slots, origin: dict | None) -> list[str]:

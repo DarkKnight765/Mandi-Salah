@@ -9,7 +9,7 @@ import MspSign from '../components/MspSign'
 import Odds from '../components/Odds'
 import Outlook from '../components/Outlook'
 import { Icon, Loading, Note, Page, Plate, Segmented, Sign, bearing, compass, directionsUrl, type IconName } from '../components/ui'
-import { answerHref, ask, getAnswer, type Advice, type AnswerLang, type Facts, type Option, type Slots } from '../lib/api'
+import { answerHref, ask, getAnswer, type Advice, type AlsoAnswer, type AnswerLang, type Facts, type Option, type Slots } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
 import { remember, saveMine } from '../lib/mine'
@@ -84,6 +84,38 @@ function madeBy(a: Advice, t: Strings) {
     ? t.madeRead(a.model && a.model !== 'rules' ? a.model.split('/').pop() ?? a.model : 'LLM') : t.madeRules) : null,
   a.answer.rephrased_by_llm ? t.madeWorded : t.madeTemplate, t.madeNumbers]
   return parts.filter(Boolean) as string[]
+}
+
+const UNITS: Record<string, [string, string]> = { qtl: ['qtl', 'क्विंटल'], kg: ['kg', 'किलो'], tonne: ['tonne', 'टन'], bag: ['bags', 'बोरी'] }
+
+/** Another crop named in the same question: its own answer's first sentence and link, or, when no load was said for
+ *  it, a quantity box that asks the same question for that crop (never a guessed load). */
+function AlsoCrop({ a, answerLang, busy, onAsk }: { a: AlsoAnswer; answerLang: 'en' | 'hi'; busy: boolean; onAsk: (qty: number) => void }) {
+  const { lang, t } = useUi()
+  const [qty, setQty] = useState('')
+  const unit = a.unit ? UNITS[a.unit]?.[lang === 'hi' ? 1 : 0] ?? a.unit : ''
+  const name = [a.variety ? varietyName(a.crop, a.variety, lang) : '', cropName(a.crop, lang)].filter(Boolean).join(' ')
+  return (
+    <li className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1">
+      <p className="font-bold">{name}{a.quantity != null ? ` · ${num(a.quantity)} ${unit}` : ''}</p>
+      {a.id ? (
+        <>
+          {a.lead && <p lang={answerLang} className="text-[0.95rem] leading-snug">{a.lead}</p>}
+          <Link to={answerHref({ id: a.id, q: a.q })} className="btn btn-line self-start">
+            {t.openAlso}<Icon name="arrow" turn={90} className="size-4" />
+          </Link>
+        </>
+      ) : (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (Number(qty) > 0) onAsk(Number(qty)) }}>
+          <label className="block"><span className="label">{t.alsoHowMuch}</span>
+            <input type="number" inputMode="decimal" min="0.1" step="any" required value={qty} onChange={(e) => setQty(e.target.value)}
+                   className="field !w-36" />
+          </label>
+          <button type="submit" disabled={busy} className="btn btn-primary">{t.alsoGet}</button>
+        </form>
+      )}
+    </li>
+  )
 }
 
 /** The same question with another load or vehicle: transport is paid per trip, so 45 quintals on a 40-quintal
@@ -294,6 +326,17 @@ export default function Answer() {
         <Note kind="caution">{t.varietyMissing(variety, lang === 'hi' ? crop : crop.toLowerCase(), f.compared_variety[lang])}</Note>
       )}
       {f.price_check && <Note kind="caution">{t.checkPriceNote}</Note>}
+      {data.also?.length ? (
+        <section aria-labelledby="also-h" className="panel px-4 py-3.5">
+          <h2 id="also-h" className="font-bold">{t.alsoAsked}</h2>
+          <ul className="mt-2 divide-y divide-lane">
+            {data.also.map((a) => (
+              <AlsoCrop key={a.crop} a={a} answerLang={answerLang} busy={reasking}
+                        onAsk={(qty) => reask({ crop: a.crop, variety: a.variety, quantity: qty, unit: 'qtl', also: [] })} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {error && <Note kind="stop" role="alert">{error}</Note>}
       {!data.answer.wording_reviewed && data.answer.lang !== 'hi' && data.answer.lang !== 'en' && <p className="cap">{t.reviewPending}</p>}
     </div>

@@ -132,7 +132,12 @@ export interface Slots {
   vehicle: string | null
   transport_x?: number | null   // the farmer's own transport cost, as a multiple of our estimate
   parser: 'llm' | 'rules'
+  also?: AlsoLoad[]             // the other crops named in the same question
 }
+
+export interface AlsoLoad { crop: string; variety: string | null; quantity: number | null; unit: string | null }
+/** Another crop of the same question: with a load, its own answer (id, link, first sentence); without, asked for. */
+export interface AlsoAnswer extends AlsoLoad { id?: string; q?: string; action?: string; lead?: string }
 
 export interface Advice {
   status?: 'ok'
@@ -148,6 +153,7 @@ export interface Advice {
   names_hi: Record<string, string>
   q?: string          // the question itself, carried in the link so the answer can be rebuilt after a restart
   rebuilt?: boolean   // this answer was worked out again from its link: the saved one went with a restart
+  also?: AlsoAnswer[] // the other crops of the question
 }
 
 export interface NeedMore {

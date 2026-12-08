@@ -185,7 +185,9 @@ def handle(con, params: dict, query: dict, advise, send_sms) -> str:
     copy = bool(farmer and settings.textbee_api_key and settings.textbee_device_id)
     if copy:
         send_sms(farmer, answer_text(advice_id, record, sms=True))
-    return _close(advice_id, ans["voice_text"], t["ivr_sms_sent"] if copy else "", lang)
+    # other crops named in the same breath: the call answers the first and says so (state rides in the step URL)
+    also = t["ivr_also"].format(crops=", ".join(catalogue.name(a.crop, "hi") for a in slots.also)) if slots.also else ""
+    return _close(advice_id, ans["voice_text"], " ".join(x for x in (also, t["ivr_sms_sent"] if copy else "") if x), lang)
 
 
 def sorry() -> str:

@@ -75,6 +75,11 @@ def parse_query(text: str) -> Slots:
     for field in ("crop", "variety", "quantity", "unit", "district", "vehicle"):
         if getattr(slots, field) is None and getattr(rules, field) is not None:
             setattr(slots, field, getattr(rules, field))
+    # several crops named: the model's one crop field can't hold them, so the dictionary's reading of which crop has
+    # which load decides (rules_parser.several), and each other crop gets its own answer
+    if rules.also:
+        slots.crop, slots.variety, slots.quantity, slots.unit = rules.crop, rules.variety, rules.quantity, rules.unit
+        slots.also = rules.also
     # a district the model gives but the words never name (gpt-oss-20b heard बलिया as Balrampur, 7 Dec) loses to
     # the district the dictionary found in the words
     if rules.district and slots.district and not places.same_district(slots.district, rules.district)             and not rules_parser.names(text, slots.district):
