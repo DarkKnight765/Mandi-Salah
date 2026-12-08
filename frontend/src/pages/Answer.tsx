@@ -13,6 +13,7 @@ import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, varietyName, vehicleName, type Strings, type UiLang } from '../lib/i18n'
 import { remember, saveMine } from '../lib/mine'
 import { useSpeaker } from '../lib/speech'
+import { useSceneCrop } from '../lib/theme'
 
 const RouteMap = lazy(() => import('../components/RouteMap'))   // MapLibre loads after the answer, not before it
 
@@ -167,6 +168,7 @@ export default function Answer() {
   const [saved, setSaved] = useState(false)
   const navigate = useNavigate()
   const speaker = useSpeaker(data?.answer.lang === 'en' ? 'en' : 'hi')
+  useSceneCrop(data?.facts.crop)
 
   useEffect(() => {
     if (passed?.id === id) { remember(passed); return }
@@ -311,7 +313,7 @@ export default function Answer() {
                   loading={t.mapLoading} failed={t.mapFailed} />
       </Suspense>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-2 text-[0.8125rem] text-muted">
-        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-asphalt bg-reflect outline outline-1 outline-edge" />{place}</li>
+        <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 border-[2.5px] border-ink bg-paper outline outline-1 outline-edge" />{place}</li>
         <li className="flex items-center gap-1.5"><i aria-hidden="true" className="inline-block size-3 bg-milestone" />{dest.name}</li>
       </ul>
       {dest.approx && <p className="cap pt-1">{t.approxNote}</p>}

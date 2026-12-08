@@ -49,11 +49,74 @@
   --color-beacon: #ff9a1f;       /* amber: odds, caution, "assumed" */
   --color-stop: #ff6b6b;         /* a shortfall, as text */
   --color-stop-fill: #e5383b;    /* a shortfall, as a mark */
+  --color-caution: #ff9a1f;      /* amber as type, an icon or an edge (darker by day) */
+  --color-milestone-text: #ffc20e; /* yellow as type (darker by day) */
+  --color-ink: #101214;          /* dark type on a light fill (yellow, white, amber): the same in every look */
+  --color-paper: #f5f4ee;        /* a mark that is white in every look (map legends) */
   --font-sans: "Overpass", "Anek Devanagari", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --radius-sign: 12px;
   --radius-ctl: 6px;
 }
+
+/* The looks. Night is the road at night (the default); day is the same road in sunlight, for a phone outdoors.
+   A crop's field tints the ground a little and lines the road's verges (NightRoad draws the field itself).
+   Signs are lit objects: a green or blue sign keeps its night inks in every look, as a real sign does by day. */
+:root {
+  --panel: rgb(24 27 30 / 0.95);
+  --tbl: rgb(16 18 20 / 0.92);
+  --tint: rgb(255 255 255 / 0.06);
+  --tint-2: rgb(255 255 255 / 0.03);
+  --placeholder: #8f979d;
+  --field-hover: #8b939a;
+  --scroll: #4a5157;
+  --link-line: rgb(245 244 238 / 0.45);
+  --white-hover: #fff;
+  --lift: 0 10px 30px rgb(0 0 0 / 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23f5f4ee' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+:root[data-field="paddy"] { --color-asphalt: #0e1412; --color-asphalt-2: #161d1a; --color-asphalt-3: #1f2824; --color-lane: #2a332f; --panel: rgb(22 29 26 / 0.95); --tbl: rgb(14 20 18 / 0.92); }
+:root[data-field="wheat"] { --color-asphalt: #14120e; --color-asphalt-2: #1c1a15; --color-asphalt-3: #26231d; --color-lane: #332f28; --panel: rgb(28 26 21 / 0.95); --tbl: rgb(20 18 14 / 0.92); }
+:root[data-field="mustard"] { --color-asphalt: #131410; --color-asphalt-2: #1b1c16; --color-asphalt-3: #25261f; --color-lane: #303129; --panel: rgb(27 28 22 / 0.95); --tbl: rgb(19 20 16 / 0.92); }
+:root[data-field="potato"] { --color-asphalt: #141110; --color-asphalt-2: #1d1917; --color-asphalt-3: #282220; --color-lane: #342d2a; --panel: rgb(29 25 23 / 0.95); --tbl: rgb(20 17 16 / 0.92); }
+
+:root[data-mode="day"] {
+  color-scheme: light;
+  --color-asphalt: #eeede6;
+  --color-asphalt-2: #fbfaf6;
+  --color-asphalt-3: #e3e1d8;
+  --color-lane: #d3d1c7;
+  --color-edge: #767c82;         /* 3.6:1 on the day ground */
+  --color-reflect: #14171a;      /* type: 15.8:1 */
+  --color-muted: #4d545a;        /* 6.5:1 */
+  --color-stone: #ffffff;
+  --color-caution: #9a4d00;      /* 5.2:1 */
+  --color-milestone-text: #7a5600; /* 5.7:1 */
+  --color-stop: #b3261e;         /* 5.5:1 */
+  --panel: rgb(251 250 246 / 0.94);
+  --tbl: rgb(251 250 246 / 0.92);
+  --tint: rgb(0 0 0 / 0.05);
+  --tint-2: rgb(0 0 0 / 0.03);
+  --placeholder: #6b7278;        /* 4.7:1 on a field */
+  --field-hover: #51585e;
+  --scroll: #a9aca8;
+  --link-line: rgb(20 23 26 / 0.4);
+  --white-hover: #2b2f33;
+  --lift: 0 10px 30px rgb(40 36 20 / 0.2);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2314171a' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+:root[data-mode="day"][data-field="paddy"] { --color-asphalt: #e8eee5; --color-asphalt-3: #dbe3d7; --color-lane: #cbd5c6; }
+:root[data-mode="day"][data-field="wheat"] { --color-asphalt: #f1ece0; --color-asphalt-3: #e6dfcf; --color-lane: #d8cfbb; }
+:root[data-mode="day"][data-field="mustard"] { --color-asphalt: #f0efdc; --color-asphalt-3: #e4e2ca; --color-lane: #d4d2b6; }
+:root[data-mode="day"][data-field="potato"] { --color-asphalt: #efe9e3; --color-asphalt-3: #e4dcd4; --color-lane: #d6ccc2; }
+/* by day: a lit sign keeps its night inks; a white plate or stone on the pale ground gets the black edge real ones have */
+:root[data-mode="day"] :is(.sign:not(.sign-quiet), .wordmark) {
+  --color-asphalt: #101214; --color-asphalt-2: #181b1e; --color-asphalt-3: #22262a; --color-lane: #2d3237;
+  --color-edge: #6c747b; --color-reflect: #f5f4ee; --color-muted: #b4bbc1; --color-stone: #ecebe4;
+  --color-caution: #ff9a1f; --color-milestone-text: #ffc20e; --color-stop: #ff6b6b;
+  --tint: rgb(255 255 255 / 0.06); --tint-2: rgb(255 255 255 / 0.03); --link-line: rgb(245 244 238 / 0.45); --white-hover: #fff;
+}
+:root[data-mode="day"] :is(.plate, .stone-edge):not(.sign *) { box-shadow: inset 0 0 0 1px var(--color-edge); }
 
 @layer base {
   html {
@@ -64,14 +127,15 @@
     font-variant-numeric: tabular-nums;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    scrollbar-color: #4a5157 var(--color-asphalt);
+    scrollbar-color: var(--scroll) var(--color-asphalt);
+    transition: background-color 250ms;
   }
   body { min-height: 100dvh; line-height: 1.5; }
   :lang(hi) { line-height: 1.6; }
   h1, h2, h3 { text-wrap: balance; }
   p, li { text-wrap: pretty; }
-  ::selection { background: var(--color-stone); color: var(--color-asphalt); }
-  input, textarea, select { caret-color: var(--color-milestone); }
+  ::selection { background: var(--color-reflect); color: var(--color-asphalt); }
+  input, textarea, select { caret-color: var(--color-milestone-text); }
   :focus-visible { outline: 2px solid var(--color-reflect); outline-offset: 2px; }
   a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   button { cursor: pointer; }
@@ -121,7 +185,7 @@
     gap: 4px;
     border-radius: 3px;
     background: var(--color-stone);
-    color: var(--color-asphalt);
+    color: var(--color-ink);
     padding: 2px 6px 1px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -146,12 +210,12 @@
   }
   .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn:disabled { opacity: 0.55; }
-  .btn-primary { background: var(--color-milestone); color: var(--color-asphalt); }
+  .btn-primary { background: var(--color-milestone); color: var(--color-ink); }
   .btn-primary:hover:not(:disabled) { background: var(--color-milestone-hi); }
   .btn-line { border: 1.5px solid var(--color-edge); color: var(--color-reflect); }
-  .btn-line:hover:not(:disabled) { border-color: var(--color-reflect); background: rgb(255 255 255 / 0.06); }
+  .btn-line:hover:not(:disabled) { border-color: var(--color-reflect); background: var(--tint); }
   .btn-white { background: var(--color-reflect); color: var(--color-asphalt); }
-  .btn-white:hover:not(:disabled) { background: #fff; }
+  .btn-white:hover:not(:disabled) { background: var(--white-hover); }
   .btn-sm { min-height: 44px; padding: 0 12px; font-size: 0.875rem; }
 
   /* a segmented control: one pressed white cell */
@@ -166,10 +230,10 @@
     transition: background-color 150ms, color 150ms;
   }
   .seg > button + button { border-left: 1.5px solid var(--color-edge); }
-  .seg > button:hover:not([aria-pressed="true"]):not(:disabled) { background: rgb(255 255 255 / 0.07); }
+  .seg > button:hover:not([aria-pressed="true"]):not(:disabled) { background: var(--tint); }
   .seg > button[aria-pressed="true"] { background: var(--color-reflect); color: var(--color-asphalt); }
   .seg > button:disabled { cursor: wait; }
-  .seg > button:focus-visible { outline-offset: -4px; outline-color: var(--color-milestone); }
+  .seg > button:focus-visible { outline-offset: -4px; outline-color: var(--color-milestone-text); }
 
   .field {
     min-height: 44px;
@@ -181,37 +245,37 @@
     padding: 0 12px;
     font-size: 1rem;
   }
-  .field::placeholder { color: #8f979d; }
-  .field:hover:not(:disabled) { border-color: #8b939a; }
+  .field::placeholder { color: var(--placeholder); }
+  .field:hover:not(:disabled) { border-color: var(--field-hover); }
   .field:focus-visible { outline: none; border-color: var(--color-reflect); box-shadow: 0 0 0 1px var(--color-reflect); }
   .field:disabled { cursor: wait; opacity: 0.7; }
   textarea.field { padding: 10px 12px; line-height: 1.45; resize: vertical; }
   select.field { padding-right: 34px; appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23f5f4ee' stroke-width='1.6'/%3E%3C/svg%3E");
+    background-image: var(--chevron);
     background-repeat: no-repeat; background-position: right 12px center; background-size: 12px; }
   select.field option { background: var(--color-asphalt-2); color: var(--color-reflect); }
   .label { display: block; font-size: 0.8125rem; font-weight: 700; color: var(--color-muted); margin-bottom: 4px; }
 
   /* notes: caution in amber with a warning-sign mark; plain information with a white edge */
   .note { display: flex; gap: 10px; border: 1.5px solid var(--color-edge); border-radius: var(--radius-ctl); padding: 10px 12px; font-size: 0.9rem; line-height: 1.45; }
-  .note-caution { border-color: var(--color-beacon); background: rgb(255 154 31 / 0.08); }
+  .note-caution { border-color: var(--color-caution); background: rgb(255 154 31 / 0.08); }
   .note-stop { border-color: var(--color-stop); background: rgb(255 107 107 / 0.08); }
 
   .h-sec { font-size: 1.125rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.005em; }
   .cap { font-size: 0.8125rem; line-height: 1.45; color: var(--color-muted); }
 
   /* tables on asphalt: standard headers, lane hairlines, tabular figures */
-  .tbl { width: 100%; border-collapse: collapse; font-size: 0.9375rem; background: rgb(16 18 20 / 0.92); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 0.9375rem; background: var(--tbl); }
   .tbl thead th { padding: 8px 10px 6px 0; font-size: 0.75rem; font-weight: 700; color: var(--color-muted); text-align: left; border-bottom: 1.5px solid var(--color-edge); white-space: nowrap; }
   .tbl tbody th, .tbl tbody td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--color-lane); vertical-align: top; }
   .tbl tbody th { font-weight: 700; text-align: left; }
   .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* a dark panel for reading over the road; a table inside it needs no slab of its own */
-  .panel { border-radius: 10px; border: 1.5px solid var(--color-lane); background: rgb(24 27 30 / 0.95); }
+  .panel { border-radius: 10px; border: 1.5px solid var(--color-lane); background: var(--panel); }
   .panel .tbl { background: transparent; }
-  .tbl tbody tr:hover { background: rgb(255 255 255 / 0.03); }
+  .tbl tbody tr:hover { background: var(--tint-2); }
 
-  .link { font-weight: 700; text-decoration: underline; text-decoration-color: rgb(245 244 238 / 0.45); }
+  .link { font-weight: 700; text-decoration: underline; text-decoration-color: var(--link-line); }
   .link:hover { text-decoration-color: currentColor; }
 
   .wordmark {
@@ -240,7 +304,7 @@
 
 /* MapLibre's own furniture, on the night road */
 .maplibregl-map { font-family: var(--font-sans); }
-.maplibregl-popup-content { border-radius: 8px; border: 1.5px solid var(--color-edge); box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+.maplibregl-popup-content { border-radius: 8px; border: 1.5px solid var(--color-edge); box-shadow: var(--lift);
   background: var(--color-asphalt-2); color: var(--color-reflect); font: 400 0.875rem/1.4 var(--font-sans); padding: 9px 11px; }
 .maplibregl-popup-tip { display: none; }
 .maplibregl-popup { pointer-events: none; }
@@ -252,10 +316,11 @@
 .maplibregl-ctrl-group button { width: 36px; height: 36px; }
 .maplibregl-ctrl-group button + button { border-top-color: var(--color-edge) !important; }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
-.maplibregl-ctrl-attrib { background: rgb(16 18 20 / 0.8) !important; color: var(--color-muted) !important; }
+.maplibregl-ctrl-attrib { background: var(--tbl) !important; color: var(--color-muted) !important; }
 .maplibregl-ctrl-attrib a { color: var(--color-muted) !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .maplibregl-cooperative-gesture-screen { font-family: var(--font-sans); }
+:root[data-mode="day"] :is(.maplibregl-ctrl-group button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button) { filter: none; }
 
 @media print {
   .no-print, canvas { display: none !important; }

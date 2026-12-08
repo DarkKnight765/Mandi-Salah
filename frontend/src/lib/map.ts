@@ -12,7 +12,8 @@ export const YELLOW: RGBA = [255, 194, 14, 255]
 export const STOP: RGBA = [229, 56, 59, 255]
 export const BEACON: RGBA = [255, 154, 31, 255]
 export const GROUND = '#101214'
-export const STYLE = 'https://tiles.openfreemap.org/styles/dark'   // free, no key; OpenStreetMap data
+// free, no key; OpenStreetMap data. The night road gets the dark map, the day road the pale one
+export const STYLE = { night: 'https://tiles.openfreemap.org/styles/dark', day: 'https://tiles.openfreemap.org/styles/positron' }
 
 // a bundled app must point MapLibre at its worker file once (MapLibre 6 docs, Vite 8 / Rolldown snippet)
 maplibregl.setWorkerUrl(workerUrl)
@@ -29,9 +30,9 @@ export function watchLoad(map: maplibregl.Map, set: (s: LoadState) => void) {
   map.once('load', () => { loaded = true; if (!failed) set('ready') })
 }
 
-/** the dark style, settled onto our asphalt so the map's ground matches the page */
-export function settle(map: maplibregl.Map) {
-  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', GROUND)
+/** the dark style, settled onto our asphalt so the map's ground matches the page (the pale one keeps its own) */
+export function settle(map: maplibregl.Map, mode: 'night' | 'day') {
+  if (mode === 'night' && map.getLayer('background')) map.setPaintProperty('background', 'background-color', GROUND)
 }
 
 export const loadingChip = 'pointer-events-none absolute left-2 top-2 rounded border border-edge bg-asphalt-2 px-2 py-1 text-xs text-muted'

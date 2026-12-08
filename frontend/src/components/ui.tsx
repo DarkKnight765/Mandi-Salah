@@ -29,7 +29,7 @@ export function Plate({ assumed, children, className = '' }: { assumed?: boolean
 export function Milestone({ n, lit, className = '' }: { n: number | string; lit?: boolean; className?: string }) {
   return (
     <span aria-hidden="true"
-          className={`relative inline-flex h-9 w-7 shrink-0 flex-col items-center justify-end overflow-hidden rounded-t-full rounded-b-[3px] bg-stone pb-0.5 text-[0.95rem] font-extrabold leading-none text-asphalt ${className}`}>
+          className={`relative inline-flex h-9 w-7 shrink-0 flex-col items-center justify-end overflow-hidden stone-edge rounded-t-full rounded-b-[3px] bg-stone pb-0.5 text-[0.95rem] font-extrabold leading-none text-ink ${className}`}>
       <span className={`absolute inset-x-0 top-0 h-3 ${lit ? 'bg-milestone' : 'bg-[#bfbeb6]'}`} />
       {n}
     </span>
@@ -57,6 +57,9 @@ export function Icon({ name, className = 'size-5', turn = 0 }: { name: IconName;
     check: <path d="m4.5 12.5 5 5 10-11" {...P} strokeWidth={2.5} />,
     chevron: <path d="m9 5 7 7-7 7" {...P} />,
     camera: <><path d="M3 7.5h4l2-3h6l2 3h4v12H3z" {...P} /><circle cx="12" cy="13" r="3.5" {...P} /></>,
+    sun: <><circle cx="12" cy="12" r="4" {...P} /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" {...P} /></>,
+    moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" {...P} />,
+    sprout: <path d="M12 21.5V11M12 11c0-3.6-2.4-6-6.5-6 0 3.9 2.6 6 6.5 6zM12 14c0-3.4 2.3-5.5 6.5-5.5 0 3.7-2.6 5.5-6.5 5.5z" {...P} />,
   }
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`}
@@ -64,14 +67,14 @@ export function Icon({ name, className = 'size-5', turn = 0 }: { name: IconName;
   )
 }
 export type IconName = 'arrow' | 'pause' | 'snow' | 'info' | 'rupee' | 'mic' | 'speaker' | 'stop' | 'warn' | 'pin' | 'phone' |
-  'out' | 'check' | 'chevron' | 'camera'
+  'out' | 'check' | 'chevron' | 'camera' | 'sun' | 'moon' | 'sprout'
 
 /** A note: caution (amber, the warning-sign mark), a stop (a shortfall or an error), or plain information. */
 export function Note({ kind = 'info', children, className = '', role = 'note' }: {
   kind?: 'info' | 'caution' | 'stop'; children: ReactNode; className?: string; role?: string
 }) {
   const icon = kind === 'info' ? <Icon name="info" className="mt-0.5 size-[18px] text-muted" />
-    : <Icon name="warn" className={`mt-0.5 size-[18px] ${kind === 'caution' ? 'text-beacon' : 'text-stop'}`} />
+    : <Icon name="warn" className={`mt-0.5 size-[18px] ${kind === 'caution' ? 'text-caution' : 'text-stop'}`} />
   return (
     <div role={role} className={`note ${kind === 'caution' ? 'note-caution' : kind === 'stop' ? 'note-stop' : ''} ${className}`}>
       {icon}<div className="min-w-0">{children}</div>

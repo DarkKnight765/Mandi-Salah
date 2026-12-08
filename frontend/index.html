@@ -15,6 +15,21 @@
     <meta property="og:image" content="https://mandi-salah.onrender.com/icon-512.png" />
     <meta name="twitter:card" content="summary" />
     <title>Mandi Salah</title>
+    <script>
+      // the look saved on this phone (lib/theme.ts), set before the first paint; "Match my crop" starts plain
+      (function () {
+        var g = { night: { plain: '#101214', paddy: '#0e1412', wheat: '#14120e', mustard: '#131410', potato: '#141110' },
+                  day: { plain: '#eeede6', paddy: '#e8eee5', wheat: '#f1ece0', mustard: '#f0efdc', potato: '#efe9e3' } }
+        try {
+          var m = localStorage.getItem('ui-mode') === 'day' ? 'day' : 'night'
+          var f = localStorage.getItem('ui-field'); if (!g[m][f]) f = 'plain'
+          var r = document.documentElement
+          r.dataset.mode = m; r.dataset.field = f; r.style.background = g[m][f]
+          document.querySelector('meta[name="theme-color"]').content = g[m][f]
+          document.querySelector('meta[name="color-scheme"]').content = m === 'day' ? 'light' : 'dark'
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

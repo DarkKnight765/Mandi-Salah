@@ -1,6 +1,7 @@
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { ASPHALT, REFLECT, STYLE, YELLOW, loadingChip, marker, settle, watchLoad, type LoadState } from '../lib/map'
+import { useTheme } from '../lib/theme'
 
 type Place = { lat: number; lon: number }
 type Line = { type: 'LineString'; coordinates: [number, number][] }
@@ -15,6 +16,7 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
   from: Place; to: Place; region: string; straightNote: string; loading: string; failed: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const { mode } = useTheme()     // a new look builds the map again in its own style
   const [straight, setStraight] = useState(false)
   const [state, setState] = useState<LoadState>('loading')
   // the page passes fresh objects on every render (a dialect switch, a language toggle): rebuild only when a point moves
@@ -36,7 +38,7 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
 
     const map = new maplibregl.Map({
       container: ref.current,
-      style: STYLE,
+      style: STYLE[mode],
       bounds: new maplibregl.LngLatBounds(a, a).extend(b),
       fitBoundsOptions: FIT,
       attributionControl: { compact: true },
@@ -46,7 +48,7 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
     watchLoad(map, setState)
 
     map.once('style.load', async () => {
-      settle(map)
+      settle(map, mode)
       map.addImage('end-from', marker(22, REFLECT, ASPHALT, 4), { pixelRatio: 2 })
       map.addImage('end-to', marker(30, YELLOW, ASPHALT, 4), { pixelRatio: 2 })
       map.addSource('ends', {
@@ -76,7 +78,7 @@ export default function RouteMap({ from, to, region, straightNote, loading, fail
       } else setStraight(true)
     })
     return () => { live = false; clearTimeout(timer); abort.abort(); map.remove() }
-  }, [fromLat, fromLon, toLat, toLon])
+  }, [fromLat, fromLon, toLat, toLon, mode])
 
   return (
     <>

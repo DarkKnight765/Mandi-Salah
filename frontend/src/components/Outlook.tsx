@@ -28,7 +28,7 @@ export default function Outlook({ cal, mandi }: { cal: Calendar; mandi: string }
           return (
             <li key={d.date} className="min-w-0">
               <span className="sr-only">{day(d.date, lang)}: {t.likely} {rupees(d.p50)}, {t.likelyRange} {num(d.p10)}–{num(d.p90)}{lit ? `, ${t.inWindow}` : ''}</span>
-              <span aria-hidden="true" className="relative block overflow-hidden rounded-t-[999px] rounded-b-[4px] bg-stone px-0.5 pb-1.5 text-center text-asphalt">
+              <span aria-hidden="true" className="relative block overflow-hidden stone-edge rounded-t-[999px] rounded-b-[4px] bg-stone px-0.5 pb-1.5 text-center text-ink">
                 <span className={`block h-[38%] min-h-6 pt-1.5 text-[0.625rem] font-bold leading-none sm:text-[0.7rem] ${lit ? 'bg-milestone' : 'bg-[#c9c8c0]'}`}>
                   {t.weekdays[weekday(d.date)]}
                 </span>

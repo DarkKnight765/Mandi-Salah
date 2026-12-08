@@ -71,7 +71,7 @@ function Histogram({ gains, lang }: { gains: number[]; lang: UiLang }) {
             <g key={b.from}>
               {b.n > 0 && <rect x={x} y={H - B - h} width={bw} height={h} fill={b.from >= 0 ? 'var(--color-reflect)' : 'var(--color-edge)'} />}
               <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={0} aria-label={label}
-                    className="outline-none hover:fill-[rgb(245_244_238/0.06)] focus-visible:fill-[rgb(245_244_238/0.1)] focus-visible:stroke-[var(--color-reflect)] focus-visible:stroke-2">
+                    className="outline-none hover:fill-[var(--tint)] focus-visible:fill-[var(--tint)] focus-visible:stroke-[var(--color-reflect)] focus-visible:stroke-2">
                 <title>{label}</title>
               </rect>
             </g>

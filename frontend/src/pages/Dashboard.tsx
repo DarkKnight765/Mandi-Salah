@@ -11,6 +11,7 @@ import { getBrief, getComplaintSummary, getDashboard, getQuestionSummary, type B
 import { findCrop } from '../lib/crops'
 import { saveCsv, type Cell } from '../lib/csv'
 import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
+import { useSceneCrop } from '../lib/theme'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
 
@@ -138,6 +139,7 @@ export default function Dashboard() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
+  useSceneCrop(crop)
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -236,7 +238,7 @@ export default function Dashboard() {
             <ul className="flex flex-col gap-1.5 pt-2.5 text-[0.8125rem] text-muted">
               <li className="flex items-start gap-2"><i aria-hidden="true" className="mt-[3px] inline-block size-3 shrink-0 bg-stop-fill" />{c.legendLow(buying)}</li>
               <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-3 shrink-0 rotate-45 scale-[0.8] bg-beacon" />{c.legendCheck}</li>
-              <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2.5 shrink-0 border-[2px] border-reflect bg-asphalt" />{c.legendReported}</li>
+              <li className="flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2.5 shrink-0 border-[2px] border-paper bg-ink" />{c.legendReported}</li>
             </ul>
           </section>
         </div>
@@ -330,7 +332,7 @@ export default function Dashboard() {
                   <td>{day(u.date, lang)}</td>
                   <td className="num">{num(u.modal_price)}</td>
                   <td className="num text-muted">{num(u.nearby_median)} <span className="text-xs">({u.scope === 'up' ? c.upWide : u.peers})</span></td>
-                  <td className="num font-bold text-beacon">×{u.ratio.toFixed(2)}</td>
+                  <td className="num font-bold text-caution">×{u.ratio.toFixed(2)}</td>
                 </tr>
               ))}
             </Table>

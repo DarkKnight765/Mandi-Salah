@@ -106,8 +106,8 @@ export default function Ask() {
         </div>
 
         {need && (
-          <fieldset className="flex flex-col gap-3 rounded-[8px] border-2 border-beacon bg-beacon/[0.07] p-3.5 pt-2">
-            <legend className="flex items-center gap-1.5 px-1 font-bold text-beacon"><Icon name="warn" className="size-4" />{c.more}</legend>
+          <fieldset className="flex flex-col gap-3 rounded-[8px] border-2 border-caution bg-beacon/[0.07] p-3.5 pt-2">
+            <legend className="flex items-center gap-1.5 px-1 font-bold text-caution"><Icon name="warn" className="size-4" />{c.more}</legend>
             {missing.has('crop') && (
               <label className="block"><span className="label">{c.crop}</span>
                 <select required className="field" value={extra.crop ?? ''} onChange={(e) => setExtra({ ...extra, crop: e.target.value })}>

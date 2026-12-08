@@ -5,6 +5,7 @@ import { copy } from '../copy/my'
 import { allCrops } from '../lib/crops'
 import { accountConfig, answerHref, ask, cropSchemes, getAnswer, getMandi, type Advice, type Facts, type MandiView, type Option } from '../lib/api'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+import { useSceneCrop } from '../lib/theme'
 import { addSale, eraseAccount, forgetMine, getAccount, getMine, getSales, leftOf, pastAnswers, pull, remember, removeSale, saveMine,
   setTransport, signIn, signOut, type Mine } from '../lib/mine'
 
@@ -246,6 +247,7 @@ export default function My() {
   const { lang } = useUi()
   const c = copy[lang]
   const [mine, setMine] = useState<Mine | null>(getMine)
+  useSceneCrop(mine?.slots.crop)
   const [a, setA] = useState<Advice | null>(null)
   const [trend, setTrend] = useState<MandiView | null>(null)
   const [error, setError] = useState('')

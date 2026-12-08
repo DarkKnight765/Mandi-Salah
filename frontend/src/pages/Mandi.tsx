@@ -11,6 +11,7 @@ import { copy } from '../copy/mandi'
 import { getMandi, type MandiView } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
+import { useSceneCrop } from '../lib/theme'
 
 const cropIn = (crop: string, lang: UiLang) => (lang === 'hi' ? cropName(crop, lang) : cropName(crop, lang).toLowerCase())
 
@@ -20,6 +21,7 @@ export default function Mandi() {
   const { market = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const crop = findCrop(params.get('crop'))?.key ?? 'paddy'
+  useSceneCrop(crop)
   const qty = Math.min(5000, Math.max(1, Number(params.get('qty')) || 40))
   const [load, setLoad] = useState(String(qty))
   const [d, setD] = useState<MandiView | null>(null)
@@ -133,7 +135,7 @@ export default function Mandi() {
                 {flags.map((f) => (
                   <li key={f.k} className="flex gap-2.5">
                     {f.stop ? <i aria-hidden="true" className="mt-1.5 inline-block size-2.5 shrink-0 bg-stop-fill" />
-                      : <Icon name="warn" className="mt-0.5 size-4 text-beacon" />}
+                      : <Icon name="warn" className="mt-0.5 size-4 text-caution" />}
                     <span><span className="text-muted">{day(f.date, lang)}:</span> {f.text}</span>
                   </li>
                 ))}

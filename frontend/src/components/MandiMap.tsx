@@ -6,6 +6,7 @@ import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import type { Dashboard } from '../lib/api'
 import { ASPHALT, BEACON, REFLECT, STOP, STYLE, loadingChip, marker, settle, watchLoad, type LoadState } from '../lib/map'
+import { useTheme } from '../lib/theme'
 
 type Point = Dashboard['map'][number]
 const UP_BOUNDS: [[number, number], [number, number]] = [[77.05, 23.85], [84.65, 30.42]]
@@ -18,6 +19,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
   onOpen: (market: string) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const { mode } = useTheme()     // a new look builds the map again in its own style
   const [state, setState] = useState<LoadState>('loading')
   // labels change with the language toggle; read them at click time so the map is rebuilt only when data changes
   const text = useRef({ name, label, onOpen })
@@ -27,7 +29,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
     if (!ref.current) return
     const map = new maplibregl.Map({
       container: ref.current,
-      style: STYLE,
+      style: STYLE[mode],
       bounds: UP_BOUNDS,
       fitBoundsOptions: { padding: 12 },
       attributionControl: { compact: true },
@@ -37,7 +39,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
     watchLoad(map, setState)
 
     map.once('style.load', () => {
-      settle(map)
+      settle(map, mode)
       map.addImage('m-reported', marker(16, ASPHALT, REFLECT, 3), { pixelRatio: 2 })
       map.addImage('m-check', marker(30, BEACON, ASPHALT, 2.5, 'diamond'), { pixelRatio: 2 })
       map.addImage('m-below', marker(24, STOP, ASPHALT, 2), { pixelRatio: 2 })
@@ -120,7 +122,7 @@ export default function MandiMap({ points, name, label, onOpen }: {
       })
     })
     return () => map.remove()
-  }, [points])
+  }, [points, mode])
 
   return (
     <>

@@ -109,10 +109,10 @@ export default function Slip() {
           <h2 id="checks-h" className="h-sec">{c.checks}</h2>
           <ul className="mt-3 flex flex-col gap-2.5">
             {checks.map((x) => (
-              <li key={x.key} className={`flex gap-3 rounded-[3px] border-l-4 py-1.5 pl-3 leading-snug ${x.ok === false ? 'border-stop' : x.ok ? 'border-reflect' : 'border-beacon'}`}>
+              <li key={x.key} className={`flex gap-3 rounded-[3px] border-l-4 py-1.5 pl-3 leading-snug ${x.ok === false ? 'border-stop' : x.ok ? 'border-reflect' : 'border-caution'}`}>
                 {x.ok === false ? <Icon name="warn" className="mt-0.5 size-[18px] text-stop" />
                   : x.ok ? <Icon name="check" className="mt-0.5 size-[18px] text-reflect" />
-                  : <Icon name="info" className="mt-0.5 size-[18px] text-beacon" />}
+                  : <Icon name="info" className="mt-0.5 size-[18px] text-caution" />}
                 <span className="sr-only">{x.ok === false ? (lang === 'hi' ? 'ध्यान दें:' : 'Check:') : x.ok ? (lang === 'hi' ? 'ठीक:' : 'OK:') : ''}</span>
                 <span lang={lang}>{say(x, lang)}</span>
               </li>
