@@ -1,377 +1,510 @@
 {
-  "schemaVersion": 2,
-  "generatedAt": "2026-12-02T13:30:00Z",
-  "title": "Design System: Mandi Salah",
-  "extensions": {
-    "colorMeta": {
-      "panchang": {
-        "role": "primary",
-        "displayName": "Panchang Red",
-        "canonical": "oklch(51.6% 0.202 25.9)",
-        "tonalRamp": [
-          "oklch(15% 0.076 25.9)",
-          "oklch(26% 0.111 25.9)",
-          "oklch(37% 0.145 25.9)",
-          "oklch(48% 0.180 25.9)",
-          "oklch(60% 0.186 25.9)",
-          "oklch(72% 0.149 25.9)",
-          "oklch(84% 0.111 25.9)",
-          "oklch(95% 0.076 25.9)"
-        ]
-      },
-      "panchang-deep": {
-        "role": "primary",
-        "displayName": "Panchang Red Pressed",
-        "canonical": "oklch(45.6% 0.177 25.7)",
-        "tonalRamp": [
-          "oklch(15% 0.067 25.7)",
-          "oklch(26% 0.097 25.7)",
-          "oklch(37% 0.127 25.7)",
-          "oklch(48% 0.158 25.7)",
-          "oklch(60% 0.163 25.7)",
-          "oklch(72% 0.130 25.7)",
-          "oklch(84% 0.097 25.7)",
-          "oklch(95% 0.067 25.7)"
-        ]
-      },
-      "marigold": {
-        "role": "secondary",
-        "displayName": "Marigold",
-        "canonical": "oklch(78.5% 0.164 77.6)",
-        "tonalRamp": [
-          "oklch(15% 0.062 77.6)",
-          "oklch(26% 0.090 77.6)",
-          "oklch(37% 0.118 77.6)",
-          "oklch(48% 0.146 77.6)",
-          "oklch(60% 0.151 77.6)",
-          "oklch(72% 0.121 77.6)",
-          "oklch(84% 0.090 77.6)",
-          "oklch(95% 0.062 77.6)"
-        ]
-      },
-      "marigold-wash": {
-        "role": "secondary",
-        "displayName": "Marigold Wash",
-        "canonical": "oklch(95.9% 0.037 90.1)",
-        "tonalRamp": [
-          "oklch(15% 0.014 90.1)",
-          "oklch(26% 0.020 90.1)",
-          "oklch(37% 0.027 90.1)",
-          "oklch(48% 0.033 90.1)",
-          "oklch(60% 0.034 90.1)",
-          "oklch(72% 0.027 90.1)",
-          "oklch(84% 0.020 90.1)",
-          "oklch(95% 0.014 90.1)"
-        ]
-      },
-      "assumed": {
-        "role": "tertiary",
-        "displayName": "Assumed Brown",
-        "canonical": "oklch(47.3% 0.101 73.2)",
-        "tonalRamp": [
-          "oklch(15% 0.038 73.2)",
-          "oklch(26% 0.055 73.2)",
-          "oklch(37% 0.073 73.2)",
-          "oklch(48% 0.090 73.2)",
-          "oklch(60% 0.093 73.2)",
-          "oklch(72% 0.074 73.2)",
-          "oklch(84% 0.055 73.2)",
-          "oklch(95% 0.038 73.2)"
-        ]
-      },
-      "ink": {
-        "role": "neutral",
-        "displayName": "Almanac Black",
-        "canonical": "oklch(19.3% 0.005 67.5)",
-        "tonalRamp": [
-          "oklch(15% 0.002 67.5)",
-          "oklch(26% 0.003 67.5)",
-          "oklch(37% 0.004 67.5)",
-          "oklch(48% 0.004 67.5)",
-          "oklch(60% 0.005 67.5)",
-          "oklch(72% 0.004 67.5)",
-          "oklch(84% 0.003 67.5)",
-          "oklch(95% 0.002 67.5)"
-        ]
-      },
-      "muted": {
-        "role": "neutral",
-        "displayName": "Faded Ink",
-        "canonical": "oklch(47.7% 0.019 82.8)",
-        "tonalRamp": [
-          "oklch(15% 0.007 82.8)",
-          "oklch(26% 0.010 82.8)",
-          "oklch(37% 0.014 82.8)",
-          "oklch(48% 0.017 82.8)",
-          "oklch(60% 0.018 82.8)",
-          "oklch(72% 0.014 82.8)",
-          "oklch(84% 0.010 82.8)",
-          "oklch(95% 0.007 82.8)"
-        ]
-      },
-      "rule": {
-        "role": "neutral",
-        "displayName": "Hairline",
-        "canonical": "oklch(87.0% 0.018 89.4)",
-        "tonalRamp": [
-          "oklch(15% 0.007 89.4)",
-          "oklch(26% 0.010 89.4)",
-          "oklch(37% 0.013 89.4)",
-          "oklch(48% 0.016 89.4)",
-          "oklch(60% 0.017 89.4)",
-          "oklch(72% 0.013 89.4)",
-          "oklch(84% 0.010 89.4)",
-          "oklch(95% 0.007 89.4)"
-        ]
-      },
-      "paper": {
-        "role": "neutral",
-        "displayName": "Newsprint",
-        "canonical": "oklch(98.5% 0.005 95.1)",
-        "tonalRamp": [
-          "oklch(15% 0.002 95.1)",
-          "oklch(26% 0.003 95.1)",
-          "oklch(37% 0.004 95.1)",
-          "oklch(48% 0.004 95.1)",
-          "oklch(60% 0.005 95.1)",
-          "oklch(72% 0.004 95.1)",
-          "oklch(84% 0.003 95.1)",
-          "oklch(95% 0.002 95.1)"
-        ]
-      },
-      "paper-dim": {
-        "role": "neutral",
-        "displayName": "Days-Gone Paper",
-        "canonical": "oklch(94.6% 0.014 88.7)",
-        "tonalRamp": [
-          "oklch(15% 0.005 88.7)",
-          "oklch(26% 0.008 88.7)",
-          "oklch(37% 0.010 88.7)",
-          "oklch(48% 0.012 88.7)",
-          "oklch(60% 0.013 88.7)",
-          "oklch(72% 0.010 88.7)",
-          "oklch(84% 0.008 88.7)",
-          "oklch(95% 0.005 88.7)"
-        ]
-      },
-      "print-white": {
-        "role": "neutral",
-        "displayName": "Print White",
-        "canonical": "oklch(100.0% 0.0 0)",
-        "tonalRamp": [
-          "oklch(15% 0.000 0)",
-          "oklch(26% 0.000 0)",
-          "oklch(37% 0.000 0)",
-          "oklch(48% 0.000 0)",
-          "oklch(60% 0.000 0)",
-          "oklch(72% 0.000 0)",
-          "oklch(84% 0.000 0)",
-          "oklch(95% 0.000 0)"
-        ]
-      }
-    },
-    "typographyMeta": {
-      "display": {
-        "displayName": "Display",
-        "purpose": "Page headline and verdict; 2.125rem rising to 2.75rem at 1024px."
-      },
-      "headline": {
-        "displayName": "Headline",
-        "purpose": "Month heading over the panchang date grid."
-      },
-      "numeral": {
-        "displayName": "Numeral",
-        "purpose": "Date numerals in calendar and reporting cells, rank numerals, wordmark."
-      },
-      "lead": {
-        "displayName": "Lead",
-        "purpose": "The answer sentence in the farmer's dialect."
-      },
-      "title": {
-        "displayName": "Title",
-        "purpose": "Section headings under the 2px opener rule; chart captions."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Tables, reasons and explanations, capped at 60 to 70ch."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Table column heads and weekday heads."
-      },
-      "caption": {
-        "displayName": "Caption",
-        "purpose": "Source lines, legends and footers in Faded Ink."
-      }
-    },
-    "shadows": [],
-    "motion": [
-      {
-        "name": "ease-standard",
-        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "purpose": "Background-colour change on toggle segments and the chevron's 90° turn on disclosures; the only motion in the system."
-      }
-    ],
-    "breakpoints": [
-      {
-        "name": "sm",
-        "value": "640px"
-      },
-      {
-        "name": "lg",
-        "value": "1024px"
-      }
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-08T13:51:55+00:00",
+ "title": "Design System: Mandi Salah",
+ "extensions": {
+  "colorMeta": {
+   "milestone": {
+    "role": "primary",
+    "displayName": "Milestone Yellow",
+    "canonical": "#ffc20e",
+    "tonalRamp": [
+     "#403004",
+     "#735706",
+     "#a67e09",
+     "#d9a50c",
+     "#ffcb32",
+     "#ffda6e",
+     "#ffeaab",
+     "#fff8e2"
     ]
+   },
+   "milestone-hi": {
+    "role": "primary",
+    "displayName": "Milestone Yellow, lit",
+    "canonical": "#ffd54a",
+    "tonalRamp": [
+     "#403512",
+     "#736021",
+     "#a68a30",
+     "#d9b53f",
+     "#ffdb65",
+     "#ffe692",
+     "#fff0c0",
+     "#fffae9"
+    ]
+   },
+   "sign": {
+    "role": "primary",
+    "displayName": "Direction-Sign Green",
+    "canonical": "#005f37",
+    "tonalRamp": [
+     "#00180e",
+     "#002b19",
+     "#003e24",
+     "#00512f",
+     "#267755",
+     "#669f87",
+     "#a6c7b9",
+     "#e0ece7"
+    ]
+   },
+   "sign-deep": {
+    "role": "primary",
+    "displayName": "Deep Sign Green",
+    "canonical": "#004d2c",
+    "tonalRamp": [
+     "#00130b",
+     "#002314",
+     "#00321d",
+     "#004125",
+     "#26684c",
+     "#669480",
+     "#a6c1b5",
+     "#e0eae6"
+    ]
+   },
+   "sign-ink": {
+    "role": "primary",
+    "displayName": "Sign Ink",
+    "canonical": "#d3e6da",
+    "tonalRamp": [
+     "#353a36",
+     "#5f6762",
+     "#89968e",
+     "#b3c4b9",
+     "#daeae0",
+     "#e5f0e9",
+     "#f0f6f2",
+     "#fafcfb"
+    ]
+   },
+   "facility": {
+    "role": "secondary",
+    "displayName": "Facility Blue",
+    "canonical": "#0b4ea2",
+    "tonalRamp": [
+     "#031428",
+     "#052349",
+     "#073369",
+     "#09428a",
+     "#3069b0",
+     "#6d95c7",
+     "#aac1de",
+     "#e2eaf4"
+    ]
+   },
+   "facility-deep": {
+    "role": "secondary",
+    "displayName": "Deep Facility Blue",
+    "canonical": "#093f84",
+    "tonalRamp": [
+     "#021021",
+     "#041c3b",
+     "#062956",
+     "#083670",
+     "#2e5c96",
+     "#6b8cb5",
+     "#a9bcd4",
+     "#e1e8f0"
+    ]
+   },
+   "facility-ink": {
+    "role": "secondary",
+    "displayName": "Facility Ink",
+    "canonical": "#d2e0f3",
+    "tonalRamp": [
+     "#34383d",
+     "#5e656d",
+     "#88929e",
+     "#b2becf",
+     "#d9e5f5",
+     "#e4ecf8",
+     "#eff4fb",
+     "#fafbfe"
+    ]
+   },
+   "beacon": {
+    "role": "tertiary",
+    "displayName": "Beacon Amber",
+    "canonical": "#ff9a1f",
+    "tonalRamp": [
+     "#402608",
+     "#73450e",
+     "#a66414",
+     "#d9831a",
+     "#ffa941",
+     "#ffc279",
+     "#ffdcb1",
+     "#fff3e4"
+    ]
+   },
+   "stop": {
+    "role": "tertiary",
+    "displayName": "Stop Red (text)",
+    "canonical": "#ff6b6b",
+    "tonalRamp": [
+     "#401b1b",
+     "#733030",
+     "#a64646",
+     "#d95b5b",
+     "#ff8181",
+     "#ffa6a6",
+     "#ffcbcb",
+     "#ffeded"
+    ]
+   },
+   "stop-fill": {
+    "role": "tertiary",
+    "displayName": "Stop Red (mark)",
+    "canonical": "#e5383b",
+    "tonalRamp": [
+     "#390e0f",
+     "#67191b",
+     "#952426",
+     "#c33032",
+     "#e95658",
+     "#ef8889",
+     "#f6b9ba",
+     "#fce7e7"
+    ]
+   },
+   "asphalt": {
+    "role": "neutral",
+    "displayName": "Night Asphalt",
+    "canonical": "#101214",
+    "tonalRamp": [
+     "#040405",
+     "#070809",
+     "#0a0c0d",
+     "#0e0f11",
+     "#343637",
+     "#707172",
+     "#abacad",
+     "#e2e3e3"
+    ]
+   },
+   "asphalt-2": {
+    "role": "neutral",
+    "displayName": "Raised Asphalt",
+    "canonical": "#181b1e",
+    "tonalRamp": [
+     "#060708",
+     "#0b0c0d",
+     "#101214",
+     "#14171a",
+     "#3b3d40",
+     "#747678",
+     "#aeafb0",
+     "#e3e4e4"
+    ]
+   },
+   "asphalt-3": {
+    "role": "neutral",
+    "displayName": "Asphalt Hover",
+    "canonical": "#22262a",
+    "tonalRamp": [
+     "#080a0a",
+     "#0f1113",
+     "#16191b",
+     "#1d2024",
+     "#43474a",
+     "#7a7d7f",
+     "#b2b3b4",
+     "#e4e5e5"
+    ]
+   },
+   "lane": {
+    "role": "neutral",
+    "displayName": "Lane Grey",
+    "canonical": "#2d3237",
+    "tonalRamp": [
+     "#0b0c0e",
+     "#141619",
+     "#1d2024",
+     "#262a2f",
+     "#4c5155",
+     "#818487",
+     "#b6b7b9",
+     "#e6e6e7"
+    ]
+   },
+   "edge": {
+    "role": "neutral",
+    "displayName": "Edge Grey",
+    "canonical": "#6c747b",
+    "tonalRamp": [
+     "#1b1d1f",
+     "#313437",
+     "#464b50",
+     "#5c6369",
+     "#82898f",
+     "#a7acb0",
+     "#ccced1",
+     "#edeeef"
+    ]
+   },
+   "muted": {
+    "role": "neutral",
+    "displayName": "Muted",
+    "canonical": "#b4bbc1",
+    "tonalRamp": [
+     "#2d2f30",
+     "#515457",
+     "#757a7d",
+     "#999fa4",
+     "#bfc5ca",
+     "#d2d6da",
+     "#e5e7e9",
+     "#f6f7f8"
+    ]
+   },
+   "reflect": {
+    "role": "neutral",
+    "displayName": "Reflect White",
+    "canonical": "#f5f4ee",
+    "tonalRamp": [
+     "#3d3d3c",
+     "#6e6e6b",
+     "#9f9f9b",
+     "#d0cfca",
+     "#f6f6f1",
+     "#f9f8f5",
+     "#fcfbf9",
+     "#fefefd"
+    ]
+   },
+   "stone": {
+    "role": "neutral",
+    "displayName": "Milestone White",
+    "canonical": "#ecebe4",
+    "tonalRamp": [
+     "#3b3b39",
+     "#6a6a67",
+     "#999994",
+     "#c9c8c2",
+     "#efeee8",
+     "#f4f3ef",
+     "#f8f8f6",
+     "#fdfdfc"
+    ]
+   }
   },
-  "components": [
-    {
-      "name": "Masthead",
-      "kind": "nav",
-      "refersTo": "masthead",
-      "description": "Full-bleed panchang-red bar: Rozha One wordmark, page links, EN/हिं toggle.",
-      "html": "<header class=\"ds-mast\"><a class=\"ds-mast-mark\" href=\"#\">मंडी सलाह · Mandi Salah</a><nav class=\"ds-mast-nav\" aria-label=\"Pages\"><a class=\"is-on\" href=\"#\">Ask</a><a href=\"#\">Mandi watch</a><a href=\"#\">Evidence</a></nav><div class=\"ds-mast-lang\" role=\"group\" aria-label=\"Interface language\"><button type=\"button\" aria-pressed=\"true\">EN</button><button type=\"button\" aria-pressed=\"false\">हिं</button></div></header>",
-      "css": ".ds-mast { display: flex; align-items: center; gap: 20px; height: 56px; padding: 0 16px; background: var(--color-panchang, #c1121f); color: #fff; font-family: var(--font-sans, 'Hind', system-ui, sans-serif); } .ds-mast-mark { font-family: var(--font-display, 'Rozha One', 'Noto Serif Devanagari', serif); font-size: 1.45rem; line-height: 1; color: #fff; text-decoration: none; } .ds-mast-nav { margin-left: auto; display: flex; gap: 20px; } .ds-mast-nav a { color: #fff; font-size: 0.875rem; font-weight: 600; text-decoration: none; text-underline-offset: 3px; } .ds-mast-nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; } .ds-mast-nav a.is-on { text-decoration: underline; text-decoration-thickness: 2px; } .ds-mast-lang { display: flex; border: 1.5px solid #fff; } .ds-mast-lang button { min-height: 40px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: #fff; font: 600 0.875rem/1 var(--font-sans, 'Hind', system-ui, sans-serif); cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-mast-lang button:hover { background: rgba(255, 255, 255, 0.15); } .ds-mast-lang button[aria-pressed=\"true\"] { background: #fff; color: var(--color-panchang, #c1121f); } .ds-mast a:focus-visible, .ds-mast button:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }"
-    },
-    {
-      "name": "Primary Button",
-      "kind": "button",
-      "refersTo": "button-primary",
-      "description": "The one main action per screen: square panchang-red block, white Hind 700.",
-      "html": "<button type=\"button\" class=\"ds-btn-primary\">Get advice</button>",
-      "css": ".ds-btn-primary { min-height: 48px; padding: 0 24px; border: 0; border-radius: 0; background: var(--color-panchang, #c1121f); color: #fff; font-family: var(--font-sans, 'Hind', system-ui, sans-serif); font-size: 1.125rem; font-weight: 700; cursor: pointer; } .ds-btn-primary:hover { background: #a30f1a; } .ds-btn-primary:focus-visible { outline: 2.5px solid var(--color-ink, #161412); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.7; cursor: wait; }"
-    },
-    {
-      "name": "Secondary Button",
-      "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Outlined ink block for secondary actions (use my location, show all).",
-      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Use my location</button>",
-      "css": ".ds-btn-secondary { min-height: 48px; padding: 0 16px; border: 1.5px solid var(--color-ink, #161412); border-radius: 0; background: transparent; color: var(--color-ink, #161412); font-family: var(--font-sans, 'Hind', system-ui, sans-serif); font-size: 1rem; font-weight: 600; cursor: pointer; } .ds-btn-secondary:hover { background: var(--color-paper-dim, #f1ede3); } .ds-btn-secondary:focus-visible { outline: 2.5px solid var(--color-ink, #161412); outline-offset: 2px; }"
-    },
-    {
-      "name": "Dialect Switch",
-      "kind": "chip",
-      "refersTo": "toggle-segment",
-      "description": "Segmented toggle for the answer language; selected segment fills almanac black.",
-      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"In your language\"><button type=\"button\" aria-pressed=\"true\" lang=\"hi\">हिंदी</button><button type=\"button\" aria-pressed=\"false\" lang=\"hi\">अवधी</button><button type=\"button\" aria-pressed=\"false\" lang=\"hi\">भोजपुरी</button><button type=\"button\" aria-pressed=\"false\">English</button></div>",
-      "css": ".ds-seg { display: inline-flex; border: 1.5px solid var(--color-ink, #161412); font-family: var(--font-sans, 'Hind', system-ui, sans-serif); } .ds-seg button { min-height: 40px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--color-ink, #161412); font: 600 0.875rem/1 var(--font-sans, 'Hind', system-ui, sans-serif); cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-seg button:hover { background: var(--color-paper-dim, #f1ede3); } .ds-seg button[aria-pressed=\"true\"] { background: var(--color-ink, #161412); color: #fff; } .ds-seg button:focus-visible { outline: 2.5px solid var(--color-ink, #161412); outline-offset: 2px; }"
-    },
-    {
-      "name": "Question Field",
-      "kind": "input",
-      "refersTo": "input-field",
-      "description": "Square 1.5px ink field on newsprint with a red caret and a bold label above.",
-      "html": "<label class=\"ds-field\"><span>Your question</span><textarea rows=\"3\" lang=\"hi\" placeholder=\"मेरे पास 40 क्विंटल आलू है, बाराबंकी में, आज बेचूं या रुकूं?\"></textarea></label>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-family: var(--font-sans, 'Hind', system-ui, sans-serif); color: var(--color-ink, #161412); } .ds-field span { font-size: 0.875rem; font-weight: 700; } .ds-field textarea { min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--color-ink, #161412); border-radius: 0; background: var(--color-paper, #fbfaf6); color: var(--color-ink, #161412); font: 400 1.125rem/1.375 var(--font-sans, 'Hind', system-ui, sans-serif); caret-color: var(--color-panchang, #c1121f); resize: vertical; } .ds-field textarea::placeholder { color: var(--color-muted, #625c51); } .ds-field textarea:focus-visible { outline: 2.5px solid var(--color-ink, #161412); outline-offset: 2px; }"
-    },
-    {
-      "name": "Panchang Date Grid",
-      "kind": "custom",
-      "refersTo": "calendar-cell",
-      "description": "Signature: the 14-day outlook as panchang weeks; past days dim, today outlined, sell window red, Sundays red. Specimen values, not data.",
-      "html": "<section class=\"ds-cal\"><div class=\"ds-cal-head\"><h2>December 2026</h2><p><b>Next 14 days</b><br>likely</p></div><table><caption>Specimen, not data</caption><thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th class=\"sun\">Sun</th></tr></thead><tbody><tr><td class=\"past\"><b>7</b><span>1,180</span></td><td class=\"past\"><b>8</b><span>1,190</span></td><td class=\"today\"><b>9</b><span>1,200</span></td><td><b>10</b><span>1,210</span></td><td class=\"sell\"><b>11</b><span>1,230</span></td><td class=\"sell\"><b>12</b><span>1,240</span></td><td class=\"sun\"><b>13</b><span>1,220</span></td></tr></tbody></table><ul class=\"ds-cal-key\"><li><i class=\"k-sell\"></i>Sell window</li><li><i class=\"k-today\"></i>Today</li><li><i class=\"k-past\"></i>Actual</li></ul></section>",
-      "css": ".ds-cal { border-top: 2px solid var(--color-ink, #161412); padding-top: 8px; font-family: var(--font-sans, 'Hind', system-ui, sans-serif); color: var(--color-ink, #161412); font-variant-numeric: tabular-nums; } .ds-cal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 6px; } .ds-cal-head h2 { margin: 0; font-family: var(--font-display, 'Rozha One', 'Noto Serif Devanagari', serif); font-weight: 400; font-size: 1.4rem; line-height: 1; } .ds-cal-head p { margin: 0; text-align: right; font-size: 0.75rem; line-height: 1.25; color: var(--color-muted, #625c51); } .ds-cal-head b { color: var(--color-ink, #161412); } .ds-cal table { width: 100%; table-layout: fixed; border-collapse: collapse; border-left: 1px solid var(--color-rule, #d9d4c7); } .ds-cal caption { caption-side: bottom; text-align: left; font-size: 0.75rem; color: var(--color-muted, #625c51); padding-top: 4px; } .ds-cal th { padding: 4px 0; border-right: 1px solid var(--color-rule, #d9d4c7); border-bottom: 1px solid var(--color-ink, #161412); font-size: 0.75rem; font-weight: 700; } .ds-cal th.sun { color: var(--color-panchang, #c1121f); } .ds-cal td { position: relative; height: 56px; padding: 4px; vertical-align: top; border-right: 1px solid var(--color-rule, #d9d4c7); border-bottom: 1px solid var(--color-rule, #d9d4c7); } .ds-cal td b { display: block; font-family: var(--font-display, 'Rozha One', 'Noto Serif Devanagari', serif); font-weight: 400; font-size: 1.35rem; line-height: 1; color: var(--color-ink, #161412); } .ds-cal td span { position: absolute; left: 4px; bottom: 4px; font-size: 0.8125rem; font-weight: 600; line-height: 1; color: var(--color-ink, #161412); } .ds-cal td.past { background: var(--color-paper-dim, #f1ede3); } .ds-cal td.past b, .ds-cal td.past span { color: var(--color-muted, #625c51); } .ds-cal td.today { outline: 2.5px solid var(--color-ink, #161412); outline-offset: -2.5px; } .ds-cal td.sun b { color: var(--color-panchang, #c1121f); } .ds-cal td.sell { background: var(--color-panchang, #c1121f); } .ds-cal td.sell b, .ds-cal td.sell span { color: #fff; } .ds-cal-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 8px 0 0; list-style: none; font-size: 0.75rem; color: var(--color-muted, #625c51); } .ds-cal-key li { display: flex; align-items: center; gap: 6px; } .ds-cal-key i { display: inline-block; width: 10px; height: 10px; } .ds-cal-key .k-sell { background: var(--color-panchang, #c1121f); } .ds-cal-key .k-today { outline: 2px solid var(--color-ink, #161412); outline-offset: -2px; } .ds-cal-key .k-past { background: var(--color-paper-dim, #f1ede3); outline: 1px solid var(--color-rule, #d9d4c7); }"
-    },
-    {
-      "name": "Take-home Ledger",
-      "kind": "custom",
-      "description": "Signature: mandis ranked by net take-home per quintal; chosen row bold with the figure in panchang red. Specimen values, not data.",
-      "html": "<table class=\"ds-ledger\"><thead><tr><th>Mandi</th><th class=\"r\">Price</th><th class=\"r\">Take-home<span>per qtl</span></th></tr></thead><tbody><tr class=\"pick\"><th><em>1</em>Mandi A<span>28 km · Tractor · −62 · <i>assumed</i></span></th><td class=\"r\">1,240</td><td class=\"r net\">1,178</td></tr><tr><th><em>2</em>Mandi B<span>9 km (est.) · Tractor · −31</span><b class=\"flag\">Check this price</b></th><td class=\"r\">1,190</td><td class=\"r\">1,159</td></tr></tbody></table>",
-      "css": ".ds-ledger { width: 100%; border-collapse: collapse; font-family: var(--font-sans, 'Hind', system-ui, sans-serif); font-size: 0.95rem; color: var(--color-ink, #161412); font-variant-numeric: tabular-nums; } .ds-ledger thead tr { border-bottom: 2px solid var(--color-ink, #161412); } .ds-ledger thead th { padding-bottom: 6px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-muted, #625c51); } .ds-ledger thead th span { display: block; font-weight: 500; } .ds-ledger .r { text-align: right; } .ds-ledger tbody tr { border-bottom: 1px solid var(--color-rule, #d9d4c7); vertical-align: top; } .ds-ledger tbody th, .ds-ledger tbody td { padding: 10px 8px 10px 0; text-align: left; font-weight: 400; } .ds-ledger tbody td.r { text-align: right; padding-right: 0; } .ds-ledger em { margin-right: 6px; font-family: var(--font-display, 'Rozha One', 'Noto Serif Devanagari', serif); font-style: normal; font-weight: 400; font-size: 1.125rem; line-height: 1; } .ds-ledger tbody th span { display: block; font-size: 0.75rem; font-weight: 400; color: var(--color-muted, #625c51); } .ds-ledger i { font-style: normal; font-weight: 600; color: var(--color-assumed, #7d5100); } .ds-ledger tr.pick th, .ds-ledger tr.pick td { font-weight: 700; } .ds-ledger tr.pick td.net { color: var(--color-panchang, #c1121f); } .ds-ledger .flag { display: inline-block; margin-top: 4px; padding: 0 6px; border: 1px solid var(--color-marigold, #f2a900); background: var(--color-marigold-wash, #fbf1d6); font-size: 0.75rem; font-weight: 600; color: var(--color-ink, #161412); }"
-    },
-    {
-      "name": "Odds Strip",
-      "kind": "card",
-      "refersTo": "caution-box",
-      "description": "Caution box: full 2px marigold border on marigold wash, ten squares counting how often waiting paid off. Specimen values, not data.",
-      "html": "<section class=\"ds-odds\" aria-label=\"Odds of waiting\"><div class=\"ds-odds-sq\" aria-hidden=\"true\"><i class=\"on\"></i><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Holding 14 days costs <b>₹45 a quintal</b>. Waiting paid off <b>3 times in 10</b> before (40 past cases).</p></section>",
-      "css": ".ds-odds { padding: 10px 12px; border: 2px solid var(--color-marigold, #f2a900); border-radius: 0; background: var(--color-marigold-wash, #fbf1d6); color: var(--color-ink, #161412); font-family: var(--font-sans, 'Hind', system-ui, sans-serif); font-size: 0.92rem; line-height: 1.375; font-variant-numeric: tabular-nums; } .ds-odds p { margin: 0; } .ds-odds-sq { display: flex; gap: 4px; margin-bottom: 8px; } .ds-odds-sq i { width: 16px; height: 16px; box-sizing: border-box; border: 2px solid rgba(22, 20, 18, 0.6); background: var(--color-paper, #fbfaf6); } .ds-odds-sq i.on { border-color: var(--color-ink, #161412); background: var(--color-ink, #161412); }"
-    },
-    {
-      "name": "Disclosure",
-      "kind": "custom",
-      "description": "Details row with the authored 12px SVG chevron that turns 90° when open; holds the full dialect answer and chart tables.",
-      "html": "<details class=\"ds-disc\"><summary><svg aria-hidden=\"true\" viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><path d=\"M4 2l4 4-4 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"square\"/></svg>Full answer</summary><p lang=\"hi\">पूरा जवाब यहाँ, किसान की बोली में।</p></details>",
-      "css": ".ds-disc { font-family: var(--font-sans, 'Hind', system-ui, sans-serif); color: var(--color-ink, #161412); } .ds-disc summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 0; list-style: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; } .ds-disc summary::-webkit-details-marker { display: none; } .ds-disc summary svg { flex-shrink: 0; transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-disc[open] summary svg { transform: rotate(90deg); } .ds-disc summary:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } .ds-disc summary:focus-visible { outline: 2.5px solid var(--color-ink, #161412); outline-offset: 2px; } .ds-disc p { margin: 0; padding-bottom: 4px; font-size: 1.05rem; line-height: 1.625; }"
-    }
+  "typographyMeta": {
+   "display": {
+    "displayName": "Display",
+    "purpose": "Verdict headline on the green sign; page titles."
+   },
+   "figure": {
+    "displayName": "Figure",
+    "purpose": "Rupees kept per quintal in the gantry."
+   },
+   "lead": {
+    "displayName": "Lead",
+    "purpose": "The answer sentence under the verdict."
+   },
+   "headline": {
+    "displayName": "Headline",
+    "purpose": "Section headings (h-sec)."
+   },
+   "body": {
+    "displayName": "Body",
+    "purpose": "Prose; 1.6 line height under lang=hi."
+   },
+   "label": {
+    "displayName": "Label",
+    "purpose": "Field labels, table heads; captions at 400."
+   },
+   "plate": {
+    "displayName": "Plate",
+    "purpose": "Source plates and small tags."
+   }
+  },
+  "shadows": [
+   {
+    "name": "lit-lane",
+    "value": "0 0 24px rgb(255 194 14 / 0.35)",
+    "purpose": "Under the advised gantry line only."
+   },
+   {
+    "name": "beacon",
+    "value": "0 0 10px rgb(255 154 31 / 0.7)",
+    "purpose": "Lit odds beacons."
+   },
+   {
+    "name": "menu",
+    "value": "0 10px 30px rgb(0 0 0 / 0.55)",
+    "purpose": "Floating menus."
+   },
+   {
+    "name": "map-popup",
+    "value": "0 6px 18px rgb(0 0 0 / 0.5)",
+    "purpose": "Map hover cards."
+   }
   ],
-  "narrative": {
-    "northStar": "The Wall Panchang",
-    "overview": "Mandi Salah is printed, not rendered. Its model is the two-colour almanac that hangs in a UP farmer's house: a newsprint ground, almanac-black type, panchang red for the days that matter, and a grid of square date cells he already plans his sale by. The 14-day price outlook is drawn as that grid, and the rest of the system follows its materials: square cells, hairline rules, a heavy rule to open each section, and figures set in aligned columns like a printed rate list.\n\nDensity is that of a printed table: tight, legible, nothing floating. Every figure sits beside its proof (a source and date, or the word “assumed”), and every state carries a second signal besides colour, because the first reader is outdoors on a cheap Android phone and the second is a jury watching a projector. Hindi and English share every layout, and Devanagari must fit without breaking a cell.\n\nThe system refuses the category default for price forecasts, a line chart with a forecast cone and a green “Sell” chip. It refuses depth effects too: no rounded cards, shadows or gradients.",
-    "keyCharacteristics": [
-      "Two inks plus one: almanac black and panchang red on newsprint, with marigold reserved for odds and caution.",
-      "Rozha One for headlines and printed numerals; Hind for every interface word and every price; tabular numerals throughout.",
-      "One square cell module for every dated or counted figure: date grid, reporting grid, odds squares, legend swatches.",
-      "Hairline rules for structure, a 2px ink rule to open each section, 0px radius everywhere.",
-      "Every figure carries its source and date, or an “assumed” tag.",
-      "Hand-built SVG charts printed in the same two inks."
-    ],
-    "rules": [
-      {
-        "name": "The Panchang Red Rule",
-        "body": "Red marks the masthead, Sundays, and the thing to act on: the sell window, the mandi named in the verdict, the chosen take-home, the primary action, a gain, a shortfall. It is never a background wash or decoration.",
-        "section": "colors"
-      },
-      {
-        "name": "The Marigold Means Odds Rule",
-        "body": "Marigold appears only where uncertainty or caution is the message, plus text selection. It is never used for emphasis.",
-        "section": "colors"
-      },
-      {
-        "name": "The Named Assumption Rule",
-        "body": "An assumed value is labelled with the word “assumed” in Assumed Brown, semibold. Colour alone never says it.",
-        "section": "colors"
-      },
-      {
-        "name": "The Almanac Numeral Rule",
-        "body": "Rozha One prints only what an almanac prints large: headlines, date numerals, rank numerals, the month heading and the wordmark. Prices, take-home and counts are Hind with tabular numerals, so columns of rupees align.",
-        "section": "typography"
-      },
-      {
-        "name": "The Sentence Case Rule",
-        "body": "No all-caps and no letter-spaced labels. Devanagari has no case, and the English labels match it.",
-        "section": "typography"
-      },
-      {
-        "name": "The Proof Beside the Statement Rule",
-        "body": "A claim and its evidence share a viewport. On desktop the proof sits in the column beside the verdict and both columns end level; on phones it follows directly underneath.",
-        "section": "layout"
-      },
-      {
-        "name": "The Printed Page Rule",
-        "body": "Nothing floats. No shadow, blur, gradient or overlay; a surface is told apart only by its tone and the weight of the rule around it.",
-        "section": "elevation"
-      },
-      {
-        "name": "The Square Cell Rule",
-        "body": "Every corner is square, controls and chart marks included, and one square cell module carries every figure that has a date or a count.",
-        "section": "shapes"
-      },
-      {
-        "name": "The Section Opener Rule",
-        "body": "A section opens with a full-width 2px ink rule, 8px of space and a Hind 700 title. Sections are never boxed; the rule is the container.",
-        "section": "shapes"
-      }
-    ],
-    "dos": [
-      "Do open every section with the full-width 2px ink rule, 8px of space and a Hind 700 title.",
-      "Do put the source and date beside every figure in caption type, or the word “assumed” in Assumed Brown.",
-      "Do give every state a second signal besides colour: the 2.5px outline on today, a legend and screen-reader label on sell days, a minus sign on losses, filled versus open odds squares.",
-      "Do keep toggles at least 40px tall and buttons and fields 44 to 48px.",
-      "Do set every price and count in Hind with tabular numerals, right-aligned in tables.",
-      "Do draw charts by hand in SVG with the two inks: gains in Panchang Red, losses in Faded Ink, a Hairline grid, a solid ink zero line, a legend with counts, and the data as a table behind a disclosure.",
-      "Do check every new text pair at WCAG AA; the current floor is Faded Ink on Days-Gone Paper at 5.67:1.",
-      "Do test every label in Hindi as well as English before calling a layout done."
-    ],
-    "donts": [
-      "Don't round a corner, cast a shadow, blur a layer or grade a fill.",
-      "Don't draw a price outlook as a line chart with a forecast cone, and don't put a verdict in a green “Sell” chip.",
-      "Don't add a colour for good or bad outside the system: no green, no traffic-light scale.",
-      "Don't mark a box with a coloured stripe down one side; caution boxes take the full 2px Marigold border with the wash. The 2px ink rule across the top of a section is the opener, not a stripe.",
-      "Don't use Marigold for emphasis or decoration.",
-      "Don't set prices, take-home or counts in Rozha One.",
-      "Don't set labels in all-caps or with wide letter-spacing.",
-      "Don't box a section in a card; the opener rule is the container."
-    ]
+  "motion": [
+   {
+    "name": "ease-out",
+    "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "purpose": "Button press and state transitions (150ms)."
+   },
+   {
+    "name": "sign-arrive",
+    "value": "y 16px, scale 0.985, opacity 0.35 -> rest; 0.75s expo.out; sheen 1.25s power2.out at 0.16s",
+    "purpose": "A sign arriving, with one headlight sheen."
+   },
+   {
+    "name": "gantry-rerank",
+    "value": "GSAP Flip 0.8s power3.inOut",
+    "purpose": "Rows rerank in place; the lit lane slides."
+   },
+   {
+    "name": "night-road",
+    "value": "canvas, GSAP ticker, max 30fps, DPR cap 1.5",
+    "purpose": "Background road; paused hidden or off screen; one still frame under reduced motion."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "xs",
+    "value": "360px"
+   },
+   {
+    "name": "sm",
+    "value": "640px"
+   },
+   {
+    "name": "lg",
+    "value": "1024px"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "The one primary action on a view, in milestone yellow.",
+   "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M12 21.5s7-6.4 7-12a7 7 0 0 0-14 0c0 5.6 7 12 7 12z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.5\" fill=\"currentColor\"/></svg>Directions in Google Maps</button>",
+   "css": ".ds-btn{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-ctl,6px);padding:0 16px;font:700 1rem/1.1 Overpass,'Anek Devanagari',system-ui,sans-serif;border:0;transition:background-color 150ms,border-color 150ms,transform 150ms cubic-bezier(0.16,1,0.3,1);cursor:pointer}.ds-btn:active{transform:scale(0.97)}.ds-btn:focus-visible{outline:2px solid #f5f4ee;outline-offset:2px}.ds-btn-primary{background:#ffc20e;color:#101214}.ds-btn-primary:hover{background:#ffd54a}"
+  },
+  {
+   "name": "White Button",
+   "kind": "button",
+   "refersTo": "button-white",
+   "description": "Listen and other secondary actions on a sign.",
+   "html": "<button class=\"ds-btn ds-btn-white\">Listen</button>",
+   "css": ".ds-btn{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-ctl,6px);padding:0 16px;font:700 1rem/1.1 Overpass,'Anek Devanagari',system-ui,sans-serif;border:0;transition:background-color 150ms,border-color 150ms,transform 150ms cubic-bezier(0.16,1,0.3,1);cursor:pointer}.ds-btn:active{transform:scale(0.97)}.ds-btn:focus-visible{outline:2px solid #f5f4ee;outline-offset:2px}.ds-btn-white{background:#f5f4ee;color:#101214}.ds-btn-white:hover{background:#fff}"
+  },
+  {
+   "name": "Line Button",
+   "kind": "button",
+   "refersTo": "button-line",
+   "description": "Tertiary actions on asphalt.",
+   "html": "<button class=\"ds-btn ds-btn-line\">Save as My Mandi</button>",
+   "css": ".ds-btn{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-ctl,6px);padding:0 16px;font:700 1rem/1.1 Overpass,'Anek Devanagari',system-ui,sans-serif;border:0;transition:background-color 150ms,border-color 150ms,transform 150ms cubic-bezier(0.16,1,0.3,1);cursor:pointer}.ds-btn:active{transform:scale(0.97)}.ds-btn:focus-visible{outline:2px solid #f5f4ee;outline-offset:2px}.ds-btn-line{background:transparent;color:#f5f4ee;border:1.5px solid #6c747b}.ds-btn-line:hover{border-color:#f5f4ee;background:rgb(255 255 255/0.06)}"
+  },
+  {
+   "name": "Field",
+   "kind": "input",
+   "refersTo": "field",
+   "description": "Text input on raised asphalt.",
+   "html": "<label class=\"ds-label\">Load (quintals)<input class=\"ds-field\" placeholder=\"40\"></label>",
+   "css": ".ds-label{display:block;font:700 0.8125rem/1.45 Overpass,system-ui,sans-serif;color:#b4bbc1}.ds-field{display:block;margin-top:4px;min-height:44px;width:100%;border:1.5px solid #6c747b;border-radius:6px;background:#181b1e;color:#f5f4ee;padding:0 12px;font:400 1rem Overpass,system-ui,sans-serif;caret-color:#ffc20e}.ds-field::placeholder{color:#8f979d}.ds-field:hover{border-color:#8b939a}.ds-field:focus-visible{outline:none;border-color:#f5f4ee;box-shadow:0 0 0 1px #f5f4ee}"
+  },
+  {
+   "name": "Segmented Control",
+   "kind": "chip",
+   "refersTo": "segment-pressed",
+   "description": "Dialect, interface language and crop choice.",
+   "html": "<div class=\"ds-seg\" role=\"group\"><button aria-pressed=\"true\">हिंदी</button><button>अवधी</button><button>भोजपुरी</button><button>English</button></div>",
+   "css": ".ds-seg{display:inline-flex;border:1.5px solid #6c747b;border-radius:6px;overflow:hidden}.ds-seg>button{min-height:44px;min-width:44px;padding:0 11px;font:700 0.875rem Overpass,'Anek Devanagari',system-ui,sans-serif;color:#f5f4ee;background:transparent;border:0;cursor:pointer}.ds-seg>button+button{border-left:1.5px solid #6c747b}.ds-seg>button:hover:not([aria-pressed=true]){background:rgb(255 255 255/0.07)}.ds-seg>button[aria-pressed=true]{background:#f5f4ee;color:#101214}.ds-seg>button:focus-visible{outline:2px solid #ffc20e;outline-offset:-4px}"
+  },
+  {
+   "name": "Source Plates",
+   "kind": "chip",
+   "refersTo": "plate",
+   "description": "A plate under every figure: source and date, amber when assumed, dashed when stale.",
+   "html": "<span class=\"ds-plate\">Price: Agmarknet via data.gov.in, 4 Dec 2026</span> <span class=\"ds-plate ds-plate-assumed\">Transport and mandi charges: assumed</span> <span class=\"ds-plate ds-plate-stale\">2 Dec · older price</span>",
+   "css": ".ds-plate{display:inline-flex;align-items:center;border-radius:3px;background:#ecebe4;color:#101214;padding:2px 6px 1px;font:600 0.75rem/1.35 Overpass,system-ui,sans-serif}.ds-plate-assumed{background:#ff9a1f}.ds-plate-stale{background:transparent;color:#f5f4ee;outline:1.5px dashed #f5f4ee;outline-offset:-1.5px}"
+  },
+  {
+   "name": "Verdict Sign",
+   "kind": "card",
+   "refersTo": "sign-green",
+   "description": "The verdict as a green direction sign with a white inset border; the mandi in yellow.",
+   "html": "<section class=\"ds-sign\"><div class=\"ds-sign-row\"><svg viewBox=\"0 0 24 24\" width=\"44\" height=\"44\" style=\"transform:rotate(-90deg)\" aria-hidden=\"true\"><path d=\"M12 2.5 19.5 10h-4.6v11.5H9.1V10H4.5z\" fill=\"currentColor\"/></svg><div><h1>Sell at <span>Lucknow</span> this week</h1><p>51 km by road · lies west</p></div></div></section>",
+   "css": ".ds-sign{position:relative;isolation:isolate;border-radius:12px;background:#005f37;color:#f5f4ee;padding:20px 28px;font-family:Overpass,system-ui,sans-serif}.ds-sign::before{content:'';position:absolute;inset:5px;border:2px solid #f5f4ee;border-radius:7px;pointer-events:none;z-index:-1}.ds-sign-row{display:flex;gap:20px;align-items:flex-start}.ds-sign h1{margin:0;font-size:2.5rem;font-weight:800;line-height:1.1;letter-spacing:-0.015em}.ds-sign h1 span{color:#ffc20e}.ds-sign p{margin:6px 0 0;font-size:0.9375rem;font-weight:600;color:#d3e6da}"
+  },
+  {
+   "name": "Gantry Row",
+   "kind": "custom",
+   "refersTo": "sign-green",
+   "description": "A gantry line on the lit lane: milestone rank, arrow, mandi, km, rupees kept.",
+   "html": "<div class=\"ds-gantry\"><div class=\"ds-row\"><span class=\"ds-stone\"><i></i>2</span><div class=\"ds-dest\"><b>← Lucknow</b> · 51 km<small>Price ₹800 −₹85 trip and charges</small></div><div class=\"ds-kept\">₹715<small>a quintal kept</small></div></div><div class=\"ds-row ds-dim\"><span class=\"ds-stone ds-unlit\"><i></i>3</span><div class=\"ds-dest\"><b>↙ Safdarganj</b> · 5 km<small>Price ₹500 −₹44 trip and charges</small></div><div class=\"ds-kept\">₹456<small>a quintal kept</small></div></div></div>",
+   "css": ".ds-gantry{background:#005f37;border-radius:12px;padding:12px;font-family:Overpass,system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-row{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:6px;background:#ffc20e;color:#101214;box-shadow:0 0 24px rgb(255 194 14/0.35)}.ds-row.ds-dim{background:transparent;color:#f5f4ee;box-shadow:none;border-bottom:2px dashed rgb(245 244 238/0.4);border-radius:0}.ds-stone{position:relative;display:inline-flex;align-items:flex-end;justify-content:center;width:28px;height:36px;overflow:hidden;border-radius:999px 999px 3px 3px;background:#ecebe4;color:#101214;font-weight:800;padding-bottom:2px}.ds-stone i{position:absolute;inset:0 0 auto;height:12px;background:#ffc20e}.ds-unlit i{background:#bfbeb6}.ds-dest{flex:1;font-size:1rem;font-weight:700}.ds-dest b{font-size:1.25rem;font-weight:800}.ds-dest small,.ds-kept small{display:block;font-size:0.75rem;font-weight:600;opacity:0.8}.ds-kept{text-align:right;font-size:1.625rem;font-weight:800;line-height:1}"
+  },
+  {
+   "name": "Navigation",
+   "kind": "nav",
+   "refersTo": "nav-link",
+   "description": "Masthead links with the active bar in reflect white.",
+   "html": "<nav class=\"ds-nav\"><a class=\"is-active\" href=\"#\">Ask</a><a href=\"#\">Mandi watch</a><a href=\"#\">Evidence</a></nav>",
+   "css": ".ds-nav{display:flex;gap:16px;background:#101214;padding:0 16px}.ds-nav a{display:flex;min-height:44px;align-items:center;border-bottom:3px solid transparent;padding-top:3px;font:700 0.9375rem Overpass,system-ui,sans-serif;color:#b4bbc1;text-decoration:none;transition:color 150ms,border-color 150ms}.ds-nav a:hover{color:#f5f4ee}.ds-nav a.is-active{color:#f5f4ee;border-bottom-color:#f5f4ee}.ds-nav a:focus-visible{outline:2px solid #f5f4ee;outline-offset:2px}"
   }
+ ],
+ "narrative": {
+  "northStar": "The Sign Ahead",
+  "overview": "The answer is the direction sign the farmer drives toward. Every screen sits on a night highway: asphalt ground, one canvas road flowing to the horizon behind the content, reflective road furniture over it. Mandis are destinations on green signs, ranked by rupees kept after the trip; the advised one sits on the lit yellow lane. Each colour is a sign class a driver already reads.\n\nDensity is a road sign's: few lines, large figures, short labels, detail in a quiet table below.\n\nState is carried by line form, as lane markings carry it: a measured road distance is a solid line, an estimate is dashed, a price more than three days old wears a broken (dashed-outline) plate.",
+  "keyCharacteristics": [
+   "Dark ground always; no light theme (print turns white).",
+   "Sign panels with real road-sign corners and a white inset border.",
+   "Yellow is scarce and means \"this way\".",
+   "A source plate under every figure.",
+   "English and Hindi UI; the answer also in Awadhi and Bhojpuri."
+  ],
+  "rules": [
+   {
+    "name": "The Lit Lane Rule",
+    "body": "Yellow means \"this way\". It marks the advised destination, its sell window and the one primary action on a screen; never a section heading, a chart series or a decoration.",
+    "section": "colors"
+   },
+   {
+    "name": "The Sign Class Rule",
+    "body": "Green is for where to go, blue for what the government offers, amber for risk and assumption. A panel never borrows another class's colour to look busy.",
+    "section": "colors"
+   },
+   {
+    "name": "The Plate Rule",
+    "body": "A figure without a plate is unfinished: a white plate for a source and date, an amber plate for \"assumed\".",
+    "section": "colors"
+   },
+   {
+    "name": "The Tabular Road Rule",
+    "body": "Figures are tabular everywhere (set on `html`), so columns of rupees and kilometres line up like a distance board.",
+    "section": "typography"
+   },
+   {
+    "name": "The No-Caps Rule",
+    "body": "Labels and table heads are sentence case at weight 700. Nothing is set in uppercase or letter-spaced small caps.",
+    "section": "typography"
+   },
+   {
+    "name": "The Retroreflective Rule",
+    "body": "Light comes from lit things (the lane, a beacon, the headlight sheen). Panels never get a drop shadow.",
+    "section": "elevation"
+   }
+  ],
+  "dos": [
+   "**Do** put the advised destination on the yellow lane; keep yellow to that route, its sell window and one primary action.",
+   "**Do** carry state by line form on the map and in tables alike (solid measured, dashed estimate, broken stale).",
+   "**Do** credit CEDA Agri Market Data, Ashoka University wherever history is used.",
+   "**Do** keep targets at least 44px and every text pair at WCAG AA over the road."
+  ],
+  "donts": [
+   "**Don't** drift to the agritech default (white cards, a green \"Sell\" chip, a forecast-cone chart) or a neon trading terminal (glowing grids, ticker tape).",
+   "**Don't** put blue on anything that isn't government information, or amber on anything that isn't odds, caution or an assumption.",
+   "**Don't** set labels in uppercase or tracked small caps, and don't add eyebrow lines above headings."
+  ]
+ }
 }
