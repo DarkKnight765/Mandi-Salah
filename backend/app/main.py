@@ -26,7 +26,8 @@ from .crop_updates import router as crop_updates_router
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import geo, lookup, places, rules
-from .engine.decide import decide, outlook_at, today_ist
+from .engine import combine
+from .engine.decide import decide, fleet_for, outlook_at, today_ist
 from .language import compose, followup, llm, parse, rules_parser, stt, tts
 from .language.slots import Slots
 
@@ -130,18 +131,21 @@ def ask(body: AskIn):
             return need_more(slots, ["location"])
     # other crops in the same question: each with a load gets its own answer and link; one without is listed, and
     # the page asks for its load (fields only, so the LLM doesn't reword them: Groq's free quota)
+    extra = whatsapp.also_answers(slots, origin, lambda one: advise(
+        con, one, origin, channel=body.channel, query=None, lang=body.lang))
     also = [{**a.model_dump(), **({"id": i, "q": r["q"], "action": r["facts"]["action"],
                                    "lead": (r["answer"].get("part_texts") or [r["answer"]["text"]])[0]} if r else {})}
-            for a, i, r in whatsapp.also_answers(slots, origin, lambda one: advise(
-                con, one, origin, channel=body.channel, query=None, lang=body.lang))]
-    advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang, also=also)
-    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record["facts"])}
+            for a, i, r in extra]
+    advice_id, record = advise(con, slots, origin, channel=body.channel, query=body.text, lang=body.lang, also=also,
+                               also_facts=[r["facts"] for _, _, r in extra if r])
+    return {"status": "ok", "id": advice_id, "slots": slots.model_dump(), **record, "names_hi": names_hi(record)}
 
 
 def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str | None, lang: str | None = None,
-           advice_id: str | None = None, also: list[dict] | None = None):
+           advice_id: str | None = None, also: list[dict] | None = None, also_facts: list[dict] | None = None):
     """Decide, word the answer, log it. Shared by the web app and WhatsApp. advice_id: rebuild a lost answer under
-    its old id (see get_answer)."""
+    its old id (see get_answer). also, also_facts: the other crops of the question, their answers and facts, for
+    the best way to sell all of them together (engine/combine.py)."""
     with make_client(20) as client:
         facts = decide(con, slots, today=today_ist(), origin=origin, client=client)
     # dialect words heard, yet the answer settled on Hindi (too few, or both dialects alike): the answer says so
@@ -154,6 +158,8 @@ def advise(con, slots: Slots, origin: dict | None, *, channel: str, query: str |
         record["rebuilt"] = True
     if also:
         record["also"] = also                          # the other crops of the question, each with its own answer
+        if together := combine.plan([record["facts"], *(also_facts or [])], fleet_for(slots), slots.vehicle):
+            record["combined"] = together              # every crop together: each alone, the total, the best plan
     advice_id = advice_id or uuid.uuid4().hex[:12]
     con.execute("INSERT OR IGNORE INTO advice_log VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (advice_id, db.now_utc(), channel, query, slots.model_dump_json(), json.dumps(record, ensure_ascii=False),
@@ -354,7 +360,7 @@ def get_answer(advice_id: str, lang: str | None = None, q: str | None = Query(No
         rec["answer"]["voice_text"] = compose.render(facts, rec["answer"]["lang"])["voice_text"]
     return {"id": row["id"], "ts": row["ts"], "channel": row["channel"], "query": row["farmer_query"],
             "model": row["model_version"],             # what read the words: the LLM's name, or "rules"
-            "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec["facts"])}
+            "slots": json.loads(row["slots_json"]), **rec, "names_hi": names_hi(rec)}
 
 
 def saved_facts(rec: dict) -> dict:
@@ -391,9 +397,11 @@ def ask_followup(body: FollowIn):
             **followup.reply(saved_facts(saved), topic, lang)}
 
 
-def names_hi(facts: dict) -> dict[str, str]:
-    """Devanagari names for every mandi on the page, for the Hindi interface."""
-    markets = {o["market"] for o in facts.get("options") or []} | {facts.get("best_mandi"), facts.get("compare_mandi")}
+def names_hi(rec: dict) -> dict[str, str]:
+    """Devanagari names for every mandi on the page (an answer record), for the Hindi interface."""
+    facts, both = rec["facts"], rec.get("combined") or {}
+    markets = {o["market"] for o in facts.get("options") or []} | {facts.get("best_mandi"), facts.get("compare_mandi")} | {
+        r["place"] for p in ("plan", "alone") for r in (both.get(p) or {}).get("rows", []) if r["kind"] == "mandi"}
     return {m: compose.mandi_name(m, "hi") for m in markets if m}
 
 
