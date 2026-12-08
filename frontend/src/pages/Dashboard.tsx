@@ -7,10 +7,10 @@ import AskData from '../components/AskData'
 import CropSwitch from '../components/CropSwitch'
 import { Loading, Note, Page, Plate, Sign, Title } from '../components/ui'
 import { copy } from '../copy/dashboard'
-import { getBrief, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
+import { getBrief, getChargeSummary, getComplaintSummary, getDashboard, getQuestionSummary, type Brief, type ChargeSummary, type ComplaintSummary, type Dashboard as Data, type QuestionSummary } from '../lib/api'
 import { findCrop } from '../lib/crops'
 import { saveCsv, type Cell } from '../lib/csv'
-import { cropName, day, mandiName, num, useUi, type UiLang } from '../lib/i18n'
+import { cropName, day, mandiName, num, rupees, useUi, type UiLang } from '../lib/i18n'
 
 const MandiMap = lazy(() => import('../components/MandiMap'))   // MapLibre loads only on this page
 
@@ -127,6 +127,61 @@ function Complaints({ lang }: { lang: UiLang }) {
             </tbody>
           </table>
         </div>
+      )}
+    </Section>
+  )
+}
+
+// charges on the sale slips farmers chose to share from the slip check (counts and rates only, never an amount or who):
+// mandis whose slips took money off the farmer come first, and farmers' median charges sit beside the ones our sums
+// assume. Farmer-shared and not verified; the assumed charges change only when a person updates them.
+function Charges({ lang }: { lang: UiLang }) {
+  const [s, setS] = useState<ChargeSummary | null>(null)
+  useEffect(() => { getChargeSummary(30).then(setS).catch(() => {}) }, [])
+  if (!s) return null
+  const hi = lang === 'hi'
+  const t = hi
+    ? { h: 'किसानों की पर्चियों में कटौती', lead: (a: string, b: string) => `${a} से ${b} तक, पर्ची जाँच के बाद किसानों की भेजी पर्चियाँ। सिर्फ़ मंडी, फ़सल, तारीख़, कटौती की दर और कौन-सी जाँच ग़लत निकली; न फ़ोटो, न नाम, न रक़म। किसानों का भेजा, जाँचा नहीं गया।`,
+        none: 'अभी तक कोई पर्ची नहीं भेजी गई। किसान पर्ची जाँच के बाद भेजते हैं:', slip: 'पर्ची जाँच →',
+        mandi: 'मंडी', slips: 'पर्चियाँ', more: 'ज़्यादा कटा', below: 'मंडी भाव से कम', commission: 'आढ़त', labour: 'पल्लेदारी /क्विं.', weighing: 'तौलाई /क्विं.',
+        paid: (n: number) => (n === 1 ? '1 पर्ची से' : `${num(n)} पर्चियों का मध्य`), usual: (x: string) => `हमारा अनुमान ${x}`,
+        rule: 'हमारे हिसाब में ये अनुमानित दरें हैं; इन्हें कोई व्यक्ति ही बदलता है, किसानों की पर्चियाँ अपने-आप नहीं।' }
+    : { h: 'Charges on farmers’ slips', lead: (a: string, b: string) => `${a} to ${b}: slips farmers shared after checking them. Only the mandi, crop, date, each charge as a rate and which checks failed; never the photo, a name or an amount. Farmer-shared, not verified.`,
+        none: 'No slips shared yet. Farmers share them after the slip check:', slip: 'Slip check →',
+        mandi: 'Mandi', slips: 'Slips', more: 'Charged more', below: 'Under the mandi’s rate', commission: 'Commission', labour: 'Labour /qtl', weighing: 'Weighing /qtl',
+        paid: (n: number) => (n === 1 ? 'from 1 slip' : `median of ${num(n)} slips`), usual: (x: string) => `we assume ${x}`,
+        rule: 'Our sums use estimated charges; a person changes them, never the shared slips by themselves.' }
+  const pct = (x: number | null) => (x == null ? '–' : `${x.toLocaleString(hi ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 1 })}%`)
+  const rs = (x: number | null) => (x == null ? '–' : rupees(x))
+  const cols = [['commission_pct', t.commission, pct], ['labour_per_qtl', t.labour, rs], ['weighing_per_qtl', t.weighing, rs]] as const
+  return (
+    <Section id="chg-h">
+      <h2 id="chg-h" className="h-sec">{t.h} <span className="font-normal text-muted">({num(s.total)})</span></h2>
+      <p className="cap mt-0.5 max-w-[80ch] pb-3">{t.lead(day(s.since, lang), day(s.today, lang))}</p>
+      {s.total === 0 ? <p className="cap">{t.none} <Link to="/slip" className="link">{t.slip}</Link></p> : (
+        <>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {cols.map(([k, label, f]) => (
+              <li key={k} className="panel p-3">
+                <span className="label">{label}</span>
+                <b className="block text-xl tabular-nums">{f(s.overall[k].median)}</b>
+                <span className="cap">{t.paid(s.overall[k].n)} · {t.usual(f(s.overall[k].usual))}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="cap mt-2 pb-3">{s.assumed && <Plate assumed>{hi ? 'अनुमान' : 'assumed'}</Plate>} {t.rule}</p>
+          <Table head={[[t.mandi, 'left'], [t.slips, 'right'], [t.more, 'right'], [t.below, 'right'], ...cols.map(([, l]) => [l, 'right'] as [string, 'right'])]}>
+            {s.mandis.slice(0, 10).map((m) => (
+              <tr key={m.mandi}>
+                <th scope="row">{hi ? m.mandi_hi : mandiName(m.mandi, lang, {})} <span className="font-normal text-muted">{hi ? m.district_hi : m.district}</span></th>
+                <td className="num">{num(m.n)}</td>
+                <td className={`num font-bold ${m.charged_more ? 'text-stop' : ''}`}>{num(m.charged_more)}</td>
+                <td className={`num ${m.below_report ? 'font-bold text-beacon' : ''}`}>{num(m.below_report)}</td>
+                {cols.map(([k, , f]) => <td key={k} className="num">{f(m[k])}</td>)}
+              </tr>
+            ))}
+          </Table>
+        </>
       )}
     </Section>
   )
@@ -340,6 +395,7 @@ export default function Dashboard() {
 
         <Asking lang={lang} />
         <Complaints lang={lang} />
+        <Charges lang={lang} />
       </div>
 
       <footer className="mt-12 flex flex-wrap gap-1.5 border-t border-lane pt-4">

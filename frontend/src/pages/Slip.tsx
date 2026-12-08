@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon, Loading, Note, Page, Plate, Title } from '../components/ui'
 import { copy, NUMBERS, say, TEXTS, type Key } from '../copy/slip'
-import { checkSlip, type ComplaintPick, type SlipCheck, type SlipFields, type SlipSale } from '../lib/api'
+import { checkSlip, shareSlip, type ComplaintPick, type SlipCheck, type SlipFields, type SlipSale } from '../lib/api'
 import { addSale } from '../lib/mine'
 import { useUi } from '../lib/i18n'
 
@@ -27,11 +27,15 @@ export default function Slip() {
   const [complaint, setComplaint] = useState<ComplaintPick | null>(null)
   const [sale, setSale] = useState<SlipSale | null>(null)
   const [kept, setKept] = useState(false)
+  const [checked, setChecked] = useState<SlipFields | null>(null)   // the figures the checks shown were worked out from
+  const [shared, setShared] = useState<'' | 'busy' | 'yes' | 'off' | string>('')
 
   const show = (f: SlipFields, list: SlipCheck[], pick: ComplaintPick | null = null, s: SlipSale | null = null) => {
     setComplaint(pick)
     setSale(s)
     setKept(false)
+    setChecked(f)
+    setShared('')
     setFields(Object.fromEntries([...NUMBERS, ...TEXTS].map((k) => [k, f[k] == null ? '' : String(f[k])])) as Record<Key, string>)
     setChecks(list)
   }
@@ -136,6 +140,25 @@ export default function Slip() {
                           }}>{c.keep}</button>}
             </div>
           )}
+        </section>
+      )}
+
+      {checked?.weight_qtl && checked.rate_rs_per_qtl && checks.length > 0 && (
+        <section aria-labelledby="share-h" className="mt-6 panel p-4 sm:p-5">
+          <h2 id="share-h" className="h-sec">{c.shareH}</h2>
+          <p className="cap mt-1 max-w-[70ch]">{c.shareWhat}</p>
+          {shared === 'yes' ? <p role="status" className="mt-3 font-bold">{c.shared} <Link to="/dashboard" className="link">{c.dashboard}</Link></p>
+            : shared === 'off' ? <p role="status" className="mt-3">{c.sharedOff}</p>
+            : (
+              <>
+                <button type="button" className="btn btn-line mt-3" disabled={shared === 'busy'}
+                        onClick={async () => {
+                          setShared('busy')
+                          try { setShared((await shareSlip(checked)).shared ? 'yes' : 'off') } catch (x) { setShared((x as Error).message) }
+                        }}>{shared === 'busy' ? c.sharing : c.share}</button>
+                {shared && shared !== 'busy' && <Note kind="stop" role="alert" className="mt-3">{shared}</Note>}
+              </>
+            )}
         </section>
       )}
 
