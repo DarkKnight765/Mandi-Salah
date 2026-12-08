@@ -276,7 +276,8 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
             whatsapp.note(f"voice note not made: {tts.last_error}", True, channel)
         else:
             try:
-                (telegram.send_voice if channel == "telegram" else whatsapp.send_voice)(m["from"], mp3)
+                ogg = tts.as_ogg(mp3)                  # the voice-note format, when ffmpeg is there (the Docker image)
+                (telegram.send_voice if channel == "telegram" else whatsapp.send_voice)(m["from"], ogg or mp3, bool(ogg))
             except Exception as e:                     # the text is out already; only the voice note is lost
                 whatsapp.note(f"voice note failed: {type(e).__name__}", True, channel)
 

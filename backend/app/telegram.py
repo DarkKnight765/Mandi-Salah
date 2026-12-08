@@ -67,13 +67,14 @@ def send_text(to: str, body: str) -> None:
     _call("sendMessage", {"chat_id": int(to.removeprefix("tg:")), "text": body}, "reply")
 
 
-def send_voice(to: str, mp3: bytes) -> None:
-    """The spoken answer as a voice message (sendVoice takes MP3 as well as OGG/Opus)."""
+def send_voice(to: str, audio: bytes, ogg: bool = False) -> None:
+    """The spoken answer as a voice message (sendVoice takes OGG/Opus, shown with a waveform, or MP3)."""
     if not settings.telegram_bot_token:
         return
+    file = ("answer.ogg", audio, "audio/ogg") if ogg else ("answer.mp3", audio, "audio/mpeg")
     with make_client(30) as c:
         r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/sendVoice", max_retries=1,
-                               data={"chat_id": int(to.removeprefix("tg:"))}, files={"voice": ("answer.mp3", mp3, "audio/mpeg")})
+                               data={"chat_id": int(to.removeprefix("tg:"))}, files={"voice": file})
     note("voice note sent" if r.status_code < 400 else f"voice note failed: HTTP {r.status_code}", r.status_code >= 400,
          "telegram")
 

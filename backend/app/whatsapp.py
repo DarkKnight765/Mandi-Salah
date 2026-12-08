@@ -290,21 +290,25 @@ def send_text(to: str, body: str) -> None:
     _send(to, {"type": "text", "text": {"preview_url": True, "body": body}}, "reply")
 
 
-def send_voice(to: str, mp3: bytes) -> None:
-    """Upload the MP3 to Meta, then send it as an audio message (it shows as a playable audio, not a voice bubble:
-    that needs OGG/Opus, i.e. ffmpeg)."""
+def send_voice(to: str, audio: bytes, ogg: bool = False) -> None:
+    """Upload the audio to Meta, then send it. OGG/Opus goes as a voice note (the round bubble, "voice": true);
+    MP3 shows as a playable audio file."""
     if not (settings.wa_access_token and settings.wa_phone_number_id):
         return
     base = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}"
     auth = {"Authorization": f"Bearer {settings.wa_access_token}"}
+    mime = "audio/ogg" if ogg else "audio/mpeg"
     with make_client(30) as c:
         r = request_with_retry(c, "POST", f"{base}/media", max_retries=1, headers=auth,
-                               data={"messaging_product": "whatsapp", "type": "audio/mpeg"},
-                               files={"file": ("answer.mp3", mp3, "audio/mpeg")})
+                               data={"messaging_product": "whatsapp", "type": mime},
+                               files={"file": ("answer.ogg" if ogg else "answer.mp3", audio, mime)})
     if r.status_code >= 400 or not r.json().get("id"):
         note(f"voice upload failed: HTTP {r.status_code} {redact(r.text[:200])}", True)
         return
-    _send(to, {"type": "audio", "audio": {"id": r.json()["id"]}}, "voice note")
+    media = {"id": r.json()["id"]}
+    # ponytail: if this API version refuses the voice flag, the same OGG goes once more without it
+    if not (ogg and _send(to, {"type": "audio", "audio": {**media, "voice": True}}, "voice note")):
+        _send(to, {"type": "audio", "audio": media}, "voice note")
 
 
 def send_location(to: str, pin: dict) -> None:
@@ -313,10 +317,10 @@ def send_location(to: str, pin: dict) -> None:
                                                 "address": pin["address"]}}, "map pin")
 
 
-def _send(to: str, message: dict, what: str) -> None:
+def _send(to: str, message: dict, what: str) -> bool:
     if not (settings.wa_access_token and settings.wa_phone_number_id):
         note(f"{what} not sent: WA_ACCESS_TOKEN or WA_PHONE_NUMBER_ID not set", True)
-        return
+        return False
     url = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}/messages"
     with make_client(15) as c:
         r = request_with_retry(c, "POST", url, max_retries=2,
@@ -324,5 +328,6 @@ def _send(to: str, message: dict, what: str) -> None:
                                json={"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, **message})
     if r.status_code >= 400:
         note(f"{what} send failed: HTTP {r.status_code} {redact(r.text[:300])}", True)
-    else:
-        note(f"{what} accepted by Meta")
+        return False
+    note(f"{what} accepted by Meta")
+    return True
