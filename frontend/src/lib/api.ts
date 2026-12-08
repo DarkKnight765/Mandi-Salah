@@ -251,6 +251,12 @@ export const askDashboard = (text: string) =>
 export interface Notice { text: string; by: string; district: string }
 export const getNotice = (query: string, lang: string) => call<Notice>(`/api/dashboard/notice?${query}&lang=${lang}`)
 
+/** a scheme question: one passage quoted word for word (picked by the LLM or keyword rules), or none: the helpline */
+export interface SchemeSource { id: string; title: { en: string; hi: string }; publisher: string; official: boolean; date: string; url: string }
+export interface SchemeAnswer { passage: (SchemeSource & { lang: string; quote: string }) | null; by: string; helpline: string }
+export const askScheme = (text: string) => call<SchemeAnswer>('/api/schemes', { method: 'POST', body: JSON.stringify({ text }) })
+export const listSchemes = () => call<SchemeSource[]>('/api/schemes')
+
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }
   crop: string

@@ -43,6 +43,7 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
   - (e) copy a sale slip's printed figures into fixed fields (vision, `slip.py`); the farmer checks them, code sums;
   - (f) for an official's question, pick one dashboard list and the period (`dash_ask.py`); code builds the rows.
   - (g) polish the body of a draft notice to a district officer (`notice.py`), under the same two checks as (d).
+  - (h) for a scheme question, pick one quoted passage by id (`schemes.py`); the reply is the passage as written.
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -771,6 +772,17 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   over the mandi), the last 14 days at the advised mandi as a small line, the days left in the MSP buying window,
   and the answers opened on this phone (20 kept; the same question on the same day keeps the latest). A link to the
   full answer. Frontend only. Google sign-in to copy it across phones waits for the OAuth client and a database.
+- [x] (8 Dec) **Scheme answers in the government's own words** (`schemes.py`, `data/schemes.yaml`,
+  `POST /api/schemes`, `GET /api/schemes`, page `/schemes` linked from Ask): 19 passages quoted word for word, 7 from
+  government releases (PIB Kharif MSP 2026-27, PIB's PM-AASHA and pulses-mission backgrounders, All India Radio on
+  UP's PSS buying) and 12 from news reports of UP's announcements (paddy dates and 48-hour payment, coarse grains,
+  wheat registration and helpline, the potato schemes, marked "government order not yet seen"). Each has its
+  publisher, date, link and an official/news flag. They were cut out of the downloaded pages by a script that
+  fails unless every quote is an exact substring (DD News refused the download; All India Radio's Rabi MSP page had
+  no article text, so neither is quoted). The LLM only picks a passage id (or none) from short descriptions we
+  wrote; keyword rules (whole words, crop breaks ties) stand in. The reply is the quote with its source and link;
+  none gives the helpline 1800-1800-150. Real questions: the LLM 10 of 10 sensible ("tractor subsidy" and "onion MSP"
+  get the helpline); rules 10 of 11. Web page only for now; chat channels don't route to it yet. 195 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

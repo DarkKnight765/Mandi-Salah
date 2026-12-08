@@ -19,7 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import brief, crops, dash_ask, dashboard, db, ivr, notice, slip, sms, telegram, whatsapp
+from . import brief, crops, dash_ask, dashboard, db, ivr, notice, schemes, slip, sms, telegram, whatsapp
 from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import lookup, rules
@@ -478,6 +478,22 @@ def dashboard_notice(crop: str, kind: str, market: str, day: date, variety: str 
     if n is None:
         raise HTTPException(404, "this sale is no longer on the dashboard's lists")
     return n
+
+
+class SchemeIn(BaseModel):
+    text: str = Field(min_length=2, max_length=300)
+
+
+@app.post("/api/schemes")
+def scheme_answer(body: SchemeIn):
+    """A scheme question: the LLM picks one quoted passage (or none); the reply is that passage, word for word."""
+    return schemes.answer(body.text)
+
+
+@app.get("/api/schemes")
+def scheme_list():
+    """Every passage we answer from: title, publisher, date and link."""
+    return [{k: p[k] for k in ("id", "title", "publisher", "official", "date", "url")} for p in schemes.passages()]
 
 
 DIST = (BACKEND.parent / "frontend" / "dist").resolve()
