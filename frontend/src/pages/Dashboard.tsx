@@ -55,6 +55,7 @@ const copy = {
     nearby: 'Nearby median', times: 'Times nearby', none: 'Nothing to show for these days.',
     csv: 'Download CSV', variety: 'Variety', peers: 'Mandis compared', pctCol: '% below',
     brief: 'This week in brief', briefLoading: 'Writing the brief…',
+    notice: 'Notice', noticeFor: (x: string) => `Draft a notice about ${x}`,
     briefBy: (by: string) => by === 'rules' ? 'Figures from the tables below, in fixed sentences.'
       : `Figures computed from the tables below; wording by AI (${by}), checked that every figure and fact is unchanged.`,
     loading: 'Loading the last week of prices…',
@@ -100,6 +101,7 @@ const copy = {
     nearby: 'आस-पास का मध्य', times: 'कितने गुना', none: 'इन दिनों में कुछ नहीं।',
     csv: 'CSV डाउनलोड करें', variety: 'किस्म', peers: 'कितनी मंडियों से तुलना', pctCol: '% कम',
     brief: 'इस हफ़्ते का सार', briefLoading: 'सार लिखा जा रहा है…',
+    notice: 'नोटिस', noticeFor: (x: string) => `${x} के बारे में नोटिस का मसौदा`,
     briefBy: (by: string) => by === 'rules' ? 'आँकड़े नीचे की तालिकाओं से, तय वाक्यों में।'
       : `आँकड़े नीचे की तालिकाओं से गिने गए; भाषा AI (${by}) की, जाँचा गया कि हर आँकड़ा और तथ्य वही है।`,
     loading: 'पिछले हफ़्ते के भाव आ रहे हैं…',
@@ -175,6 +177,10 @@ export default function Dashboard() {
   )
   const near = (u: Data['unusual'][number]) => [m(u.market), u.district, u.variety, u.date, Math.round(u.modal_price),
                                                 Math.round(u.nearby_median), u.scope === 'up' ? c.upWide : u.peers]
+  const draft = (kind: 'below' | 'low', market: string, date: string, variety: string | null) => (
+    <Link to={`/notice?${new URLSearchParams({ crop: d.crop, kind, market, day: date, variety: variety ?? '' })}`}
+          aria-label={c.noticeFor(m(market))} className="font-semibold underline decoration-rule underline-offset-4 hover:decoration-ink">{c.notice}</Link>
+  )
   const arrival = d.arrivals?.[d.crop]
   const loading = d.crop !== crop
 
@@ -251,7 +257,7 @@ export default function Dashboard() {
               ...d.below_msp.map((b) => [m(b.market), b.district, b.variety, b.date, Math.round(b.modal_price), b.msp,
                                          Math.round(b.gap), b.pct_below, b.buying_until])])}
             {d.below_msp.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
-              <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right']]}>
+              <Table head={[[c.mandi, 'left'], [c.district, 'left'], [c.date, 'left'], [c.price, 'right'], [c.short, 'right'], [c.until, 'right'], [c.notice, 'right']]}>
                 {shown('below', d.below_msp).map((b) => (
                   <tr key={`${b.market}-${b.date}-${b.variety}`} className="border-b border-rule">
                     <th scope="row" className="py-2 pr-2 text-left font-semibold">
@@ -262,6 +268,7 @@ export default function Dashboard() {
                     <td className="py-2 text-right">{num(b.modal_price)}</td>
                     <td className="py-2 text-right font-bold text-panchang">−{num(b.gap)} <span className="font-normal text-muted">({b.pct_below}%)</span></td>
                     <td className="py-2 text-right text-muted">{b.buying_until && day(b.buying_until, lang, true)}</td>
+                    <td className="py-2 pl-2 text-right">{draft('below', b.market, b.date, b.variety)}</td>
                   </tr>
                 ))}
               </Table>
@@ -276,7 +283,7 @@ export default function Dashboard() {
             ...d.low.map((u) => [...near(u), Math.round(u.gap), u.pct_below])], false)}
           <p className="pb-2 text-sm text-muted">{c.lowLead}</p>
           {d.low.length === 0 ? <p className="text-sm text-muted">{c.none}</p> : (
-            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right']]}>
+            <Table head={[[c.mandi, 'left'], [c.date, 'left'], [c.price, 'right'], [c.nearby, 'right'], [c.lowBy, 'right'], [c.notice, 'right']]}>
               {shown('low', d.low).map((u) => (
                 <tr key={`${u.market}-${u.date}-${u.variety}-${u.modal_price}`} className="border-b border-rule">
                   <th scope="row" className="py-2 pr-2 text-left font-semibold">
@@ -287,6 +294,7 @@ export default function Dashboard() {
                   <td className="py-2 text-right">{num(u.modal_price)}</td>
                   <td className="py-2 text-right text-muted">{num(u.nearby_median)} <span className="text-xs">({u.peers})</span></td>
                   <td className="py-2 text-right font-bold text-panchang">−{num(u.gap)} <span className="font-normal text-muted">({u.pct_below}%)</span></td>
+                  <td className="py-2 pl-2 text-right">{draft('low', u.market, u.date, u.variety)}</td>
                 </tr>
               ))}
             </Table>

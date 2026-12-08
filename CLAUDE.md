@@ -42,6 +42,7 @@ An advisor that tells a UP farmer **whether to sell today, wait, store, or take 
     (`language/meaning.py`) agrees every figure and place still belongs to the same fact;
   - (e) copy a sale slip's printed figures into fixed fields (vision, `slip.py`); the farmer checks them, code sums;
   - (f) for an official's question, pick one dashboard list and the period (`dash_ask.py`); code builds the rows.
+  - (g) polish the body of a draft notice to a district officer (`notice.py`), under the same two checks as (d).
   **It never computes or writes a number.** The number guard checks every language. The Hindi names of 198 mandis
   were drafted once by the LLM, offline, and reviewed (`data/language/mandi_names_ai.yaml`); never generated live.
 - **LLM provider (user, 4 Dec 2026):** until the Claude key is in, **Groq** (free tier, `LLM_API_KEY` = `gsk_…`,
@@ -755,6 +756,14 @@ cd ..\frontend && npm run dev           # http://localhost:5173 (proxies /api to
   - A dev server started before a new component file was added did not generate its Tailwind classes (the build
     did); restart `npm run dev` after adding a file.
   - 188 tests.
+- [x] (8 Dec) **Draft notices to district officers** (`notice.py`, `GET /api/dashboard/notice`, page `/notice`): a
+  "Notice" link on each row of the dashboard's below-MSP and low-price tables. Code fills a fixed letter (Hindi or
+  English) from the dashboard's own row: the address to the District Agriculture Officer, the subject, the price,
+  the shortfall against MSP (and the buying deadline) or against nearby mandis, the purchase centre nearest the mandi
+  (straight line x 1.3), the request to check and report, the source and date, and a blank signature. The LLM may
+  polish only the body paragraph, under the number guard and the meaning check. The official edits it, then copies
+  or prints it (print shows the letter only); nothing is sent. A sale no longer on the lists (or older than 31 days)
+  gives 404. Real drafts on the 7 Dec snapshot: 1-3 s each. 191 tests.
 - [ ] Next steps:
   - IVR history (5 Dec; all fixed and verified by real calls on 6 Dec, see the IVR item): the three `TWILIO_*` keys are on Render (set through the user's Chrome), and Render accepts a
     Twilio-signed step (200, the language menu). Twilio's 2026 trial refuses `Method` on the Calls API (400 "limited

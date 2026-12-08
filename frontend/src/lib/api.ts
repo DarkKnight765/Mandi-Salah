@@ -247,6 +247,10 @@ export interface DashAnswer {
 export const askDashboard = (text: string) =>
   call<DashAnswer>('/api/dashboard/ask', { method: 'POST', body: JSON.stringify({ text }) })
 
+/** a draft letter to the district officer about one flagged sale (by = "rules" or the LLM that polished the body) */
+export interface Notice { text: string; by: string; district: string }
+export const getNotice = (query: string, lang: string) => call<Notice>(`/api/dashboard/notice?${query}&lang=${lang}`)
+
 export interface MandiView {
   mandi: { name: string; district: string; lat: number; lon: number }
   crop: string
