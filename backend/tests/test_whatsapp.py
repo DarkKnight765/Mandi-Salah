@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import main, telegram, whatsapp
 from app.config import settings
-from app.language import compose, llm, stt
+from app.language import compose, llm, stt, tts
 from test_decide import NEAR, TODAY, con, roads  # noqa: F401  (con and roads are fixtures)
 
 SECRET = "test-app-secret"
@@ -34,6 +34,13 @@ def api(con, roads, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(whatsapp, "fetch_media", lambda media_id: media_id.encode())
     monkeypatch.setattr(telegram, "fetch_voice", lambda file_id: file_id.encode())
     monkeypatch.setattr(stt, "transcribe", lambda audio, filename="voice.ogg": client.heard.get(audio.decode()))
+    # spoken replies without the network: the "audio" is the text it would speak
+    client.voices = []
+    monkeypatch.setattr(settings, "voice_replies", True)
+    monkeypatch.setattr(tts, "synthesize", lambda text, lang="hi": text.encode())
+    monkeypatch.setattr(tts, "as_ogg", lambda mp3: None)
+    for channel in (whatsapp, telegram):
+        monkeypatch.setattr(channel, "send_voice", lambda to, audio, ogg=False: client.voices.append((to, audio.decode())))
     return client
 
 

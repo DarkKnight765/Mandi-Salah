@@ -131,13 +131,14 @@ def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict
 
 def pin_for(record: dict) -> dict | None:
     """The map pin (lat, lon, name, address): the purchase centre the answer names, else the mandi it says to sell at
-    today. None for a wait or store answer, and for a mandi placed only at its district's centre (a wrong pin)."""
+    today. None for a wait or store answer, a follow-up that doesn't name the centre (the mandi's pin went with the
+    answer), and a mandi placed only at its district's centre (a wrong pin)."""
     facts, answer = record["facts"], record["answer"]
     spot = facts.get("centre_near")
     if spot and "msp_centre_near" in answer["parts"]:
         return {"lat": spot["lat"], "lon": spot["lon"], "name": spot["name"],
                 "address": ", ".join(x for x in (spot["address"], spot["block"]) if x) or spot["place"]}
-    if facts.get("action") not in ("move", "sell_here"):
+    if record.get("followup") or facts.get("action") not in ("move", "sell_here"):
         return None
     m = next((o for o in facts.get("options") or [] if o["market"] == facts.get("best_mandi")), None)
     if not m or "district" in (m.get("geocode_source") or ""):
@@ -242,9 +243,9 @@ def _about_answer(slots: Slots, origin: dict | None, new: Slots, text: str, advi
         return None
     record = record or advise(slots, origin, text)[1]
     r = followup.reply(record["facts"], topic, new.language if new.language != "hi" else slots.language)
-    if "msp_centre_near" not in r["parts"]:
-        return r["text"], None
-    return r["text"], {**record, "answer": {**record["answer"], "parts": r["parts"], "voice_text": r["voice_text"]}}   # the centre named: its map pin
+    # the reply's own parts and spoken version: a voice note of it, and a map pin only if it names the centre (pin_for)
+    return r["text"], {**record, "followup": True, "answer": {**record["answer"], "parts": r["parts"],
+                                                             "voice_text": r["voice_text"], "lang": r["lang"]}}
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
