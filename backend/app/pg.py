@@ -27,6 +27,19 @@ CREATE TABLE IF NOT EXISTS questions (          -- what farmers ask (questions.p
     channel TEXT NOT NULL,
     lang TEXT
 );
+CREATE TABLE IF NOT EXISTS slip_reports (       -- charges on a sale slip the farmer chose to share (slip.py): rates and
+    id BIGSERIAL PRIMARY KEY,                   -- which checks failed; never the photo, a name, a phone or an amount
+    day DATE NOT NULL,
+    sale_day DATE,
+    mandi TEXT NOT NULL,
+    district TEXT,
+    crop TEXT,
+    commission_pct REAL,
+    labour_per_qtl REAL,
+    weighing_per_qtl REAL,
+    rate_gap_rs REAL,                           -- the mandi's reported modal price minus the slip's rate
+    flags TEXT[] NOT NULL                       -- checks that went against the farmer
+);
 """
 _ready = False
 

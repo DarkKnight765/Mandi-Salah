@@ -15,8 +15,9 @@ from datetime import date, timedelta
 from statistics import median
 
 import httpx
+import psycopg
 
-from . import crops
+from . import brief, crops, pg
 from .collectors.http import make_client, redact, request_with_retry
 from .config import settings
 from .engine import msp, rules
@@ -197,3 +198,77 @@ def sale(con, f: dict) -> dict | None:
     return {"crop": crops.find_crop((f.get("crop_text") or "").lower()), "mandi": m["name"] if m else f.get("mandi_text"),
             "date": on.isoformat() if on else None, "qty": f["weight_qtl"], "rate": f["rate_rs_per_qtl"],
             "paid": f.get("net_rs")}
+
+
+CHARGES = ("commission", "labour", "weighing", "net", "gross")    # failed checks that mean money taken off the farmer
+
+
+def report(con, f: dict, checks: list[dict]) -> dict | None:
+    """What the officials' count keeps of a checked slip the farmer chose to share, picked by code: the mandi (our name)
+    and its district, the crop, the sale date, each charge as a rate (% or Rs/qtl), how far the rate sat below the
+    mandi's own report, and which checks went against the farmer. Never the photo, a name, a phone, the weight or an
+    amount. None without weight and rate, or when the mandi isn't one we know (the count is by mandi)."""
+    m = find_mandi(con, f.get("mandi_text"))
+    if not m or not (f.get("weight_qtl") and f.get("rate_rs_per_qtl")):
+        return None
+    by = {c["key"]: c for c in checks}
+    on = sale_date(f.get("date_text"))
+    return {"mandi": m["name"], "district": m["district"], "crop": crops.find_crop((f.get("crop_text") or "").lower()),
+            "sale_day": on.isoformat() if on else None, "commission_pct": by.get("commission", {}).get("pct"),
+            "labour_per_qtl": by.get("labour", {}).get("per_qtl"), "weighing_per_qtl": by.get("weighing", {}).get("per_qtl"),
+            "rate_gap_rs": by.get("market", {}).get("gap"), "flags": [c["key"] for c in checks if c["ok"] is False]}
+
+
+def share(r: dict, today: date) -> bool:
+    """Count one shared slip, tried twice (the first connection after Neon's idle sleep can time out)."""
+    if not pg.enabled():
+        return False
+    for attempt in (1, 2):
+        try:
+            with pg.connect() as con:
+                con.execute("INSERT INTO slip_reports (day, sale_day, mandi, district, crop, commission_pct, labour_per_qtl, "
+                            "weighing_per_qtl, rate_gap_rs, flags) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (today, r["sale_day"], r["mandi"], r["district"], r["crop"], r["commission_pct"],
+                             r["labour_per_qtl"], r["weighing_per_qtl"], r["rate_gap_rs"], r["flags"]))
+            return True
+        except psycopg.Error as e:
+            log.warning("slip report not saved (try %d): %s", attempt, type(e).__name__)
+    return False
+
+
+def charges(got: list[tuple], usual: dict) -> dict:
+    """The dashboard's view of shared slips: what farmers paid against the charges we assume (median and count), and
+    each mandi with how many of its slips took money off the farmer, worst first. Farmer-shared, not verified."""
+    def med(xs):
+        xs = [x for x in xs if x is not None]
+        return {"median": round(median(xs), 2) if xs else None, "n": len(xs)}
+    paid = {"commission_pct": ("commission_pct", 3), "labour_per_qtl": ("hammali_rs_per_qtl", 4),
+            "weighing_per_qtl": ("weighing_rs_per_qtl", 5)}
+    overall = {k: {**med(r[i] for r in got), "usual": usual[u]} for k, (u, i) in paid.items()}
+    mandis = {}
+    for r in got:
+        m = mandis.setdefault(r[0], {"mandi": r[0], "district": r[1], "rows": []})
+        m["rows"].append(r)
+    out = []
+    for m in mandis.values():
+        rs = m.pop("rows")
+        flags = [f for r in rs for f in r[7]]
+        out.append({**m, "mandi_hi": compose.mandi_name(m["mandi"], "hi"),
+                    "district_hi": brief.district_name(m["district"], "hi") if m["district"] else None,
+                    "n": len(rs), "charged_more": sum(any(f in CHARGES for f in r[7]) for r in rs),
+                    "below_report": sum("market" in r[7] for r in rs),
+                    "flags": {k: flags.count(k) for k in (*CHARGES, "market", "msp") if k in flags},
+                    **{k: med(r[i] for r in rs)["median"] for k, (_, i) in paid.items()}})
+    out.sort(key=lambda m: (-m["charged_more"], -m["below_report"], -m["n"], m["mandi"]))
+    return {"total": len(got), "overall": overall, "assumed": usual["assumption"], "source": usual["source"],
+            "mandis": out}
+
+
+def charges_summary(today: date, days: int = 30) -> dict | None:
+    if not pg.enabled():
+        return None
+    since = today - timedelta(days=days - 1)
+    with pg.connect() as con:
+        got = con.execute("SELECT mandi, district, crop, commission_pct, labour_per_qtl, weighing_per_qtl, rate_gap_rs, "
+                          "flags FROM slip_reports WHERE day >= %s", (since,)).fetchall()
+    return {"since": since.isoformat(), "today": today.isoformat(), **charges(got, rules.load("costs")["charges"])}

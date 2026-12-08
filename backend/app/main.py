@@ -455,6 +455,26 @@ def check_slip(body: SlipIn):
             "sale": slip.sale(con, fields)}
 
 
+@app.post("/api/slip/share")
+def share_slip(body: SlipIn):
+    """The farmer shares a checked slip's charges with the officials' count: code checks the figures again and keeps
+    only rates and which checks failed (slip.report), never the photo, a name, a phone or an amount."""
+    if body.fields is None:
+        raise HTTPException(422, "send the checked figures")
+    con = db.connect()
+    fields = slip.clean(body.fields)
+    r = slip.report(con, fields, slip.check(con, fields))
+    if r is None:
+        raise HTTPException(422, "the slip needs a weight, a rate and a mandi we know")
+    return {"shared": slip.share(r, today_ist()), "report": r}
+
+
+@app.get("/api/charges/summary")
+def charges_summary(days: int = Query(30, ge=1, le=365)):
+    """Charges on the slips farmers shared, by mandi, against the charges we assume; null without the database."""
+    return slip.charges_summary(today_ist(), days)
+
+
 @app.get("/api/dashboard/brief")
 def dashboard_brief(crop: str = "paddy", lang: str = "hi"):
     """This week for one crop in a few sentences: figures from the dashboard, wording by the LLM (number-guarded)."""
