@@ -116,14 +116,15 @@ def reply(con, msg: dict, advise, sms: bool = False) -> str:
     return reply_with_pin(con, msg, advise, sms)[0]
 
 
-def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None]:
-    """The reply, and where it sends the farmer (pin_for) for WhatsApp and Telegram to send as a map pin after the
-    text, so the farmer can navigate there."""
+def reply_with_pin(con, msg: dict, advise, sms: bool = False) -> tuple[str, dict | None, tuple[str, str] | None]:
+    """The reply, where it sends the farmer (pin_for) for WhatsApp and Telegram to send as a map pin after the
+    text, and the same answer to speak (voice_text, language) when it is an answer, else None."""
     body, slots, origin, record = _reply(con, msg, advise, sms)
     if heard := msg.get("heard"):
         got = understood(slots, origin)
         body = f"🎤 “{heard}”" + (f"\n→ {got}" if got else "") + f"\n\n{body}"
-    return body, record and pin_for(record)
+    spoken = record and (record["answer"]["voice_text"], record["answer"]["lang"])
+    return body, record and pin_for(record), spoken or None
 
 
 def pin_for(record: dict) -> dict | None:
@@ -217,7 +218,7 @@ def _about_answer(slots: Slots, origin: dict | None, new: Slots, text: str, advi
     r = followup.reply(record["facts"], topic, new.language if new.language != "hi" else slots.language)
     if "msp_centre_near" not in r["parts"]:
         return r["text"], None
-    return r["text"], {**record, "answer": {**record["answer"], "parts": r["parts"]}}   # the centre named: its map pin
+    return r["text"], {**record, "answer": {**record["answer"], "parts": r["parts"], "voice_text": r["voice_text"]}}   # the centre named: its map pin
 
 
 def answer_text(advice_id: str, record: dict, sms: bool = False) -> str:
@@ -261,6 +262,23 @@ def fetch_media(media_id: str) -> bytes | None:
 def send_text(to: str, body: str) -> None:
     """POST /{phone-number-id}/messages. Free-form text works inside 24 h of the farmer's last message."""
     _send(to, {"type": "text", "text": {"preview_url": True, "body": body}}, "reply")
+
+
+def send_voice(to: str, mp3: bytes) -> None:
+    """Upload the MP3 to Meta, then send it as an audio message (it shows as a playable audio, not a voice bubble:
+    that needs OGG/Opus, i.e. ffmpeg)."""
+    if not (settings.wa_access_token and settings.wa_phone_number_id):
+        return
+    base = f"https://graph.facebook.com/{settings.wa_graph_version}/{settings.wa_phone_number_id}"
+    auth = {"Authorization": f"Bearer {settings.wa_access_token}"}
+    with make_client(30) as c:
+        r = request_with_retry(c, "POST", f"{base}/media", max_retries=1, headers=auth,
+                               data={"messaging_product": "whatsapp", "type": "audio/mpeg"},
+                               files={"file": ("answer.mp3", mp3, "audio/mpeg")})
+    if r.status_code >= 400 or not r.json().get("id"):
+        note(f"voice upload failed: HTTP {r.status_code} {redact(r.text[:200])}", True)
+        return
+    _send(to, {"type": "audio", "audio": {"id": r.json()["id"]}}, "voice note")
 
 
 def send_location(to: str, pin: dict) -> None:

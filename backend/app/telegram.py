@@ -67,6 +67,17 @@ def send_text(to: str, body: str) -> None:
     _call("sendMessage", {"chat_id": int(to.removeprefix("tg:")), "text": body}, "reply")
 
 
+def send_voice(to: str, mp3: bytes) -> None:
+    """The spoken answer as a voice message (sendVoice takes MP3 as well as OGG/Opus)."""
+    if not settings.telegram_bot_token:
+        return
+    with make_client(30) as c:
+        r = request_with_retry(c, "POST", f"{API}/bot{settings.telegram_bot_token}/sendVoice", max_retries=1,
+                               data={"chat_id": int(to.removeprefix("tg:"))}, files={"voice": ("answer.mp3", mp3, "audio/mpeg")})
+    note("voice note sent" if r.status_code < 400 else f"voice note failed: HTTP {r.status_code}", r.status_code >= 400,
+         "telegram")
+
+
 def send_venue(to: str, pin: dict) -> None:
     """The centre or mandi as a venue: a map pin with its name and address, opening directions when tapped."""
     _call("sendVenue", {"chat_id": int(to.removeprefix("tg:")), "latitude": pin["lat"], "longitude": pin["lon"],

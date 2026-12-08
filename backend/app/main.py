@@ -27,7 +27,7 @@ from .collectors.http import make_client
 from .config import BACKEND, settings
 from .engine import geo, lookup, places, rules
 from .engine.decide import decide, outlook_at, today_ist
-from .language import compose, followup, llm, parse, rules_parser, stt
+from .language import compose, followup, llm, parse, rules_parser, stt, tts
 from .language.slots import Slots
 
 
@@ -244,14 +244,14 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
         if not ivr.call(m["from"]):
             sms.send_sms(m["from"], compose.templates()["hi"]["ivr_call_failed"])
         return
-    heard, pin = None, None
+    heard, pin, spoken = None, None, None
     try:
         if m.get("type") == "audio":            # a voice note: what Whisper hears is answered as if it were typed
             fetch = telegram.fetch_voice if channel == "telegram" else whatsapp.fetch_media
             if (audio := fetch(m["audio"]["id"])) and (heard := stt.transcribe(audio)):
                 m = {**m, "type": "text", "text": {"body": heard}, "heard": heard}
         logged_as = f"{channel}_voice" if heard else channel
-        body, pin = whatsapp.reply_with_pin(con, m, lambda s, o, q: advise(con, s, o, channel=logged_as, query=q),
+        body, pin, spoken = whatsapp.reply_with_pin(con, m, lambda s, o, q: advise(con, s, o, channel=logged_as, query=q),
                                             sms=channel == "sms")
     except Exception as e:
         log.exception("%s reply failed", channel)
@@ -260,6 +260,9 @@ def wa_reply(m: dict, channel: str = "whatsapp") -> None:
     {"sms": sms.send_sms, "telegram": telegram.send_text}.get(channel, whatsapp.send_text)(m["from"], body)
     if pin and channel != "sms":                       # the centre or mandi to go to, as a map pin (SMS: text only)
         (telegram.send_venue if channel == "telegram" else whatsapp.send_location)(m["from"], pin)
+    if spoken and settings.voice_replies and channel != "sms":     # the answer again as a voice note, after the text
+        if mp3 := tts.synthesize(*spoken):
+            (telegram.send_voice if channel == "telegram" else whatsapp.send_voice)(m["from"], mp3)
 
 
 # Render's free plan keeps no disk: every redeploy (each evening's prices) and every wake-up from sleep starts from
