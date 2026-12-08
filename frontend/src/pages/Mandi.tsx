@@ -22,6 +22,8 @@ const copy = {
     elsewhere: 'Or take it to another mandi',
     move: (m: string, g: number, t: number, q: number) => <><b>{m}</b> pays <b>{rupees(g)} a quintal more</b> after transport and charges: about <b>{rupees(t)}</b> on your {num(q)} quintals.</>,
     stay: 'No mandi within reach beats selling here, once transport and charges are taken out.',
+    centre: (name: string, km: number, g: number, mandi: string) => <>Better still: sell at MSP at <b>{name}</b> ({num(km)} km): <b>{rupees(g)} a quintal more</b> than at {mandi}.</>,
+    aCentre: 'a government purchase centre',
     noOutlook: 'Not enough past seasons at this mandi to draw an outlook.',
     prices: 'Prices here, last 14 days', date: 'Date', variety: 'Variety · grade', min: 'Min', max: 'Max', modal: 'Modal',
     noPrices: 'No prices from this mandi in the last 14 days.',
@@ -46,6 +48,8 @@ const copy = {
     elsewhere: 'या दूसरी मंडी ले जाएँ',
     move: (m: string, g: number, t: number, q: number) => <><b>{m}</b> में ढुलाई और ख़र्च के बाद <b>{rupees(g)} प्रति क्विंटल ज़्यादा</b> मिलेगा: आपके {num(q)} क्विंटल पर लगभग <b>{rupees(t)}</b>।</>,
     stay: 'ढुलाई और ख़र्च घटाने के बाद पास की कोई मंडी यहाँ से ज़्यादा नहीं देती।',
+    centre: (name: string, km: number, g: number, mandi: string) => <>इससे भी अच्छा: <b>{name}</b> ({num(km)} किमी) पर MSP पर बेचें: {mandi} से <b>{rupees(g)} प्रति क्विंटल ज़्यादा</b>।</>,
+    aCentre: 'सरकारी क्रय केंद्र',
     noOutlook: 'इस मंडी के पुराने मौसम कम हैं, इसलिए आगे का अनुमान नहीं।',
     prices: 'यहाँ के भाव, पिछले 14 दिन', date: 'तारीख़', variety: 'किस्म · ग्रेड', min: 'न्यूनतम', max: 'अधिकतम', modal: 'मॉडल',
     noPrices: 'पिछले 14 दिन में इस मंडी से कोई भाव नहीं।',
@@ -105,6 +109,9 @@ export default function Mandi() {
     ...d.flags.unusual.map((u) => ({ k: `u${u.date}${u.variety}`, date: u.date, text: (u.scope === 'up' ? c.checkUp : c.check)(u.ratio, u.nearby_median), red: false })),
   ].sort((x, y) => y.date.localeCompare(x.date))
   const msp = d.msp
+  // gain_per_qtl is set only when another mandi pays more; the action may still say sell_msp, hold or store
+  const ahead = here && a.best_mandi && a.best_mandi !== here.market && (a.gain_per_qtl ?? 0) > 0
+  const centre = a.action === 'sell_msp' ? a.msp_centre : null
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-5 pb-12">
@@ -151,8 +158,8 @@ export default function Mandi() {
             <section aria-labelledby="else-h" className="border-t-2 border-ink pt-2">
               <h2 id="else-h" className="text-[0.95rem] font-bold">{c.elsewhere}</h2>
               <p className="mt-2 mb-3 max-w-[56ch] text-[1.05rem] leading-snug [&_b]:font-bold">
-                {here && a.action === 'move' && a.best_mandi
-                  ? c.move(m(a.best_mandi), a.gain_per_qtl ?? 0, a.gain_total ?? 0, d.qty_qtl) : here ? c.stay : null}
+                {ahead ? c.move(m(a.best_mandi), a.gain_per_qtl ?? 0, a.gain_total ?? 0, d.qty_qtl) : here ? c.stay : null}
+                {here && centre && <> {c.centre(a.centre_near?.name ?? centre.centre?.name ?? c.aCentre, centre.km, centre.gain_per_qtl, m(centre.mandi))}</>}
               </p>
               <TakeHome options={a.options} pick={here ? (a.best_mandi ?? '') : ''} namesHi={d.names_hi} today={d.today} />
             </section>

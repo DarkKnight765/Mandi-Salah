@@ -182,6 +182,8 @@ def values_for(facts: dict, lang: str) -> dict:
             vals["usual"] = usual.get(lang) or usual["hi" if lang != "en" else "en"]
         if centres := msp.get("centres"):
             vals.update(portal=centres["portal"], helpline=centres["helpline"], pay_hours=centres["payment_hours"])
+            if needs := (centres.get("needs") or {}).get("en" if lang == "en" else "hi"):
+                vals["needs"] = needs              # the documents for registration, as msp.yaml words them
         if (msp.get("quality") or {}).get("moisture_max_pct"):
             vals["moisture_max"] = msp["quality"]["moisture_max_pct"]
         if msp.get("allowance_rs_per_qtl"):
